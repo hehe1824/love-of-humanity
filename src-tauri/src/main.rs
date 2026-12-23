@@ -5,11 +5,22 @@ use tauri::{
     tray::TrayIconBuilder,
     Emitter, Manager,
 };
+use tauri_plugin_wallpaper::{AttachRequest, WallpaperExt};
 
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_wallpaper::init())
         .setup(|app| {
+            // Attach the transparent scene to the Windows desktop wallpaper layer.
+            // The wallpaper plugin keeps Explorer's icon layer above this window.
+            if let Some(window) = app.get_webview_window("main") {
+                let handle = app.handle();
+                let _ = handle.wallpaper().attach(
+                    AttachRequest::new(window.label()).forward_mouse_input(true)
+                );
+            }
+
             let show_hide = MenuItem::with_id(app, "show_hide", "显示 / 隐藏地球", true, None::<&str>)?;
             let pause = MenuItem::with_id(app, "pause", "暂停 / 恢复展示", true, None::<&str>)?;
             let next = MenuItem::with_id(app, "next", "下一条知识", true, None::<&str>)?;
@@ -23,12 +34,7 @@ fn main() {
                 .tooltip("Love of Humanity")
                 .on_menu_event(|app, event| {
                     match event.id().as_ref() {
-                        "show_hide" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let visible = window.is_visible().unwrap_or(false);
-                                if visible { let _ = window.hide(); } else { let _ = window.show(); let _ = window.set_focus(); }
-                            }
-                        }
+                        "show_hide" => { let _ = app.emit("tray://toggle-wallpaper", ()); }
                         "pause" => { let _ = app.emit("tray://pause", ()); }
                         "next" => { let _ = app.emit("tray://next", ()); }
                         "immersive" => {
@@ -39,9 +45,7 @@ fn main() {
                         }
                         "settings" => {
                             if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.show();
-                                let _ = window.set_focus();
-                                let _ = app.emit("tray://settings", ());
+                                let _ = window.emit("tray://settings", ());
                             }
                         }
                         "quit" => app.exit(0),
