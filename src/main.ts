@@ -1,5 +1,5 @@
 import "./style.css";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { availableMonitors, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import {
   attach, detach, reset, isAttached, startOcclusionMonitor, onOcclusionChanged, onReattached,
@@ -21,7 +21,9 @@ const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
 
 let paused = false;
-let wallpaperAttached = true;
+let wallpaperAttached = false;
+let integrationReady = false;
+let wallpaperToggleInFlight = false;
 let presentationTimer: number | undefined;
 let presentationFrame: number | undefined;
 let userActiveUntil = 0;
@@ -50,7 +52,7 @@ function clearKnowledgePresentation(status = paused ? "Presentation paused" : "R
 }
 
 function showKnowledge(source: "automatic" | "manual" = "manual") {
-  if (occluded || !wallpaperAttached) return;
+  if (!integrationReady || occluded || !wallpaperAttached) return;
   if (source === "automatic" && (paused || Date.now() < userActiveUntil)) return;
   if (source === "manual") userActiveUntil = Date.now() + 45_000;
 
@@ -98,28 +100,63 @@ function togglePause() {
 }
 
 async function toggleWallpaper() {
+  // Serialize tray and window requests; native attach/detach calls are not safe to race.
+  if (wallpaperToggleInFlight || !integrationReady) return;
+  wallpaperToggleInFlight = true;
   try {
-    if (wallpaperAttached) {
+    const actuallyAttached = await isAttached("main");
+    wallpaperAttached = actuallyAttached;
+
+    if (actuallyAttached) {
       await detach("main");
       wallpaperAttached = false;
-      await getCurrentWindow().hide();
       globe.setRunning(false);
       clearKnowledgePresentation("Earth hidden · still running in tray");
+
+      // A hide failure must not prevent scene cleanup or desktop repaint.
+      let hideError: unknown;
+      try {
+        await getCurrentWindow().hide();
+      } catch (error) {
+        hideError = error;
+      }
       try {
         await reset();
       } catch (resetError) {
         byId("status").textContent = `Earth hidden · desktop repaint failed: ${String(resetError)}`;
       }
+      if (hideError) {
+        byId("status").textContent = `Earth detached; window hide failed: ${String(hideError)}`;
+      }
     } else {
-      await attach({ windowLabel: "main", forwardMouseInput: true });
-      wallpaperAttached = true;
+      const primary = await primaryMonitor();
+      const monitors = await availableMonitors();
+      const monitorName = primary?.name ?? null;
+      if (!monitorName || !monitors.some(monitor => monitor.name === monitorName)) {
+        throw new Error("Primary monitor is unavailable; wallpaper was not restored.");
+      }
+      await attach({
+        windowLabel: "main",
+        monitor: monitorName,
+        forwardMouseInput: true,
+        forwardKeyboardInput: false
+      });
+      wallpaperAttached = await isAttached("main");
+      if (!wallpaperAttached) throw new Error("Wallpaper attach returned without an attached window.");
       await getCurrentWindow().show();
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
     }
   } catch (error) {
+    try {
+      wallpaperAttached = await isAttached("main");
+    } catch {
+      wallpaperAttached = false;
+    }
     byId("status").textContent = `Desktop visibility change failed: ${String(error)}`;
+  } finally {
+    wallpaperToggleInFlight = false;
   }
 }
 
@@ -148,27 +185,32 @@ void listen("tray://settings", () => {
 });
 
 void (async () => {
+  // Keep the app fail-closed until both capability and native attachment state are known.
   try {
-    const caps = await capabilities();
-    if (!caps.attach) {
-      wallpaperAttached = false;
-      byId("status").textContent = "Wallpaper layer unavailable on this desktop";
-    } else {
-      wallpaperAttached = await isAttached("main");
-      if (!wallpaperAttached) {
-        byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
-      }
-    }
-
     await onReattached(({ windowLabel }) => {
       if (windowLabel !== "main") return;
       wallpaperAttached = true;
+      integrationReady = true;
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(
         paused ? "Presentation paused" : occluded ? "Desktop covered · presentation suspended" : "Desktop restored"
       );
     });
+
+    const caps = await capabilities();
+    if (!caps.attach) {
+      wallpaperAttached = false;
+      integrationReady = true;
+      byId("status").textContent = "Wallpaper layer unavailable on this desktop";
+      return;
+    }
+
+    wallpaperAttached = await isAttached("main");
+    integrationReady = true;
+    if (!wallpaperAttached) {
+      byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
+    }
 
     if (caps.occlusion) {
       await startOcclusionMonitor();
@@ -183,9 +225,11 @@ void (async () => {
         }
       });
     }
-
   } catch (error) {
-    byId("status").textContent = `Desktop integration unavailable: ${String(error)}`;
+    wallpaperAttached = false;
+    integrationReady = false;
+    globe.setRunning(false);
+    clearKnowledgePresentation(`Desktop integration unavailable: ${String(error)}`);
   }
 })();
 
