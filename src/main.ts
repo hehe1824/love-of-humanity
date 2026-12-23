@@ -2,7 +2,7 @@ import "./style.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import {
-  attach, detach, reset, isAttached, setInteractive, startOcclusionMonitor, onOcclusionChanged, onReattached,
+  attach, detach, reset, isAttached, startOcclusionMonitor, onOcclusionChanged, onReattached,
   capabilities
 } from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
@@ -163,7 +163,6 @@ void (async () => {
       });
     }
 
-    if (caps.interactive) await setInteractive(true, "main");
   } catch (error) {
     byId("status").textContent = `Desktop integration unavailable: ${String(error)}`;
   }
