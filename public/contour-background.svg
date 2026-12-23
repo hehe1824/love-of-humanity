@@ -1,24 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
 <defs>
- <linearGradient id="bands" x1="0" y1="0" x2=".12" y2="1"><stop stop-color="#F4EAE2"/><stop offset=".26" stop-color="#ECC8B8"/><stop offset=".51" stop-color="#C0B7BE"/><stop offset=".75" stop-color="#7989A7"/><stop offset="1" stop-color="#3E5079"/></linearGradient>
- <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf5" stop-opacity=".44"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#263b60" stop-opacity=".14"/></linearGradient>
+ <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F8FBFD"/><stop offset=".42" stop-color="#E6EEF5"/><stop offset=".72" stop-color="#C9D8E7"/><stop offset="1" stop-color="#AABDD2"/></linearGradient>
+ <linearGradient id="wash" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#FFFFFF" stop-opacity=".78"/><stop offset=".52" stop-color="#F5F9FC" stop-opacity=".16"/><stop offset="1" stop-color="#6F88A8" stop-opacity=".18"/></linearGradient>
+ <filter id="soft"><feGaussianBlur stdDeviation="22"/></filter>
 </defs>
-<rect width="1600" height="900" fill="url(#bands)"/>
-<path d="M0 0H1600V170C1390 225 1260 105 1080 150S780 265 600 190 250 115 0 185Z" fill="#F4EAE2" opacity=".55"/>
-<path d="M0 185C250 115 420 140 600 190S900 265 1080 150 1390 225 1600 170" fill="none" stroke="#fff9f2" stroke-opacity=".72" stroke-width="2"/>
-<path d="M0 360C210 300 380 420 580 365S930 290 1120 360 1400 435 1600 345V900H0Z" fill="#ECC8B8" opacity=".42"/>
-<path d="M0 360C210 300 380 420 580 365S930 290 1120 360 1400 435 1600 345" fill="none" stroke="#fff8f0" stroke-opacity=".68" stroke-width="2"/>
-<path d="M0 525C190 460 360 550 560 520S920 465 1110 535 1390 590 1600 500V900H0Z" fill="#C0B7BE" opacity=".56"/>
-<path d="M0 525C190 460 360 550 560 520S920 465 1110 535 1390 590 1600 500" fill="none" stroke="#f9f5f1" stroke-opacity=".7" stroke-width="2"/>
-<path d="M0 690C220 630 390 725 600 685S950 625 1140 700 1410 755 1600 660V900H0Z" fill="#7989A7" opacity=".48"/>
-<path d="M0 690C220 630 390 725 600 685S950 625 1140 700 1410 755 1600 660" fill="none" stroke="#f5f5f4" stroke-opacity=".7" stroke-width="2"/>
-<g fill="none" stroke="#fff9f3" stroke-opacity=".25" stroke-width="1.1">
-<path d="M0 205C250 135 420 160 600 210S900 285 1080 170 1390 245 1600 190"/>
-<path d="M0 220C250 150 420 175 600 225S900 300 1080 185 1390 260 1600 205"/>
-<path d="M0 380C210 320 380 440 580 385S930 310 1120 380 1400 455 1600 365"/>
-<path d="M0 395C210 335 380 455 580 400S930 325 1120 395 1400 470 1600 380"/>
-<path d="M0 545C190 480 360 570 560 540S920 485 1110 555 1390 610 1600 520"/>
-<path d="M0 560C190 495 360 585 560 555S920 500 1110 570 1390 625 1600 535"/>
-<path d="M0 710C220 650 390 745 600 705S950 645 1140 720 1410 775 1600 680"/>
-<path d="M0 725C220 665 390 760 600 720S950 660 1140 735 1410 790 1600 695"/>
-</g><rect width="1600" height="900" fill="url(#light)"/></svg>
+<rect width="1600" height="900" fill="url(#base)"/>
+<path d="M-80 130C150 15 330 60 470 150S730 265 900 165 1260 55 1680 155V0H-80Z" fill="#FFFFFF" opacity=".54"/>
+<path d="M-80 370C140 250 300 330 465 405S760 490 930 365 1320 275 1680 390V900H-80Z" fill="#B9CCDE" opacity=".38"/>
+<path d="M-80 660C180 535 360 620 535 690S820 785 1010 660 1370 570 1680 680V900H-80Z" fill="#8FA7C2" opacity=".34"/>
+<g fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-opacity=".78">
+ <path d="M-80 165C150 50 330 95 470 185S730 300 900 200 1260 90 1680 190"/>
+ <path d="M-80 190C150 75 330 120 470 210S730 325 900 225 1260 115 1680 215"/>
+ <path d="M-80 215C150 100 330 145 470 235S730 350 900 250 1260 140 1680 240"/>
+ <path d="M-80 405C140 285 300 365 465 440S760 525 930 400 1320 310 1680 425"/>
+ <path d="M-80 430C140 310 300 390 465 465S760 550 930 425 1320 335 1680 450"/>
+ <path d="M-80 455C140 335 300 415 465 490S760 575 930 450 1320 360 1680 475"/>
+ <path d="M-80 695C180 570 360 655 535 725S820 820 1010 695 1370 605 1680 715"/>
+ <path d="M-80 720C180 595 360 680 535 750S820 845 1010 720 1370 630 1680 740"/>
+ <path d="M-80 745C180 620 360 705 535 775S820 870 1010 745 1370 655 1680 765"/>
+</g>
+<g fill="none" stroke="#6F88A8" stroke-opacity=".20" stroke-width="1.1">
+ <path d="M-80 177C150 62 330 107 470 197S730 312 900 212 1260 102 1680 202"/>
+ <path d="M-80 417C140 297 300 377 465 452S760 537 930 412 1320 322 1680 437"/>
+ <path d="M-80 707C180 582 360 667 535 737S820 832 1010 707 1370 617 1680 727"/>
+</g>
+<ellipse cx="820" cy="440" rx="620" ry="390" fill="#FFFFFF" opacity=".16" filter="url(#soft)"/>
+<rect width="1600" height="900" fill="url(#wash)"/>
+</svg>
