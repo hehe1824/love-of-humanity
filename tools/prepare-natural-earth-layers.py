@@ -73,7 +73,7 @@ def convert_layer(name: str, spec: dict, cache: Path, output: Path) -> dict:
         features = []
         fields = [field[0] for field in reader.fields[1:]]
         for item in reader.iterShapeRecords():
-            record = dict(zip(fields, item.record))
+            record = {str(key).lower(): value for key, value in zip(fields, item.record)}
             properties = {key: record.get(key) for key in spec["keep"] if key in record}
             geometry = item.shape.__geo_interface__
             if geometry.get("coordinates") is None:
