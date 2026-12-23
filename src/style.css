@@ -86,3 +86,8 @@ body.immersive-mode .settings-panel {display:none;}
 .card-source {font-size:8px;line-height:1.5;color:#8798a9;margin-top:8px;letter-spacing:.01em;}
 
 .setting-row select {min-width:142px;padding:7px 9px;border:1px solid rgba(88,116,145,.24);border-radius:8px;background:rgba(255,255,255,.75);color:#30465f;font:inherit;font-size:11px;}
+
+.layer-settings {padding:12px 0;border-top:1px solid rgba(86,112,139,.13);}
+.layer-settings>strong {display:block;font-size:12px;font-weight:600;margin-bottom:7px;}
+.layer-settings label {display:flex;align-items:center;justify-content:space-between;padding:5px 0;color:#647990;font-size:11px;}
+.layer-settings input {width:16px;height:16px;accent-color:#718aa8;}
