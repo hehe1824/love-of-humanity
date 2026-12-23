@@ -1,6 +1,6 @@
-mod desktop_icons;
-
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod desktop_icons;
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -62,11 +62,17 @@ fn main() {
                             }
                         }
                         "quit" => {
-                            // Detach and repaint before exiting so a stale wallpaper frame is not left behind.
-                            let wallpaper = app.wallpaper();
-                            let _ = wallpaper.detach(DetachRequest::new("main"));
-                            let _ = wallpaper.reset();
-                            app.exit(0);
+                            // Restore the user's icon layout before detaching the wallpaper layer.
+                            let handle = app.clone();
+                            tauri::async_runtime::spawn(async move {
+                                if let Err(error) = desktop_icons::restore_icon_layout(handle.clone()).await {
+                                    eprintln!("Desktop icon restoration on exit needs attention: {error}");
+                                }
+                                let wallpaper = handle.wallpaper();
+                                let _ = wallpaper.detach(DetachRequest::new("main"));
+                                let _ = wallpaper.reset();
+                                handle.exit(0);
+                            });
                         },
                         _ => {}
                     }
