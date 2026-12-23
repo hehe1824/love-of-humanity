@@ -19,8 +19,8 @@
 | PR | 内容 | 状态 |
 |---|---|---|
 | #1 | Windows ICO 打包修复 | MERGED；Windows build run #4 成功 |
-| #2 | 双编写者协作文档 | OPEN DRAFT；当前 head 的 Windows Actions run `51425787523` 检查中 |
-| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；CR-001 至 CR-004 已修复并请求复核；当前 head Windows Actions run `51425857259` 检查中 |
+| #2 | 双编写者协作文档 | OPEN DRAFT；最新文档提交刚推送，尚未检索到对应 Actions run；旧 head 的 run `51425787523` 不能代表当前提交 |
+| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；CR-001 至 CR-004 已修复并请求复核；当前 head Windows Actions run `51425857259`（run #33）检查中 |
 
 ## 项目阶段
 
