@@ -11,4 +11,5 @@ export interface KnowledgeItem {
   context: string;
   durationSeconds: number;
   tags: string[];
+  source?: string;
 }
