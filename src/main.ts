@@ -164,8 +164,9 @@ async function persistSettings() {
   try {
     if (next.launchAtLogin) await enableAutostart();
     else await disableAutostart();
+    const exclusionWasEnabled = settings.desktopIconExclusion;
     settings = saveSettings(next);
-    if (next.desktopIconExclusion) {
+    if (next.desktopIconExclusion && !exclusionWasEnabled) {
       try {
         const report = await applyIconExclusion();
         byId("settings-status").textContent = report.message;
@@ -295,9 +296,15 @@ void (async () => {
     wallpaperCapabilityAvailable = true;
     wallpaperAttached = await isAttached("main");
     integrationReady = true;
-    if (wallpaperAttached && settings.desktopIconExclusion) {
-      try { await applyIconExclusion(); }
-      catch (error) { settings = saveSettings({ ...settings, desktopIconExclusion: false }); byId("status").textContent = `Icon exclusion unavailable: ${String(error)}`; }
+    // Recover a previous transaction first (e.g. after a forced process exit),
+    // then reapply the user's opt-in preference against the current globe bounds.
+    try {
+      await restoreIconLayout();
+      if (wallpaperAttached && settings.desktopIconExclusion) await applyIconExclusion();
+    } catch (error) {
+      settings = saveSettings({ ...settings, desktopIconExclusion: false });
+      byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
+      byId("status").textContent = `Icon layout recovery needs attention: ${String(error)}`;
     }
     if (!wallpaperAttached) byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
     if (caps.occlusion) {
@@ -321,8 +328,11 @@ void (async () => {
 byId("settings-save").addEventListener("click", persistSettings);
 byId("settings-close").addEventListener("click", closeSettings);
 byId("restore-icons").addEventListener("click", () => {
-  void restoreIconLayout().then(report => { byId("settings-status").textContent = report.message; })
-    .catch(error => { byId("settings-status").textContent = `Restore failed: ${String(error)}`; });
+  void restoreIconLayout().then(report => {
+    settings = saveSettings({ ...settings, desktopIconExclusion: false });
+    byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
+    byId("settings-status").textContent = report.message;
+  }).catch(error => { byId("settings-status").textContent = `Restore failed: ${String(error)}`; });
 });
 window.addEventListener("keydown", event => { if (event.key === "Escape") closeSettings(); });
 scheduleAutomaticKnowledge();
