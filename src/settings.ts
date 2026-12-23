@@ -7,6 +7,7 @@ export interface AppSettings {
   presentationSeconds: number;
   reducedMotion: boolean;
   launchAtLogin: boolean;
+  desktopIconExclusion: boolean;
   mapProjection: MapProjectionName;
   mapLayers: MapLayerVisibility;
 }
@@ -17,6 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   presentationSeconds: 24,
   reducedMotion: false,
   launchAtLogin: false,
+  desktopIconExclusion: false,
   mapProjection: "natural-earth",
   mapLayers: {
     coastline: true,
@@ -52,6 +54,7 @@ export function normalizeSettings(input: unknown): AppSettings {
     presentationSeconds: clampInteger(value.presentationSeconds, DEFAULT_SETTINGS.presentationSeconds, 10, 90),
     reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
     launchAtLogin: typeof value.launchAtLogin === "boolean" ? value.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
+    desktopIconExclusion: typeof value.desktopIconExclusion === "boolean" ? value.desktopIconExclusion : DEFAULT_SETTINGS.desktopIconExclusion,
     mapProjection: projections.includes(value.mapProjection as MapProjectionName) ? value.mapProjection as MapProjectionName : DEFAULT_SETTINGS.mapProjection,
     mapLayers
   };
