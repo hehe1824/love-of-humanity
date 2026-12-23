@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: [main, "automation/full-phase-implementation"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 concurrency:
