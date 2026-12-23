@@ -99,7 +99,7 @@ void main() {
 }`;
 
 function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof world = world): THREE.BufferGeometry {
-  const boundary = mesh(topology, topology.objects.countries, (a, b) => a !== b) as MultiLineString | null;
+  const boundary = mesh(topology as never, topology.objects.countries as never, (a, b) => a !== b) as MultiLineString | null;
   const positions: number[] = [];
   const uvs: number[] = [];
   const mapPositions: number[] = [];
