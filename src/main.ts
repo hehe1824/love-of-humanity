@@ -53,8 +53,10 @@ async function toggleWallpaper() {
     if (wallpaperAttached) {
       await detach("main");
       wallpaperAttached=false;
+      await getCurrentWindow().hide();
       byId("status").textContent="Earth hidden · still running in tray";
     } else {
+      await getCurrentWindow().show();
       await attach({windowLabel:"main",forwardMouseInput:true});
       wallpaperAttached=true;
       byId("status").textContent="Earth restored to desktop";
