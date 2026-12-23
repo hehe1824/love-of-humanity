@@ -244,6 +244,34 @@ mod win {
         Ok(())
     }
 
+    /// Remove the undo journal only after Explorer confirms every affected item
+    /// has returned to its original position. A successful COM call alone is
+    /// not proof that the shell applied the full layout transaction.
+    fn rollback_and_clear_journal(
+        view: &IFolderView,
+        selected: &[&Item],
+        assignments: &[(usize, POINT)],
+        items: &[Item],
+        journal: &PathBuf,
+    ) -> bool {
+        let original_positions: Vec<POINT> = assignments
+            .iter()
+            .map(|(index, _)| items[*index].point)
+            .collect();
+        if move_items(view, selected, &original_positions).is_err() {
+            return false;
+        }
+        let Ok(current) = enumerate(view) else { return false; };
+        let verified = assignments.iter().all(|(index, _)| {
+            current.iter().any(|item| {
+                item.key == items[*index].key
+                    && item.point.x == items[*index].point.x
+                    && item.point.y == items[*index].point.y
+            })
+        });
+        verified && fs::remove_file(journal).is_ok()
+    }
+
     fn view_metadata(view: &IFolderView, hwnd: HWND) -> Result<(u32, [i32; 2], [i32; 2], u32, u32), String> {
         unsafe {
             let view2: IFolderView2 = view.cast()
@@ -392,10 +420,12 @@ mod win {
         let selected: Vec<&Item> = assignments.iter().map(|(index, _)| &items[*index]).collect();
         let positions: Vec<POINT> = assignments.iter().map(|(_, p)| *p).collect();
         if let Err(error) = move_items(&view, &selected, &positions) {
-            let rollback_positions: Vec<POINT> = assignments.iter().map(|(index, _)| items[*index].point).collect();
-            let rollback = move_items(&view, &selected, &rollback_positions);
-            if rollback.is_ok() { let _ = fs::remove_file(&path); }
-            return Err(error);
+            let rollback_verified = rollback_and_clear_journal(&view, &selected, &assignments, &items, &path);
+            return Err(if rollback_verified {
+                error
+            } else {
+                format!("{error} Rollback could not be fully verified; the undo journal was preserved for recovery.")
+            });
         }
 
         let verified = enumerate(&view);
@@ -404,10 +434,12 @@ mod win {
                 && item.point.x == destination.x && item.point.y == destination.y)
         }));
         if !all_moved {
-            let rollback_positions: Vec<POINT> = assignments.iter().map(|(index, _)| items[*index].point).collect();
-            let rollback = move_items(&view, &selected, &rollback_positions);
-            if rollback.is_ok() { let _ = fs::remove_file(&path); }
-            return Err("Explorer did not confirm every icon move. The original layout was rolled back when possible; otherwise the undo journal was preserved.".into());
+            let rollback_verified = rollback_and_clear_journal(&view, &selected, &assignments, &items, &path);
+            return Err(if rollback_verified {
+                "Explorer did not confirm every icon move. The original layout was restored and verified.".into()
+            } else {
+                "Explorer did not confirm every icon move. Rollback could not be fully verified; the undo journal was preserved for recovery.".into()
+            });
         }
 
         Ok(IconLayoutReport {
