@@ -77,3 +77,10 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - 当前 PR #3 head：`a46101677a4698705f8050b48568d82e81dee6ea`
 - 增加 `presentationFrame` 跟踪并在清场/卸载时取消 pending requestAnimationFrame，避免知识卡片已清场后旧 RAF 回调又将卡片显示出来。
 - 请重点审查 pause/occlusion/detach 与 RAF/timer 的交错顺序，并确认不存在旧回调重开卡片的路径。
+
+### 当前最新提交
+
+- PR #3 最新 head：`979ff62793c2b5871a3183994b14010c49ae0594`
+- 恢复桌面时先 attach、再 show；隐藏桌面时 detach 后立即 hide，再执行 desktop reset，避免短暂显示普通顶层窗口。
+- 清场逻辑取消 pending requestAnimationFrame，避免旧动画回调在暂停/遮挡/隐藏后重新显示卡片。
+- 请以 PR #3 当前 head 的完整 diff 为准，前面的 commit SHA 仅作历史快照。
