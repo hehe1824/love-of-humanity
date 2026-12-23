@@ -12,7 +12,7 @@ body { background:transparent; }
 .desktop-shell {
   position:relative; width:100%;height:100%;min-height:420px;overflow:hidden;
   border-radius:22px; border:1px solid rgba(255,255,255,.7);
-  background:linear-gradient(155deg,#F4EAE2 0%,#ECC8B8 35%,#C0B7BE 57%,#9AA8BD 75%,#3E5079 100%);
+  background:#C0B7BE url('/contour-background.svg') center/cover no-repeat;
   box-shadow:0 18px 60px rgba(49,58,79,.16);
 }
 .topbar,.statusbar { position:absolute;z-index:5;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 22px; }
