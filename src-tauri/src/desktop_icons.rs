@@ -367,9 +367,21 @@ mod win {
         let positions: Vec<POINT> = assignments.iter().map(|(_, p)| *p).collect();
         if let Err(error) = move_items(&view, &selected, &positions) {
             let rollback_positions: Vec<POINT> = assignments.iter().map(|(index, _)| items[*index].point).collect();
-            let _ = move_items(&view, &selected, &rollback_positions);
-            let _ = fs::remove_file(&path);
+            let rollback = move_items(&view, &selected, &rollback_positions);
+            if rollback.is_ok() { let _ = fs::remove_file(&path); }
             return Err(error);
+        }
+
+        let verified = enumerate(&view);
+        let all_moved = verified.as_ref().is_ok_and(|now| assignments.iter().all(|(index, destination)| {
+            now.iter().any(|item| item.key == items[*index].key
+                && item.point.x == destination.x && item.point.y == destination.y)
+        }));
+        if !all_moved {
+            let rollback_positions: Vec<POINT> = assignments.iter().map(|(index, _)| items[*index].point).collect();
+            let rollback = move_items(&view, &selected, &rollback_positions);
+            if rollback.is_ok() { let _ = fs::remove_file(&path); }
+            return Err("Explorer did not confirm every icon move. The original layout was rolled back when possible; otherwise the undo journal was preserved.".into());
         }
 
         Ok(IconLayoutReport {
@@ -415,22 +427,26 @@ mod win {
             }
         }
 
-        // A new desktop item may have occupied an icon's old location while the
-        // globe was visible. Never restore into a cell now used by another item.
-        let mut occupied: Vec<(i32, i32)> = current.iter().enumerate()
-            .filter(|(index, _)| !eligible_indices.contains(index))
-            .map(|(_, item)| (item.point.x, item.point.y))
+        // Keep every current icon occupied until its own restoration is
+        // accepted. This conservative ordering prevents a skipped item from
+        // being overlapped by an earlier restoration target.
+        let mut occupied: Vec<(i32, i32)> = current.iter()
+            .map(|item| (item.point.x, item.point.y))
             .collect();
         let mut selected = Vec::new();
         let mut destinations = Vec::new();
         for (index, destination) in eligible {
+            let current_point = (current[index].point.x, current[index].point.y);
+            if let Some(slot) = occupied.iter().position(|point| *point == current_point) {
+                occupied.remove(slot);
+            }
             let collides = occupied.iter().any(|(x, y)| {
                 destination.x < *x + spacing[0] && destination.x + spacing[0] > *x
                     && destination.y < *y + spacing[1] && destination.y + spacing[1] > *y
             });
             if collides {
                 skipped += 1;
-                occupied.push((current[index].point.x, current[index].point.y));
+                occupied.push(current_point);
             } else {
                 selected.push(&current[index]);
                 destinations.push(destination);
