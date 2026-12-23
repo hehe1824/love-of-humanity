@@ -4,6 +4,7 @@ import type { MultiLineString } from "geojson";
 import world from "world-atlas/countries-50m.json";
 import { MapEngine } from "./map-engine";
 import type { MapProjectionName } from "./map-engine";
+import { VectorLayerManager, type VectorLayerName } from "./vector-layers";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -164,6 +165,7 @@ export class GlobeView {
   private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private globe = new THREE.Group();
   private mapEngine = new MapEngine();
+  private vectorLayers!: VectorLayerManager;
   private boundaryLines!: THREE.LineSegments;
   private detailedBoundariesRequested = false;
   private material: THREE.ShaderMaterial;
@@ -222,6 +224,8 @@ export class GlobeView {
     this.graticuleLines.renderOrder = 1;
     this.globe.add(this.graticuleLines);
     this.scene.add(this.globe);
+    this.vectorLayers = new VectorLayerManager(this.globe, this.mapEngine);
+    void this.vectorLayers.setVisible("coastline", true).catch(() => { /* Bundled vector layers are optional in development builds. */ });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
@@ -230,6 +234,10 @@ export class GlobeView {
     this.animate(0);
   }
 
+
+  setLayerVisible(name: VectorLayerName, visible: boolean) {
+    return this.vectorLayers.setVisible(name, visible);
+  }
 
   private async loadDetailedBoundaries() {
     if (this.detailedBoundariesRequested || this.disposed) return;
@@ -262,6 +270,7 @@ export class GlobeView {
   /** Change the mathematical world projection without changing geographic source coordinates. */
   setProjection(name: MapProjectionName) {
     this.mapEngine.setProjection(name);
+    this.vectorLayers.setProjection();
     const globeMesh = this.globe.children.find(child => child instanceof THREE.Mesh) as THREE.Mesh | undefined;
     if (globeMesh) this.attachProjectedMapPositions(globeMesh.geometry);
     const previous = this.boundaryLines.geometry;
@@ -349,6 +358,7 @@ export class GlobeView {
     this.material.uniforms.uMapBlend.value = 0;
     this.boundaryMaterial.uniforms.uMapBlend.value = 0;
     this.graticuleMaterial.uniforms.uMapBlend.value = 0;
+    this.vectorLayers.setMapBlend(0);
     this.camera.position.z = 4.65;
     this.camera.updateProjectionMatrix();
     this.targetRotation.set(0, 0);
@@ -420,6 +430,7 @@ export class GlobeView {
     this.frameTimeout = undefined;
     this.observer.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibility);
+    this.vectorLayers.dispose();
     this.elevationTexture?.dispose();
     this.material.dispose();
     this.boundaryMaterial.dispose();
