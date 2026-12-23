@@ -156,7 +156,9 @@ void (async () => {
       wallpaperAttached = true;
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
-      clearKnowledgePresentation(paused ? "Presentation paused" : "Desktop restored");
+      clearKnowledgePresentation(
+        paused ? "Presentation paused" : occluded ? "Desktop covered · presentation suspended" : "Desktop restored"
+      );
     });
 
     if (caps.occlusion) {
