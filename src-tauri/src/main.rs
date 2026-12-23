@@ -51,12 +51,7 @@ fn main() {
                         "show_hide" => { let _ = app.emit("tray://toggle-wallpaper", ()); }
                         "pause" => { let _ = app.emit("tray://pause", ()); }
                         "next" => { let _ = app.emit("tray://next", ()); }
-                        "immersive" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let fullscreen = window.is_fullscreen().unwrap_or(false);
-                                let _ = window.set_fullscreen(!fullscreen);
-                            }
-                        }
+                        "immersive" => { let _ = app.emit("tray://immersive", ()); }
                         "settings" => {
                             if let Some(window) = app.get_webview_window("main") {
                                 let _ = window.emit("tray://settings", ());
