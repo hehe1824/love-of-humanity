@@ -32,7 +32,6 @@ struct Journal {
     view_mode: u32,
     spacing: [i32; 2],
     view_size: [i32; 2],
-    exclusion: [i32; 4],
     entries: Vec<JournalEntry>,
 }
 
@@ -56,12 +55,12 @@ mod win {
     use super::*;
     use std::{collections::HashSet, ptr};
     use windows::{
-        core::{GUID, VARIANT},
+        core::GUID,
         Win32::{
             Foundation::{HWND, POINT, RECT},
             System::Com::{
                 CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
-                CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, IServiceProvider,
+                CLSCTX_ALL, COINIT_APARTMENTTHREADED, IServiceProvider,
             },
             UI::{
                 Shell::{
@@ -79,7 +78,6 @@ mod win {
     const SID_TOP_LEVEL_BROWSER: GUID =
         GUID::from_u128(0x4C96BE40915C11CF99D300AA004AE837);
     const FWF_AUTOARRANGE: u32 = 0x0000_0001;
-    const FWF_SNAPTOGRID: u32 = 0x0000_0004;
     const SVSI_POSITIONITEM: u32 = 0x0000_8000;
     const MAX_DESKTOP_ITEMS: i32 = 4096;
 
@@ -125,7 +123,7 @@ mod win {
     fn desktop_view() -> Result<(IFolderView, HWND), String> {
         unsafe {
             let shell_windows: IShellWindows =
-                CoCreateInstance(&GUID::from_u128(0x9BA05972F6A811CFA44200A0C90A8F39), None, CLSCTX_LOCAL_SERVER)
+                CoCreateInstance(&GUID::from_u128(0x9BA05972F6A811CFA44200A0C90A8F39), None, CLSCTX_ALL)
                     .map_err(|e| format!("Cannot connect to Explorer's Shell windows: {e}"))?;
 
             let location = VARIANT::from(0i32); // CSIDL_DESKTOP
@@ -353,7 +351,6 @@ mod win {
             view_mode,
             spacing,
             view_size,
-            exclusion,
             entries,
         };
 
