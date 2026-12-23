@@ -51,6 +51,8 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
   const item = scheduler.next();
   window.clearTimeout(presentationTimer);
 
+  // A new topic always starts from the neutral globe, even if the user had zoomed into the map.
+  globe.resetView();
   globe.setTarget(item.location.latitude, item.location.longitude);
   byId("card-subject").textContent = item.subject.toUpperCase();
   byId("card-title").textContent = item.title;
@@ -76,6 +78,10 @@ function togglePause() {
 
   if (paused) {
     clearKnowledgePresentation("Presentation paused");
+  } else if (occluded) {
+    byId("status").textContent = "Desktop covered · presentation suspended";
+  } else if (!wallpaperAttached) {
+    byId("status").textContent = "Earth hidden · still running in tray";
   } else {
     byId("status").textContent = "Ready to explore";
   }
