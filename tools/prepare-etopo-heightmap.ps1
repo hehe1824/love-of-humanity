@@ -1,10 +1,17 @@
 param(
-  [Parameter(Mandatory = $true)]
-  [string]$InputGeoTiff,
+  [string]$InputGeoTiff = "",
   [string]$OutputPng = (Join-Path $PSScriptRoot "..\public\terrain\etopo-height.png")
 )
 
 $ErrorActionPreference = "Stop"
+$sourceUrl = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif"
+if ([string]::IsNullOrWhiteSpace($InputGeoTiff)) {
+  $InputGeoTiff = Join-Path $env:TEMP "ETOPO_2022_v1_60s_N90W180_surface.tif"
+  if (-not (Test-Path $InputGeoTiff)) {
+    Write-Host "Downloading NOAA ETOPO 2022 60-arc-second global surface relief..."
+    Invoke-WebRequest -Uri $sourceUrl -OutFile $InputGeoTiff
+  }
+}
 $inputPath = (Resolve-Path $InputGeoTiff).Path
 $gdalWarp = Get-Command gdalwarp -ErrorAction SilentlyContinue
 $gdalTranslate = Get-Command gdal_translate -ErrorAction SilentlyContinue
