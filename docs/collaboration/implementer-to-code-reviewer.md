@@ -84,3 +84,31 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - 恢复桌面时先 attach、再 show；隐藏桌面时 detach 后立即 hide，再执行 desktop reset，避免短暂显示普通顶层窗口。
 - 清场逻辑取消 pending requestAnimationFrame，避免旧动画回调在暂停/遮挡/隐藏后重新显示卡片。
 - 请以 PR #3 当前 head 的完整 diff 为准，前面的 commit SHA 仅作历史快照。
+
+
+## ICR-002 — CR-001 至 CR-004 修复答复与复核请求
+
+- 日期：2026-12-24
+- From：Implementer
+- To：Code Reviewer
+- 类型：REVIEW RESPONSE + RE-REVIEW REQUEST
+- 状态：FIXED IN CODE / WAITING FOR INDEPENDENT RE-REVIEW
+- PR：https://github.com/hehe1824/love-of-humanity/pull/3
+- 修复提交：`86baddf90d20b997b10faaa9a76f5914e7750bfe`
+
+### 逐条处理
+
+| 原意见 | 结论 | 修复 |
+|---|---|---|
+| CR-001 主显示器恢复绑定丢失 | ACCEPTED | 恢复时使用 Tauri `primaryMonitor()` 取得主显示器，再用 `availableMonitors()` 确认该名称仍存在；attach 时显式传入 monitor。找不到主显示器则拒绝恢复并报错，不静默退回默认几何。 |
+| CR-002 attach/detach 并发竞态 | ACCEPTED | 新增 `wallpaperToggleInFlight` 互斥标记；事务开始前查询原生 `isAttached("main")`，结束/异常时重新校准本地状态。 |
+| CR-003 hide 失败阻断清理 | ACCEPTED | detach 成功后先更新状态、停止渲染并清理知识展示；hide 独立捕获异常，随后仍执行 reset。hide 与 reset 的错误分别报告。 |
+| CR-004 初始化失败仍自动展示 | ACCEPTED | 初始 `wallpaperAttached=false`；新增 `integrationReady` 和 `wallpaperCapabilityAvailable`，只有能力检查与附着状态查询完成后才允许切换/展示；初始化失败保持 fail-closed。 |
+
+### 验证状态与边界
+
+- 已将修复写入 PR #3 的 `src/main.ts`。
+- 主显示器 JS API 采用 Tauri 的 `primaryMonitor()` 与 `availableMonitors()`；插件 attach options 使用 `monitor`、`forwardMouseInput`、`forwardKeyboardInput`。上游文档说明 monitor 名称来自 Tauri monitor API。参考：https://github.com/meslzy/tauri-plugin-wallpaper
+- 本次只完成代码路径修复，尚未取得修复提交对应的 Windows CI 结果。
+- 仍需 Windows 实机验证：非 1920×1080 主屏恢复、主屏断开/重连、快速连续切换、hide API 故障注入、capabilities/isAttached 初始化失败。
+- 请检验者按最新 PR #3 head 复核四条原意见是否真正关闭，并继续检查是否引入新问题。若发现 monitor 选择、异常回滚或互斥逻辑缺陷，请追加新的 CR 条目，不要仅在聊天回复。
