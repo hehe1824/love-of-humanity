@@ -59,7 +59,7 @@ mod win {
         core::GUID,
         Win32::{
             Foundation::{HWND, POINT, RECT},
-            Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+            Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
             System::Com::{
                 CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
                 CLSCTX_ALL, COINIT_APARTMENTTHREADED, IServiceProvider,
@@ -70,7 +70,7 @@ mod win {
                     ShellWindowFindWindowOptions, ShellWindowTypeConstants,
                     SVGIO_ALLVIEW,
                 },
-                WindowsAndMessaging::{ClientToScreen, GetClientRect, GetWindowThreadProcessId},
+                WindowsAndMessaging::{GetClientRect, GetWindowThreadProcessId},
             },
         },
     };
@@ -91,8 +91,10 @@ mod win {
         fn new() -> Result<Self, String> {
             // A dedicated blocking thread owns this STA for the full operation.
             unsafe {
-                CoInitializeEx(None, COINIT_APARTMENTTHREADED)
-                    .map_err(|e| format!("Could not initialize the Windows Shell COM apartment: {e}"))?;
+                let result = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                if result.0 < 0 {
+                    return Err(format!("Could not initialize the Windows Shell COM apartment (HRESULT 0x{:08X}).", result.0 as u32));
+                }
             }
             Ok(Self { initialized: true })
         }
@@ -287,9 +289,9 @@ mod win {
 
         let mut view_origin = POINT { x: 0, y: 0 };
         unsafe {
-            ClientToScreen(hwnd, &mut view_origin)
-                .ok()
-                .map_err(|e| format!("Cannot map desktop view coordinates to screen coordinates: {e}"))?;
+            if !ClientToScreen(hwnd, &mut view_origin).as_bool() {
+                return Err("Cannot map desktop view coordinates to screen coordinates.".into());
+            }
         }
         let exclusion = [
             rect.x - view_origin.x,
