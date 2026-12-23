@@ -34,10 +34,12 @@ jobs:
             Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
             exit $LASTEXITCODE
           }
+      # setup-python's pip cache requires a requirements.txt or pyproject.toml.
+      # This project installs its pinned geospatial dependencies explicitly below,
+      # so omit the cache option rather than failing during cache-key discovery.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
       - uses: actions/cache@v4
         with:
           path: .cache/geodata/ETOPO_2022_v1_60s_N90W180_surface.tif
