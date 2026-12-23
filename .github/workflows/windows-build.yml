@@ -4,60 +4,87 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+# Do not cancel a build because another agent pushes a follow-up commit.
+# Each workflow run gets its own concurrency group; GitHub's default per-ref
+# cancellation is undesirable while multiple contributors share the PR branch.
 concurrency:
-  group: windows-build-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  group: windows-build-${{ github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
       - uses: dtolnay/rust-toolchain@stable
+
       - name: Generate deterministic dependency lockfiles
         shell: pwsh
         run: |
           npm install --package-lock-only --ignore-scripts
           cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+
       - name: Install frontend dependencies
         run: npm ci
+
       - name: Audit dependency vulnerabilities
         shell: pwsh
         run: |
-          $audit = npm audit --json
-          $audit | Out-File -Encoding utf8 npm-audit.json
+          npm audit --json | Out-File -Encoding utf8 npm-audit.json
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
             exit $LASTEXITCODE
           }
-      # setup-python's pip cache requires a requirements.txt or pyproject.toml.
-      # This project installs its pinned geospatial dependencies explicitly below,
-      # so omit the cache option rather than failing during cache-key discovery.
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - uses: actions/cache@v4
         with:
           path: .cache/geodata/ETOPO_2022_v1_60s_N90W180_surface.tif
           key: etopo-2022-60s-global-v1
+
       - uses: actions/cache@v4
         with:
           path: .cache/natural-earth
           key: natural-earth-10m-v1
+
       - name: Install geospatial dependencies
-        run: python -m pip install numpy==2.2.4 rasterio==1.4.3 pyshp==2.3.1
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --timeout 60 numpy==2.2.4 rasterio==1.4.3 pyshp==2.3.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Prepare NOAA global terrain texture
-        run: python tools/prepare-etopo-heightmap.py
+        shell: pwsh
+        run: |
+          python tools/prepare-etopo-heightmap.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Prepare Natural Earth vector layers
-        run: python tools/prepare-natural-earth-layers.py
+        shell: pwsh
+        run: |
+          python tools/prepare-natural-earth-layers.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build frontend
         run: npm run check
+
       - name: Build Windows installers
         run: npm run tauri build
+
       - name: Upload installers and generated lockfiles
         uses: actions/upload-artifact@v4
         with:
