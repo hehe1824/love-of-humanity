@@ -340,6 +340,8 @@ export class GlobeView {
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
       this.boundaryMaterial.uniforms.uMapBlend.value=blend;
+      this.graticuleMaterial.uniforms.uMapBlend.value=blend;
+      this.vectorLayers.setMapBlend(blend);
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       if (this.zoom > 0.82) this.loadDetailedBoundaries();
       this.camera.updateProjectionMatrix();
