@@ -72,13 +72,17 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
   const item = scheduler.next();
   window.clearTimeout(presentationTimer);
   globe.resetView();
-  globe.setTarget(item.location.latitude, item.location.longitude);
+  if (item.location) {
+    globe.setTarget(item.location.latitude, item.location.longitude);
+    byId("scene-title").textContent = item.location.label;
+  } else {
+    byId("scene-title").textContent = DEFAULT_SCENE_TITLE;
+  }
   byId("card-subject").textContent = item.subject.toUpperCase();
   byId("card-title").textContent = item.title;
   byId("card-body").textContent = item.body;
   byId("card-meta").textContent = item.context;
   byId("card-source").textContent = item.source ? `课程框架：${item.source} · 教材页码待核` : "参考资料待核";
-  byId("scene-title").textContent = item.location.label;
   byId("scene-subtitle").textContent = item.tags.join("  ·  ");
   byId("status").textContent = `Now exploring · ${item.subject}`;
 
@@ -176,7 +180,7 @@ async function persistSettings() {
         byId("settings-status").textContent = `Desktop icon exclusion was not enabled: ${String(error)}`;
         return;
       }
-    } else {
+    } else if (!next.desktopIconExclusion && exclusionWasEnabled) {
       try { await restoreIconLayout(); }
       catch (error) {
         byId("settings-status").textContent = `Could not restore desktop icons: ${String(error)}`;
@@ -268,7 +272,6 @@ byId("close").addEventListener("click", () => { void toggleWallpaper(); });
 byId("globe-host").addEventListener("pointerdown", () => { userActiveUntil = Date.now() + 45_000; });
 byId("globe-host").addEventListener("pointermove", () => { userActiveUntil = Date.now() + 45_000; });
 byId("globe-host").addEventListener("wheel", () => { userActiveUntil = Date.now() + 45_000; }, { passive: true });
-window.addEventListener("contextmenu", event => event.preventDefault());
 
 void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
 void listen("tray://pause", togglePause);
