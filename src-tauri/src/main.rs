@@ -1,8 +1,60 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    Emitter, Manager,
+};
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let show_hide = MenuItem::with_id(app, "show_hide", "显示 / 隐藏地球", true, None::<&str>)?;
+            let pause = MenuItem::with_id(app, "pause", "暂停 / 恢复展示", true, None::<&str>)?;
+            let next = MenuItem::with_id(app, "next", "下一条知识", true, None::<&str>)?;
+            let immersive = MenuItem::with_id(app, "immersive", "切换沉浸模式", true, None::<&str>)?;
+            let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "退出 Love of Humanity", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_hide, &pause, &next, &immersive, &settings, &quit])?;
+
+            let mut tray = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("Love of Humanity")
+                .on_menu_event(|app, event| {
+                    match event.id().as_ref() {
+                        "show_hide" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let visible = window.is_visible().unwrap_or(false);
+                                if visible { let _ = window.hide(); } else { let _ = window.show(); let _ = window.set_focus(); }
+                            }
+                        }
+                        "pause" => { let _ = app.emit("tray://pause", ()); }
+                        "next" => { let _ = app.emit("tray://next", ()); }
+                        "immersive" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let fullscreen = window.is_fullscreen().unwrap_or(false);
+                                let _ = window.set_fullscreen(!fullscreen);
+                            }
+                        }
+                        "settings" => {
+                            if let Some(window) = app.get_webview_window("main") {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                                let _ = app.emit("tray://settings", ());
+                            }
+                        }
+                        "quit" => app.exit(0),
+                        _ => {}
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Love of Humanity");
 }
