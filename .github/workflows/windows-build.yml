@@ -34,6 +34,18 @@ jobs:
             Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
             exit $LASTEXITCODE
           }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: .cache/geodata/ETOPO_2022_v1_60s_N90W180_surface.tif
+          key: etopo-2022-60s-global-v1
+      - name: Install geospatial raster dependencies
+        run: python -m pip install numpy==2.2.4 rasterio==1.4.3
+      - name: Prepare NOAA global terrain texture
+        run: python tools/prepare-etopo-heightmap.py
       - name: Build frontend
         run: npm run check
       - name: Build Windows installers
