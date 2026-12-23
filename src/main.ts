@@ -1,6 +1,10 @@
 import "./style.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
+import {
+  attach, detach, setInteractive, startOcclusionMonitor, onOcclusionChanged,
+  capabilities
+} from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
@@ -9,9 +13,13 @@ const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) a
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
 let paused = false;
+let wallpaperAttached = true;
 let timer: number | undefined;
+let userActiveUntil = 0;
+let occluded = false;
 
 function showKnowledge() {
+  if (paused || occluded || Date.now() < userActiveUntil) return;
   const item=scheduler.next();
   globe.setTarget(item.location.latitude,item.location.longitude);
   byId("card-subject").textContent=item.subject.toUpperCase();
@@ -40,14 +48,51 @@ function togglePause() {
   byId("status").textContent=paused?"Rotation paused":"Ready to explore";
 }
 
+async function toggleWallpaper() {
+  try {
+    if (wallpaperAttached) {
+      await detach("main");
+      wallpaperAttached=false;
+      byId("status").textContent="Earth hidden · still running in tray";
+    } else {
+      await attach({windowLabel:"main",forwardMouseInput:true});
+      wallpaperAttached=true;
+      byId("status").textContent="Earth restored to desktop";
+    }
+  } catch (error) {
+    byId("status").textContent=`Desktop attach failed: ${String(error)}`;
+  }
+}
+
 byId("discover").addEventListener("click",showKnowledge);
 byId("pause").addEventListener("click",togglePause);
 byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
-byId("close").addEventListener("click",()=>{void getCurrentWindow().hide();});
+byId("close").addEventListener("click",()=>{void toggleWallpaper();});
+byId("globe-host").addEventListener("pointerdown",()=>{userActiveUntil=Date.now()+45_000;});
+byId("globe-host").addEventListener("wheel",()=>{userActiveUntil=Date.now()+45_000;},{passive:true});
 
+void listen("tray://toggle-wallpaper",()=>{void toggleWallpaper();});
 void listen("tray://pause",togglePause);
 void listen("tray://next",showKnowledge);
 void listen("tray://settings",()=>{byId("status").textContent="Settings panel is planned";});
 
-const autoTimer=window.setInterval(()=>{ if(!paused && !document.hidden) showKnowledge(); },90_000);
+void (async()=>{
+  try {
+    const caps=await capabilities();
+    if(!caps.attach) byId("status").textContent="Wallpaper layer unavailable on this desktop";
+    if(caps.occlusion) {
+      await startOcclusionMonitor();
+      await onOcclusionChanged(({occluded:covered})=>{
+        occluded=covered;
+        globe.setRunning(!paused && !covered);
+        if(covered) byId("knowledge-card").classList.remove("visible");
+      });
+    }
+    if(caps.interactive) await setInteractive(true,"main");
+  } catch(error) {
+    byId("status").textContent=`Desktop integration unavailable: ${String(error)}`;
+  }
+})();
+
+const autoTimer=window.setInterval(showKnowledge,90_000);
 window.addEventListener("beforeunload",()=>{window.clearInterval(autoTimer);window.clearTimeout(timer);globe.dispose();});
