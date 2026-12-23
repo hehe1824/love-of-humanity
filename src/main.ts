@@ -105,12 +105,6 @@ function openSettings() {
   byId<HTMLInputElement>("layer-rivers").checked = settings.mapLayers.rivers;
   byId<HTMLInputElement>("layer-lakes").checked = settings.mapLayers.lakes;
   byId<HTMLInputElement>("layer-cities").checked = settings.mapLayers["populated-places"];
-  byId<HTMLInputElement>("layer-coastline").checked = settings.mapLayers.coastline;
-  byId<HTMLInputElement>("layer-admin0").checked = settings.mapLayers["admin0-boundaries"];
-  byId<HTMLInputElement>("layer-admin1").checked = settings.mapLayers["admin1-boundaries"];
-  byId<HTMLInputElement>("layer-rivers").checked = settings.mapLayers.rivers;
-  byId<HTMLInputElement>("layer-lakes").checked = settings.mapLayers.lakes;
-  byId<HTMLInputElement>("layer-cities").checked = settings.mapLayers["populated-places"];
   byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
   byId<HTMLInputElement>("setting-autostart").checked = settings.launchAtLogin;
   void isAutostartEnabled().then(enabled => { byId<HTMLInputElement>("setting-autostart").checked = enabled; }).catch(() => { /* Keep the persisted preference if the OS query is unavailable. */ });
@@ -151,13 +145,19 @@ async function persistSettings() {
   }
   globe.setReducedMotion(settings.reducedMotion);
   globe.setProjection(settings.mapProjection);
-  await Promise.all((Object.entries(settings.mapLayers) as [keyof AppSettings["mapLayers"], boolean][]).map(([name, visible]) =>
-    globe.setLayerVisible(name, visible).catch(() => {
-      byId("settings-status").textContent = `Map data not installed: ${name}`;
-    })
-  ));
+  const layerResults = await Promise.all((Object.entries(settings.mapLayers) as [keyof AppSettings["mapLayers"], boolean][]).map(async ([name, visible]) => {
+    try {
+      await globe.setLayerVisible(name, visible);
+      return visible ? null : null;
+    } catch {
+      return name;
+    }
+  }));
+  const unavailableLayers = layerResults.filter((name): name is keyof AppSettings["mapLayers"] => name !== null);
   scheduleAutomaticKnowledge();
-  byId("settings-status").textContent = "Saved";
+  byId("settings-status").textContent = unavailableLayers.length
+    ? `Saved · unavailable: ${unavailableLayers.join(", ")}`
+    : "Saved";
   window.setTimeout(() => { byId("settings-status").textContent = ""; }, 2200);
 }
 
