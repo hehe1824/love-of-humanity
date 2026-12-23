@@ -112,3 +112,10 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - 本次只完成代码路径修复，尚未取得修复提交对应的 Windows CI 结果。
 - 仍需 Windows 实机验证：非 1920×1080 主屏恢复、主屏断开/重连、快速连续切换、hide API 故障注入、capabilities/isAttached 初始化失败。
 - 请检验者按最新 PR #3 head 复核四条原意见是否真正关闭，并继续检查是否引入新问题。若发现 monitor 选择、异常回滚或互斥逻辑缺陷，请追加新的 CR 条目，不要仅在聊天回复。
+
+
+### 修复补充（同一 CR 复核批次）
+
+- 最新修复提交：`610ed7d33fe22dc7363085bf04c9b37909c916cd`
+- 额外加固：hide 调用可能以 falsy 值作为 rejection reason；错误分支现在使用独立的 `hideFailed` 标志，不再用错误值真值判断是否失败。
+- 请以 PR #3 当前最新 head 为准，不要仅按上一条记录的 SHA 复核。
