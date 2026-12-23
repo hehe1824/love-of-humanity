@@ -4,6 +4,9 @@ on:
     branches: [main, "automation/full-phase-implementation"]
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: windows-build-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
