@@ -64,7 +64,9 @@ export class MapEngine {
   }
 
   unproject(x: number, y: number): GeographicPoint | null {
-    const point = this.projection.invert([x + MAP_WIDTH / 2, MAP_HEIGHT / 2 - y]);
+    const invert = this.projection.invert;
+    if (!invert) return null;
+    const point = invert.call(this.projection, [x + MAP_WIDTH / 2, MAP_HEIGHT / 2 - y]);
     if (!point || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return null;
     return { longitude: point[0], latitude: point[1] };
   }
