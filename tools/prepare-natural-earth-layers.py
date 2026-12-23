@@ -6,8 +6,8 @@ import argparse
 import gzip
 import json
 import urllib.error
-import urllib.request
 import time
+import urllib.request
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -88,7 +88,7 @@ def download(urls: list[str], destination: Path) -> str:
                 temporary.unlink(missing_ok=True)
                 if attempt < 3:
                     time.sleep(2 ** attempt)
-    raise RuntimeError("Unable to download a valid Natural Earth archive:\\n" + "\\n".join(errors))
+    raise RuntimeError("Unable to download a valid Natural Earth archive:\n" + "\n".join(errors))
 
 
 def convert_layer(name: str, spec: dict, cache: Path, output: Path) -> dict:
