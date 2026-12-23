@@ -12,7 +12,7 @@
 - Usage: free for private, academic and commercial use; not for navigation. Cite NOAA NCEI.
 - Official guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
 
-The build-time preparation script resamples the 60-arc-second source to a 4096×2048 UInt16 raw texture. The encoded range is -11,000 m to +9,000 m. The output is a visualization texture, not an analytical DEM. The source GeoTIFF is approximately 444 MB and is not checked into Git. Run `tools/prepare-etopo-heightmap.ps1` on a machine with GDAL to create the runtime asset at `public/terrain/etopo-height-u16.bin`. The generated file must be included in the packaged application before measured relief is active. Until it exists, the shader intentionally uses procedural fallback relief.
+The build-time preparation script resamples the 60-arc-second source to a 4096×2048 RG UInt16 raw texture (32 MiB). The red channel encodes -11,000 m to +9,000 m; the green channel preserves a valid-data mask. The output is a visualization texture, not an analytical DEM. The source GeoTIFF is approximately 444 MB and is not checked into Git. Run `tools/prepare-etopo-heightmap.ps1` on a machine with GDAL to create the runtime asset at `public/terrain/etopo-height-u16.bin`. The Windows CI pipeline generates this texture before Vite/Tauri packaging; the generated file is included in the installer artifact when that build step succeeds. Local builds without the generated file use procedural fallback relief. Until it exists, the shader intentionally uses procedural fallback relief.
 
 ### Global vector topology
 
@@ -23,7 +23,7 @@ The build-time preparation script resamples the 60-arc-second source to a 4096×
 - Natural Earth data is public domain; world-atlas package is ISC.
 - Natural Earth downloads: https://www.naturalearthdata.com/downloads/
 
-Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. These are the next vector layers to package. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
+Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. The build-time `tools/prepare-natural-earth-layers.py` pipeline downloads and packages 1:10m coastline, admin-0 boundaries, admin-1 boundaries, rivers, lakes and populated places as gzip GeoJSON under `public/geodata/`. The app decompresses these local assets and renders them as projection-aware Three.js layers. The 1:10m data is not a cadastral or survey-grade product. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
 
 Useful official data catalogues:
 - 10m physical vectors: https://www.naturalearthdata.com/downloads/10m-physical-vectors/
