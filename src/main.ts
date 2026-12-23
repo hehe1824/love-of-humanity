@@ -1,5 +1,6 @@
 import "./style.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
@@ -33,14 +34,20 @@ function showKnowledge() {
   },item.durationSeconds*1000);
 }
 
-byId("discover").addEventListener("click",showKnowledge);
-byId("pause").addEventListener("click",()=>{
+function togglePause() {
   paused=!paused; globe.setRunning(!paused);
   byId("pause").textContent=paused?"Resume rotation":"Pause rotation";
   byId("status").textContent=paused?"Rotation paused":"Ready to explore";
-});
-byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
-byId("close").addEventListener("click",()=>{void getCurrentWindow().close();});
+}
 
-let autoTimer=window.setInterval(()=>{ if(!paused && !document.hidden) showKnowledge(); },90_000);
+byId("discover").addEventListener("click",showKnowledge);
+byId("pause").addEventListener("click",togglePause);
+byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
+byId("close").addEventListener("click",()=>{void getCurrentWindow().hide();});
+
+void listen("tray://pause",togglePause);
+void listen("tray://next",showKnowledge);
+void listen("tray://settings",()=>{byId("status").textContent="Settings panel is planned";});
+
+const autoTimer=window.setInterval(()=>{ if(!paused && !document.hidden) showKnowledge(); },90_000);
 window.addEventListener("beforeunload",()=>{window.clearInterval(autoTimer);window.clearTimeout(timer);globe.dispose();});
