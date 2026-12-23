@@ -3,7 +3,7 @@
 //! This module deliberately fails closed when Explorer's layout mode is incompatible.
 //! It never changes FOLDERFLAGS, file contents, names, selection state, or Explorer styles.
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, Copy, Deserialize)]
