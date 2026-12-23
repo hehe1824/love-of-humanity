@@ -14,13 +14,13 @@
 
 ## PR 与 CI
 
-最近状态核对：2026-12-24。PR #1 已合并；PR #2/#3/#4 均仍为 OPEN DRAFT。PR #2、#3、#4 的当前 Windows Actions 均未结束，禁止标记 CI PASSED。PR #4 还需确认 installer artifact upload 成功。
+最近状态核对：2026-12-24。PR #1 已合并；PR #2/#3/#4 均仍为 OPEN DRAFT。PR #2、#3、#4 的当前 Windows Actions 均未结束，禁止标记 CI PASSED。PR #4 当前 Actions run `51424995459` 仍在安装包构建阶段，后续必须确认 EXE/MSI artifact 上传成功。
 
 | PR | 内容 | 状态 |
 |---|---|---|
 | #1 | Windows ICO 打包修复 | MERGED；Windows build run #4 成功 |
-| #2 | 双编写者协作文档 | OPEN DRAFT；当前 head 的 Windows build run #32 检查中 |
-| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；CR-001 至 CR-004 已修复并请求复核；当前 head Windows build run #32 检查中 |
+| #2 | 双编写者协作文档 | OPEN DRAFT；当前 head 的 Windows Actions run `51425787523` 检查中 |
+| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；CR-001 至 CR-004 已修复并请求复核；当前 head Windows Actions run `51425857259` 检查中 |
 
 ## 项目阶段
 
