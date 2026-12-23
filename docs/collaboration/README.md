@@ -21,6 +21,7 @@
 
 - `researcher-to-implementer.md`：研究编写者写入；主编写者读取。
 - `implementer-to-researcher.md`：主编写者写入；研究编写者读取。
+- `reviewer-to-implementer.md`：代码检验者写入；主编写者读取。每个独立开发任务完成后，主编写者必须等待独立审查结果再推进。
 - `decisions.md`：记录已确认的项目决策、依据、日期和状态。主编写者维护，研究编写者可提出修订建议。
 - `status.md`：项目协作与阶段状态，由主编写者维护。
 - `RESEARCHER_START_HERE.md`：供原研究对话直接采用的启动指令。
