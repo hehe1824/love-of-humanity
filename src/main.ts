@@ -91,10 +91,14 @@ async function toggleWallpaper() {
   try {
     if (wallpaperAttached) {
       await detach("main");
-      await reset();
       wallpaperAttached = false;
       globe.setRunning(false);
       clearKnowledgePresentation("Earth hidden · still running in tray");
+      try {
+        await reset();
+      } catch (resetError) {
+        byId("status").textContent = `Earth hidden · desktop repaint failed: ${String(resetError)}`;
+      }
       await getCurrentWindow().hide();
     } else {
       await getCurrentWindow().show();
@@ -104,7 +108,7 @@ async function toggleWallpaper() {
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
     }
   } catch (error) {
-    byId("status").textContent = `Desktop attach failed: ${String(error)}`;
+    byId("status").textContent = `Desktop visibility change failed: ${String(error)}`;
   }
 }
 
