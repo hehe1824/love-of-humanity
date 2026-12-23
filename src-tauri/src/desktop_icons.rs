@@ -54,11 +54,12 @@ fn journal_path(app: &AppHandle) -> Result<PathBuf, String> {
 #[cfg(target_os = "windows")]
 mod win {
     use super::*;
-    use std::{collections::HashSet, ptr};
+    use std::{collections::HashSet, mem, ptr};
     use windows::{
         core::GUID,
         Win32::{
             Foundation::{HWND, POINT, RECT},
+            Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
             System::Com::{
                 CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
                 CLSCTX_ALL, COINIT_APARTMENTTHREADED, IServiceProvider,
@@ -205,6 +206,27 @@ mod win {
         x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]
     }
 
+    fn inside_monitor_work_area(x: i32, y: i32, w: i32, h: i32, view_origin: POINT) -> bool {
+        unsafe {
+            let center = POINT {
+                x: view_origin.x + x + w / 2,
+                y: view_origin.y + y + h / 2,
+            };
+            let monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+            if monitor.0.is_null() { return false; }
+            let mut info = MONITORINFO::default();
+            info.cbSize = mem::size_of::<MONITORINFO>() as u32;
+            if !GetMonitorInfoW(monitor, &mut info).as_bool() { return false; }
+
+            let left = view_origin.x + x;
+            let top = view_origin.y + y;
+            let right = left + w;
+            let bottom = top + h;
+            left >= info.rcWork.left && top >= info.rcWork.top
+                && right <= info.rcWork.right && bottom <= info.rcWork.bottom
+        }
+    }
+
     fn move_items(view: &IFolderView, items: &[&Item], positions: &[POINT]) -> Result<(), String> {
         if items.is_empty() { return Ok(()); }
         let pidls: Vec<*const ITEMIDLIST> = items.iter().map(|item| item.pidl.0 as *const ITEMIDLIST).collect();
@@ -313,7 +335,8 @@ mod win {
         while y + spacing[1] <= view_size[1] {
             let mut x = anchor.0;
             while x + spacing[0] <= view_size[0] {
-                if !intersects(x, y, spacing[0], spacing[1], exclusion) {
+                if !intersects(x, y, spacing[0], spacing[1], exclusion)
+                    && inside_monitor_work_area(x, y, spacing[0], spacing[1], view_origin) {
                     candidates.push(POINT { x, y });
                 }
                 x += spacing[0];
@@ -414,14 +437,12 @@ mod win {
 
         let current = enumerate(&view)?;
         let mut eligible = Vec::new();
-        let mut eligible_indices = HashSet::new();
         let mut skipped = 0usize;
 
         for entry in &journal.entries {
             match current.iter().enumerate().find(|(_, item)| item.key == entry.pidl) {
                 Some((index, item)) if item.point.x == entry.applied[0] && item.point.y == entry.applied[1] => {
                     eligible.push((index, POINT { x: entry.original[0], y: entry.original[1] }));
-                    eligible_indices.insert(index);
                 }
                 _ => skipped += 1,
             }
