@@ -79,6 +79,9 @@ void main() {
 }`;
 
 
+const fallbackElevationTexture = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat);
+fallbackElevationTexture.needsUpdate = true;
+
 const boundaryVertexShader = `
 attribute vec3 position;
 attribute vec2 uv;
@@ -151,7 +154,7 @@ export class GlobeView {
     this.camera.position.set(0, 0, 4.65);
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
-      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 }, uElevationMap: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat) }, uHasElevation: { value: 0 } }
+      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 }, uElevationMap: { value: fallbackElevationTexture }, uHasElevation: { value: 0 } }
     });
     this.loadElevationMap();
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 256, 192), this.material);
