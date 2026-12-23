@@ -115,13 +115,22 @@ function closeSettings() {
   panel.setAttribute("aria-hidden", "true");
 }
 
-function persistSettings() {
-  settings = saveSettings({
+async function persistSettings() {
+  const next: AppSettings = {
     automaticKnowledge: byId<HTMLInputElement>("setting-auto").checked,
     intervalMinutes: Number(byId<HTMLInputElement>("setting-interval").value),
     presentationSeconds: Number(byId<HTMLInputElement>("setting-duration").value),
-    reducedMotion: byId<HTMLInputElement>("setting-motion").checked
-  });
+    reducedMotion: byId<HTMLInputElement>("setting-motion").checked,
+    launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked
+  };
+  try {
+    if (next.launchAtLogin) await enableAutostart();
+    else await disableAutostart();
+    settings = saveSettings(next);
+  } catch (error) {
+    byId("settings-status").textContent = `Could not update startup preference: ${String(error)}`;
+    return;
+  }
   globe.setReducedMotion(settings.reducedMotion);
   scheduleAutomaticKnowledge();
   byId("settings-status").textContent = "Saved";
