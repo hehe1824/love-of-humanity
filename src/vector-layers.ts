@@ -127,6 +127,7 @@ export class VectorLayerManager {
     const collection = this.data.get(name);
     if (!collection) return;
     const previous = this.objects.get(name);
+    const wasVisible = previous?.visible ?? true;
     if (previous) {
       this.host.remove(previous);
       const material = (previous as THREE.LineSegments | THREE.Points).material;
@@ -141,6 +142,8 @@ export class VectorLayerManager {
     if (name === "populated-places") {
       for (const feature of collection.features) {
         if (feature.geometry?.type !== "Point") continue;
+        const rank = Number(feature.properties?.scalerank ?? feature.properties?.SCALERANK ?? 99);
+        if (rank > 5) continue;
         const coordinate = feature.geometry.coordinates as number[];
         const longitude = coordinate[0], latitude = coordinate[1];
         const sphere = spherePoint(longitude, latitude, 1.292);
@@ -185,7 +188,7 @@ export class VectorLayerManager {
     const object = name === "populated-places"
       ? new THREE.Points(geometry, material)
       : new THREE.LineSegments(geometry, material);
-    object.visible = true;
+    object.visible = wasVisible;
     object.renderOrder = name === "populated-places" ? 4 : 3;
     this.objects.set(name, object);
     this.host.add(object);
