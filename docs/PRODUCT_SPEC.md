@@ -1,31 +1,44 @@
-# Product and interaction specification
+# Love of Humanity — Product and interaction specification
 
 ## Product premise
-Love of Humanity is a calm, spatial knowledge companion for a classroom display. The globe is the persistent visual anchor; knowledge moments are temporary events, not separate application pages.
+A quiet, persistent Windows desktop companion. The globe is a distinct 3D object placed visually on the wallpaper plane, with a restrained soft contact shadow. The wallpaper itself remains a flat background; do not simulate a monitor, physical desk, pedestal, or room.
 
-## Visual language
-- Palette anchors: cream #F4EAE2, peach #ECC8B8, mauve #C0B7BE, muted blue #7989A7, deep blue #3E5079.
-- Use broad, slow contour bands with fine pale boundary strokes. These are expressive graphic contours, not claims of measured elevation.
-- Terrain shading, decorative contours, and administrative boundaries are separate visual layers.
-- Avoid neon blue, HUD framing, dense labels, bright political map fills, and excessive interface chrome.
-- Typography should feel editorial and composed, with clear size hierarchy and generous spacing.
+## Visual direction
+- The globe and terrain use blue and white as the dominant palette: snow white, ice blue, pale cartographic blue, slate blue, and restrained deep blue for depth.
+- The desktop wallpaper keeps broad, flowing contour bands in a related blue-white palette.
+- The globe is a minimal sculptural relief, not a photorealistic satellite Earth or conventional classroom globe.
+- Terrain shading and decorative contour lines are integrated into the same surface language. Contours are expressive and decorative, not survey-grade elevation claims.
+- The globe has only a soft ambient/contact shadow around its lower perimeter. No halo, ring, pedestal, simulated tabletop, or horizon.
+- Avoid pink/peach as dominant globe colors, strong navy oceans, clouds, satellite textures, neon, HUD framing, dense labels, and excessive UI chrome.
+- Typography is editorial, restrained, and hierarchical. Folia is a reference for typography and motion only, not for copying its brand identity.
 
-## Knowledge moment lifecycle
-1. Scheduler selects a topic using recency cooldown and subject balance.
-2. Globe turns toward the topic's approximate coordinates.
-3. A concise title, explanation, and source/context line appear.
-4. The scene returns to its neutral state after the configured duration.
-5. No permanent marker, route, or annotation remains after the event.
+## Globe and map transition
+- The globe remains the primary desktop visual and rotates slowly while idle.
+- Zoom is not merely camera magnification: it must transition continuously from a spherical surface to a flat, stylized map.
+- The map uses the same blue-white relief, contour, and typography system as the globe.
+- At closer scales, reveal finer relief and contour detail, then low-contrast administrative boundaries by scale (province clearer, city/county subtler).
+- Topic coordinates orient the globe/map approximately; the product does not claim building-level or survey-grade precision.
+- On completion, reverse the transition, remove all labels and annotations, and return to the clean rotating globe with no persistent trail or marker.
 
-## Desktop behavior requirements
-- Keep Explorer and native desktop interactions intact; never replace the Windows shell.
-- Do not cover full-screen presentations, videos, or other full-screen applications.
-- Allow pause, skip, hide, and exit.
-- Provide a quiet normal-desktop mode and a more immersive classroom presentation mode.
-- Support mouse and touch without requiring a visible toolbar at all times.
+## Knowledge moments
+- Knowledge covers Shanghai high-school subjects, not geography alone.
+- A scheduler uses subject balance and recent-item cooldown to avoid repetitive sequences.
+- Each moment is temporary: orient, reveal concise title/explanation/context, then cleanly restore the neutral state.
+- Starter content is illustrative and must be checked against current Shanghai curriculum and textbooks before being treated as authoritative.
 
-## Geographic fidelity
-The first procedural globe is deliberately a visual placeholder. A production map needs real coastlines, elevation-derived relief, and independently styled administrative boundary datasets. Approximate topic coordinates are for orientation, not precise geolocation.
+## Desktop and tray behavior
+- The everyday application is managed from the Windows notification-area/system-tray icon.
+- The visual globe surface can be shown or hidden independently of the process; closing a settings surface must not terminate the background process.
+- Tray actions should include show/hide, pause/resume, next knowledge, settings, immersive mode, and exit.
+- Do not replace Explorer or alter native file operations. The globe's exclusion zone for desktop icons is a separate Windows-shell integration task and must be implemented/tested without breaking drag/drop, context menus, or file operations.
+- Defer automatic knowledge during full-screen presentations/video and during active user interaction.
+- Normal desktop mode remains quiet; immersive mode is optional and explicit.
 
-## Curriculum coverage
-The content model supports Chinese high-school subjects. The starter entries are illustrative only; curriculum content must be checked against current Shanghai course standards and textbooks before being presented as authoritative classroom material.
+## Performance principles
+- Use Rust where profiling or Windows integration demonstrates a benefit: GPU/render scheduling, heavy geographic preprocessing, and native desktop/system integration.
+- Do not force ordinary UI, configuration, or content authoring into Rust without a measurable reason.
+- Pause or reduce rendering when hidden, occluded, or idle; cap pixel ratio and frame rate for integrated graphics.
+- Rust is not assumed to make GPU rendering faster by itself; shader design, data layout, draw calls, and workload determine performance.
+
+## Current prototype status
+The current Three.js prototype demonstrates a procedural relief globe, a blue-white contour wallpaper, basic topic scheduling, and a first-pass sphere-to-flat-mesh morph. It is not yet a production map: real coastlines, elevation datasets, administrative boundaries, robust map projection/camera framing, Windows tray lifecycle, desktop icon exclusion, full-screen detection, configuration UI, and curriculum verification remain to be implemented and tested.
