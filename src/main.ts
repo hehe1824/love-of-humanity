@@ -115,10 +115,12 @@ async function toggleWallpaper() {
       clearKnowledgePresentation("Earth hidden · still running in tray");
 
       // A hide failure must not prevent scene cleanup or desktop repaint.
+      let hideFailed = false;
       let hideError: unknown;
       try {
         await getCurrentWindow().hide();
       } catch (error) {
+        hideFailed = true;
         hideError = error;
       }
       try {
@@ -126,7 +128,7 @@ async function toggleWallpaper() {
       } catch (resetError) {
         byId("status").textContent = `Earth hidden · desktop repaint failed: ${String(resetError)}`;
       }
-      if (hideError) {
+      if (hideFailed) {
         byId("status").textContent = `Earth detached; window hide failed: ${String(hideError)}`;
       }
     } else {
