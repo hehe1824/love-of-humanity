@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { mesh } from "topojson-client";
 import type { MultiLineString } from "geojson";
-import world from "world-atlas/countries-110m.json";
+import world from "world-atlas/countries-50m.json";
+import { MapEngine } from "./map-engine";
+import type { MapProjectionName } from "./map-engine";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -10,6 +12,7 @@ varying vec2 vUv;
 uniform float uMapBlend;
 uniform sampler2D uElevationMap;
 uniform float uHasElevation;
+attribute vec3 aMapPosition;
 
 void main() {
   vUv = uv;
@@ -17,12 +20,11 @@ void main() {
   float elevationMeters = mix(-11000.0, 9000.0, sampledHeight);
   float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * (1.0 - uMapBlend);
   vec3 spherePosition = position + normal * radialDisplacement;
-  vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
-  vec3 p = mix(spherePosition, mapPosition, uMapBlend);
+  vec3 p = mix(spherePosition, aMapPosition, uMapBlend);
   vec3 sphereNormal = normalize(normalMatrix * normal);
   vec3 mapNormal = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
   vNormal = normalize(mix(sphereNormal, mapNormal, uMapBlend));
-  vPosition = mix(position, vec3((uv.x - 0.5) * 3.82, (0.5 - uv.y) * 1.91, 0.0), uMapBlend);
+  vPosition = p;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -84,9 +86,9 @@ fallbackElevationTexture.needsUpdate = true;
 
 const boundaryVertexShader = `
 uniform float uMapBlend;
+attribute vec3 aMapPosition;
 void main() {
-  vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
-  vec3 p = mix(position, mapPosition, uMapBlend);
+  vec3 p = mix(position, aMapPosition, uMapBlend);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 const boundaryFragmentShader = `
@@ -94,10 +96,11 @@ void main() {
   gl_FragColor = vec4(0.39, 0.52, 0.66, 0.46);
 }`;
 
-function createCountryBoundaryGeometry(): THREE.BufferGeometry {
+function createCountryBoundaryGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
   const boundary = mesh(world, world.objects.countries, (a, b) => a !== b) as MultiLineString | null;
   const positions: number[] = [];
   const uvs: number[] = [];
+  const mapPositions: number[] = [];
   if (boundary) {
     for (const line of boundary.coordinates) {
       for (let i = 1; i < line.length; i += 1) {
@@ -113,6 +116,8 @@ function createCountryBoundaryGeometry(): THREE.BufferGeometry {
             radius * Math.sin(polar) * Math.sin(azimuth)
           );
           uvs.push((longitude + 180) / 360, (latitude + 90) / 180);
+          const projected = mapEngine.project(longitude, latitude);
+          mapPositions.push(projected.x, projected.y, 0.004);
         }
       }
     }
@@ -120,6 +125,7 @@ function createCountryBoundaryGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setAttribute("aMapPosition", new THREE.Float32BufferAttribute(mapPositions, 3));
   return geometry;
 }
 
@@ -128,6 +134,8 @@ export class GlobeView {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private globe = new THREE.Group();
+  private mapEngine = new MapEngine();
+  private boundaryLines!: THREE.LineSegments;
   private material: THREE.ShaderMaterial;
   private boundaryMaterial: THREE.ShaderMaterial;
   private elevationTexture: THREE.Texture | null = null;
@@ -157,7 +165,9 @@ export class GlobeView {
       uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 }, uElevationMap: { value: fallbackElevationTexture }, uHasElevation: { value: 0 } }
     });
     this.loadElevationMap();
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 256, 192), this.material);
+    const sphereGeometry = new THREE.SphereGeometry(1.28, 256, 192);
+    this.attachProjectedMapPositions(sphereGeometry);
+    const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.boundaryMaterial = new THREE.ShaderMaterial({
       vertexShader: boundaryVertexShader,
@@ -166,9 +176,9 @@ export class GlobeView {
       transparent: true,
       depthWrite: false
     });
-    const boundaries = new THREE.LineSegments(createCountryBoundaryGeometry(), this.boundaryMaterial);
-    boundaries.renderOrder = 2;
-    this.globe.add(boundaries);
+    this.boundaryLines = new THREE.LineSegments(createCountryBoundaryGeometry(this.mapEngine), this.boundaryMaterial);
+    this.boundaryLines.renderOrder = 2;
+    this.globe.add(this.boundaryLines);
     this.scene.add(this.globe);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -179,28 +189,59 @@ export class GlobeView {
   }
 
 
+  private attachProjectedMapPositions(geometry: THREE.BufferGeometry) {
+    const uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
+    const positions = new Float32Array(uv.count * 3);
+    for (let i = 0; i < uv.count; i += 1) {
+      const longitude = uv.getX(i) * 360 - 180;
+      const latitude = uv.getY(i) * 180 - 90;
+      const projected = this.mapEngine.project(longitude, latitude);
+      positions[i * 3] = projected.x;
+      positions[i * 3 + 1] = projected.y;
+      positions[i * 3 + 2] = 0;
+    }
+    geometry.setAttribute("aMapPosition", new THREE.BufferAttribute(positions, 3));
+  }
+
+  /** Change the mathematical world projection without changing geographic source coordinates. */
+  setProjection(name: MapProjectionName) {
+    this.mapEngine.setProjection(name);
+    const globeMesh = this.globe.children.find(child => child instanceof THREE.Mesh) as THREE.Mesh | undefined;
+    if (globeMesh) this.attachProjectedMapPositions(globeMesh.geometry);
+    const previous = this.boundaryLines.geometry;
+    this.boundaryLines.geometry = createCountryBoundaryGeometry(this.mapEngine);
+    previous.dispose();
+  }
+
   private loadElevationMap() {
-    void fetch("/terrain/etopo-height.png", { method: "HEAD" })
+    void fetch("/terrain/etopo-height-u16.bin")
       .then(response => {
-        if (!response.ok || this.disposed) return;
-        const loader = new THREE.TextureLoader();
-        loader.load("/terrain/etopo-height.png", texture => {
-          if (this.disposed) { texture.dispose(); return; }
-          texture.colorSpace = THREE.NoColorSpace;
-          texture.wrapS = THREE.ClampToEdgeWrapping;
-          texture.wrapT = THREE.ClampToEdgeWrapping;
-          texture.minFilter = THREE.LinearMipmapLinearFilter;
-          texture.magFilter = THREE.LinearFilter;
-          texture.generateMipmaps = true;
-          this.elevationTexture = texture;
-          this.material.uniforms.uElevationMap.value = texture;
-          this.material.uniforms.uHasElevation.value = 1;
-        }, undefined, () => {
-          this.material.uniforms.uHasElevation.value = 0;
-        });
+        if (!response.ok || this.disposed) throw new Error("NOAA height texture is not bundled");
+        return response.arrayBuffer();
+      })
+      .then(buffer => {
+        if (this.disposed) return;
+        const width = 4096;
+        const height = 2048;
+        if (buffer.byteLength !== width * height * Uint16Array.BYTES_PER_ELEMENT) {
+          throw new Error("Unexpected ETOPO height texture size");
+        }
+        const pixels = new Uint16Array(buffer);
+        const texture = new THREE.DataTexture(pixels, width, height, THREE.RedFormat, THREE.UnsignedShortType);
+        texture.colorSpace = THREE.NoColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true;
+        texture.needsUpdate = true;
+        this.elevationTexture = texture;
+        this.material.uniforms.uElevationMap.value = texture;
+        this.material.uniforms.uHasElevation.value = 1;
       })
       .catch(() => {
         // A generated NOAA height texture is optional; keep the procedural relief fallback.
+        this.material.uniforms.uHasElevation.value = 0;
       });
   }
 
