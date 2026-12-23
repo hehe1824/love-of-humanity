@@ -62,3 +62,12 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - detach 成功后立即更新本地 attached 状态；desktop repaint 失败单独报告，不回滚错误状态。
 - 用户手动展示、鼠标拖动/移动、滚轮交互和恢复桌面后都会重新启动自动展示冷却。
 - 请审查是否存在 timer 竞态、交互事件过度触发、detach/repaint 异常路径和 attach 状态同步问题。
+
+### 桌面附着与屏幕几何补充
+
+- 最新 PR #3 head：`75edb52147c6fd9ef8b5c3b48ebdf91ce43aa65a`
+- Rust 启动时通过 `primary_monitor()` 取得主显示器名称，再用插件 v4.1.0 的 `AttachRequest::with_monitor()` 设置真实物理屏幕矩形。
+- Tauri wallpaper window 改为 `resizable: false`，避免不必要的 resize frame。
+- 多显示器仍未实现：当前只附着主显示器，不能宣称已支持多屏。
+
+请检查 Monitor API 的类型/生命周期、物理像素与 DPI 行为，以及没有 monitor name 时 fallback 的合理性。
