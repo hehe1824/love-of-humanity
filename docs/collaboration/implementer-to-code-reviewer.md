@@ -71,3 +71,9 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - 多显示器仍未实现：当前只附着主显示器，不能宣称已支持多屏。
 
 请检查 Monitor API 的类型/生命周期、物理像素与 DPI 行为，以及没有 monitor name 时 fallback 的合理性。
+
+### 最新竞态修复快照
+
+- 当前 PR #3 head：`a46101677a4698705f8050b48568d82e81dee6ea`
+- 增加 `presentationFrame` 跟踪并在清场/卸载时取消 pending requestAnimationFrame，避免知识卡片已清场后旧 RAF 回调又将卡片显示出来。
+- 请重点审查 pause/occlusion/detach 与 RAF/timer 的交错顺序，并确认不存在旧回调重开卡片的路径。
