@@ -45,18 +45,23 @@ Implemented foundations:
 - Desktop wallpaper-layer attach/detach integration.
 - Basic occlusion-aware rendering suspension.
 - Blue-white procedural relief globe and contour wallpaper.
+- Bundled Natural Earth country boundaries, rendered on the globe and morphed with the map surface.
+- Persisted preferences for automatic knowledge, display interval, card duration, and reduced motion.
+- Runtime validation of the knowledge catalogue and unit tests for validation/scheduler behavior.
+- Idle/reduced-motion render throttling.
 - Initial sphere-to-flat-mesh morph prototype.
 - Subject-balanced sample knowledge scheduler.
 
 Not yet production-complete:
-- Real global elevation data and multiresolution terrain tiles.
+- Measured global elevation/bathymetry data and multiresolution terrain tiles (current relief remains procedural).
+- Higher-resolution coastline and administrative boundary layers.
 - Real coastline and land/water geometry.
 - Real administrative boundaries and scale-dependent label placement.
 - Cartographically correct projection and local map navigation.
 - Reliable Windows desktop icon exclusion/placement behavior.
 - Explorer restart recovery and multi-monitor validation.
-- Settings UI, persisted preferences, startup registration, and robust update/uninstall.
-- Verified Shanghai curriculum content across all listed subjects.
+- Startup registration, update/uninstall lifecycle, and full settings coverage beyond current preferences.
+- Independent curriculum/source verification and expansion of Shanghai-specific content across all listed subjects.
 - Automated build, GPU profiling, and real-device compatibility tests.
 
-See [Product specification](docs/PRODUCT_SPEC.md) and [open-source research notes](docs/REFERENCE_RESEARCH.md).
+See [Product specification](docs/PRODUCT_SPEC.md), [open-source research notes](docs/REFERENCE_RESEARCH.md), and [geographic data provenance](docs/GEODATA_SOURCES.md).
