@@ -2,7 +2,7 @@ import "./style.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import {
-  attach, detach, setInteractive, startOcclusionMonitor, onOcclusionChanged,
+  attach, detach, reset, setInteractive, startOcclusionMonitor, onOcclusionChanged, onReattached,
   capabilities
 } from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
@@ -91,6 +91,7 @@ async function toggleWallpaper() {
   try {
     if (wallpaperAttached) {
       await detach("main");
+      await reset();
       wallpaperAttached = false;
       globe.setRunning(false);
       clearKnowledgePresentation("Earth hidden · still running in tray");
@@ -118,6 +119,9 @@ byId("globe-host").addEventListener("wheel", () => {
   userActiveUntil = Date.now() + 45_000;
 }, { passive: true });
 
+// Forwarded desktop right-clicks reach WebView2; suppress its browser context menu.
+window.addEventListener("contextmenu", event => event.preventDefault());
+
 void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
 void listen("tray://pause", togglePause);
 void listen("tray://next", () => showKnowledge("manual"));
@@ -131,6 +135,13 @@ void (async () => {
     if (!caps.attach) {
       byId("status").textContent = "Wallpaper layer unavailable on this desktop";
     }
+
+    await onReattached(({ windowLabel }) => {
+      if (windowLabel !== "main") return;
+      wallpaperAttached = true;
+      globe.setRunning(!paused && !occluded);
+      clearKnowledgePresentation(paused ? "Presentation paused" : "Desktop restored");
+    });
 
     if (caps.occlusion) {
       await startOcclusionMonitor();
