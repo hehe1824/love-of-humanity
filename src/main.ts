@@ -224,6 +224,7 @@ window.addEventListener("contextmenu", event => event.preventDefault());
 void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
 void listen("tray://pause", togglePause);
 void listen("tray://next", () => showKnowledge("manual"));
+void listen("tray://immersive", () => document.body.classList.toggle("immersive-mode"));
 void listen("tray://settings", openSettings);
 
 void (async () => {
