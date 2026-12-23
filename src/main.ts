@@ -8,6 +8,7 @@ import {
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
+import { loadSettings, saveSettings, type AppSettings } from "./settings";
 
 const byId = <T extends HTMLElement>(id: string) => {
   const element = document.getElementById(id);
@@ -17,7 +18,8 @@ const byId = <T extends HTMLElement>(id: string) => {
 
 const DEFAULT_SCENE_TITLE = "A world of knowledge";
 const DEFAULT_SCENE_SUBTITLE = "Explore the connections between places, nature and human history.";
-const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
+let settings: AppSettings = loadSettings();
+const globe = new GlobeView(byId<HTMLDivElement>("globe-host"), settings.reducedMotion);
 const scheduler = new KnowledgeScheduler(knowledge);
 
 let paused = false;
@@ -29,6 +31,7 @@ let presentationTimer: number | undefined;
 let presentationFrame: number | undefined;
 let userActiveUntil = 0;
 let occluded = false;
+let autoTimer: number | undefined;
 
 function clearKnowledgePresentation(status = paused ? "Presentation paused" : "Ready to explore") {
   window.clearTimeout(presentationTimer);
@@ -81,7 +84,43 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
 
   presentationTimer = window.setTimeout(() => {
     clearKnowledgePresentation();
-  }, item.durationSeconds * 1000);
+  }, settings.presentationSeconds * 1000);
+}
+
+function scheduleAutomaticKnowledge() {
+  window.clearInterval(autoTimer);
+  autoTimer = undefined;
+  if (!settings.automaticKnowledge) return;
+  autoTimer = window.setInterval(() => showKnowledge("automatic"), settings.intervalMinutes * 60_000);
+}
+
+function openSettings() {
+  const panel = byId<HTMLElement>("settings-panel");
+  byId<HTMLInputElement>("setting-auto").checked = settings.automaticKnowledge;
+  byId<HTMLInputElement>("setting-interval").value = String(settings.intervalMinutes);
+  byId<HTMLInputElement>("setting-duration").value = String(settings.presentationSeconds);
+  byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
+  panel.classList.add("open");
+  panel.setAttribute("aria-hidden", "false");
+}
+
+function closeSettings() {
+  const panel = byId<HTMLElement>("settings-panel");
+  panel.classList.remove("open");
+  panel.setAttribute("aria-hidden", "true");
+}
+
+function persistSettings() {
+  settings = saveSettings({
+    automaticKnowledge: byId<HTMLInputElement>("setting-auto").checked,
+    intervalMinutes: Number(byId<HTMLInputElement>("setting-interval").value),
+    presentationSeconds: Number(byId<HTMLInputElement>("setting-duration").value),
+    reducedMotion: byId<HTMLInputElement>("setting-motion").checked
+  });
+  globe.setReducedMotion(settings.reducedMotion);
+  scheduleAutomaticKnowledge();
+  byId("settings-status").textContent = "Saved";
+  window.setTimeout(() => { byId("settings-status").textContent = ""; }, 2200);
 }
 
 function togglePause() {
@@ -183,9 +222,7 @@ window.addEventListener("contextmenu", event => event.preventDefault());
 void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
 void listen("tray://pause", togglePause);
 void listen("tray://next", () => showKnowledge("manual"));
-void listen("tray://settings", () => {
-  byId("status").textContent = "Settings panel is not implemented yet";
-});
+void listen("tray://settings", openSettings);
 
 void (async () => {
   // Keep the app fail-closed until both capability and native attachment state are known.
@@ -238,7 +275,12 @@ void (async () => {
   }
 })();
 
-const autoTimer = window.setInterval(() => showKnowledge("automatic"), 90_000);
+byId("settings-save").addEventListener("click", persistSettings);
+byId("settings-close").addEventListener("click", closeSettings);
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeSettings();
+});
+scheduleAutomaticKnowledge();
 window.addEventListener("beforeunload", () => {
   window.clearInterval(autoTimer);
   window.clearTimeout(presentationTimer);
