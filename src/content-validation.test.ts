@@ -4,7 +4,7 @@ import { validateKnowledge } from "./content-validation";
 import { KnowledgeScheduler } from "./scheduler";
 
 describe("knowledge catalogue", () => {
-  it("contains valid unique records with geographic coordinates", () => {
+  it("contains valid unique records with optional geographic anchors", () => {
     expect(() => validateKnowledge(knowledge)).not.toThrow();
     expect(new Set(knowledge.map(item => item.id)).size).toBe(knowledge.length);
   });
