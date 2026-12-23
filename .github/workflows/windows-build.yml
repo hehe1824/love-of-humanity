@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
 
 # Do not cancel a build because another agent pushes a follow-up commit.
-# Each workflow run gets its own concurrency group; GitHub's default per-ref
-# cancellation is undesirable while multiple contributors share the PR branch.
+# Serialize builds per branch. A newer pending run may replace an older pending
+# run, but an active build is never cancelled; this avoids duplicate 444 MB data builds.
 concurrency:
-  group: windows-build-${{ github.run_id }}
+  group: windows-build-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
