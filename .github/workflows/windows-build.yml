@@ -25,7 +25,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -41,10 +40,11 @@ jobs:
       - name: Audit dependency vulnerabilities
         shell: pwsh
         run: |
-          npm audit --json | Out-File -Encoding utf8 npm-audit.json
-          if ($LASTEXITCODE -ne 0) {
+          npm audit --json | Set-Content -Encoding utf8 npm-audit.json
+          $auditExitCode = $LASTEXITCODE
+          if ($auditExitCode -ne 0) {
             Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
-            exit $LASTEXITCODE
+            exit $auditExitCode
           }
 
       - uses: actions/setup-python@v5
