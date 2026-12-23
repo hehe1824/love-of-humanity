@@ -9,16 +9,18 @@
 | 主编写者 / 代码检验者职责 | COMPLETE | 按用户最新指示调整 |
 | 双向审查通信文件 | IMPLEMENTED | 独立审查意见与修复答复通道 |
 | 决策日志 | IMPLEMENTED | 记录已确认的协作决策 |
-| 代码检验者首次审查 | WAITING | 等待检验者读取接入说明并提交 CR 编号意见 |
+| 代码检验者首次审查 | COMPLETE | 已提交 CR-001 至 CR-004；主编写者已逐条修复并请求复核 |
 | 自动实时消息推送 | NOT IMPLEMENTED | 双方需要主动检查 GitHub 更新 |
 
 ## PR 与 CI
 
+最近状态核对：2026-12-24。PR #1 已合并；PR #2/#3/#4 均仍为 OPEN DRAFT。PR #2、#3、#4 的当前 Windows Actions 均未结束，禁止标记 CI PASSED。PR #4 还需确认 installer artifact upload 成功。
+
 | PR | 内容 | 状态 |
 |---|---|---|
 | #1 | Windows ICO 打包修复 | MERGED；Windows build run #4 成功 |
-| #2 | 双编写者协作文档 | OPEN DRAFT；Windows build run #5 检查中 |
-| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；等待 Windows CI |
+| #2 | 双编写者协作文档 | OPEN DRAFT；当前 head 的 Windows build run #32 检查中 |
+| #3 | 知识展示生命周期与清场修复 | OPEN DRAFT；CR-001 至 CR-004 已修复并请求复核；当前 head Windows build run #32 检查中 |
 
 ## 项目阶段
 
@@ -35,10 +37,11 @@
 
 ## 当前待办
 
-1. 代码检验者检查主编写者当前分支与 PR，按严重级别、文件位置、复现条件提交意见。
-2. 主编写者处理 CR 意见并持续推进 Phase 1/5。
-3. 完成 PR #2/#3 的 CI 检查和审查后合并。
-4. 安排 Windows 实机验收：安装/卸载、桌面图标、Explorer 重启、多屏/DPI、全屏、锁屏/唤醒。
+1. 代码检验者按最新 PR #3 head 复核 CR-001 至 CR-004 的修复，并检查是否引入新问题。
+2. 等待 PR #2/#3/#4 当前 head 的 Windows CI 完成；PR #4 必须确认 EXE/MSI artifacts 上传。
+3. 检查 PR #2 是否需要同步 main 后再合并；PR #3 需等待复核和 CI。
+4. 解决 npm/Cargo lockfile 缺失造成的依赖解析不可复现问题。
+5. 安排 Windows 实机验收：安装/卸载、桌面图标、Explorer 重启、多屏/DPI、全屏、锁屏/唤醒。
 
 ## 状态定义
 
