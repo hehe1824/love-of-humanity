@@ -38,6 +38,7 @@ let integrationReady = false;
 let wallpaperCapabilityAvailable = false;
 let wallpaperToggleInFlight = false;
 let iconLayoutQueue: Promise<unknown> = Promise.resolve();
+let iconRecoveryInitialized = false;
 let presentationTimer: number | undefined;
 let presentationFrame: number | undefined;
 let userActiveUntil = 0;
@@ -303,7 +304,7 @@ void (async () => {
       // Explorer/WorkerW can be rebuilt while the process remains alive. Try
       // to recover the previous transaction before creating a new one. If the
       // shell identity or grid changed, fail closed and leave the journal intact.
-      if (settings.desktopIconExclusion) {
+      if (settings.desktopIconExclusion && iconRecoveryInitialized) {
         void restoreIconLayout()
           .then(() => settings.desktopIconExclusion ? applyIconExclusion() : undefined)
           .catch(error => {
@@ -333,6 +334,7 @@ void (async () => {
       byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
       byId("status").textContent = `Icon layout recovery needs attention: ${String(error)}`;
     }
+    iconRecoveryInitialized = true;
     if (!wallpaperAttached) byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
     if (caps.occlusion) {
       await startOcclusionMonitor();
