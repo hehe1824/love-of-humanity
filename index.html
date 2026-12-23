@@ -43,6 +43,15 @@
           <label class="setting-row"><span><strong>Interval</strong><small>Minutes between automatic moments.</small></span><input id="setting-interval" type="number" min="1" max="180" step="1" value="3" /></label>
           <label class="setting-row"><span><strong>Presentation duration</strong><small>Seconds each knowledge card remains visible.</small></span><input id="setting-duration" type="number" min="10" max="90" step="1" value="24" /></label>
           <label class="setting-row"><span><strong>Map projection</strong><small>Choose the mathematical shape of the flat world map.</small></span><select id="setting-projection"><option value="natural-earth">Natural Earth</option><option value="equal-earth">Equal Earth</option><option value="equirectangular">Equirectangular</option><option value="mercator">Mercator</option></select></label>
+          <div class="layer-settings">
+            <strong>Map layers</strong>
+            <label><span>Coastlines</span><input id="layer-coastline" type="checkbox" checked /></label>
+            <label><span>Country borders</span><input id="layer-admin0" type="checkbox" /></label>
+            <label><span>Province / state borders</span><input id="layer-admin1" type="checkbox" /></label>
+            <label><span>Rivers</span><input id="layer-rivers" type="checkbox" /></label>
+            <label><span>Lakes</span><input id="layer-lakes" type="checkbox" /></label>
+            <label><span>Cities</span><input id="layer-cities" type="checkbox" /></label>
+          </div>
           <label class="setting-row"><span><strong>Reduced motion</strong><small>Prefer stillness and lower animation activity.</small></span><input id="setting-motion" type="checkbox" /></label>
           <label class="setting-row"><span><strong>Launch at sign-in</strong><small>Start Love of Humanity when you sign in to Windows.</small></span><input id="setting-autostart" type="checkbox" /></label>
           <div class="settings-actions"><button class="quiet-button" id="settings-save">Save preferences</button><span id="settings-status" role="status"></span></div>
