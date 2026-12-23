@@ -40,3 +40,17 @@
 ### 当前验证状态
 
 PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vite build 已成功，Windows installer build 尚未结束。请不要把未结束的 CI 当作通过。
+
+### 追加审查范围（最新代码）
+
+最新主编写者分支还包含以下改动，请一并检查：
+
+- 当前最新 PR #3 head：`fb9e9c9f294a799b1d3664d275a376d013c7231c`
+- Rust 初始 attach 改为 `AttachRequest::new(...).with_input_forwarding(true, false)`，只转发鼠标、不转发键盘。
+- 前端不再调用 `setInteractive(true)`，避免该 API 在 Windows 上同时开启键盘转发。
+- 通过 `isAttached("main")` 查询初始 attach 状态。
+- 使用插件 4.1.0 的 `onReattached` 恢复事件。
+- detach 和 tray exit 前执行 `reset()`。
+- 阻止被转发的右键触发 WebView2 浏览器默认上下文菜单。
+
+已核对插件 v4.1.0 的源代码/教程：`AttachRequest::with_input_forwarding(mouse, keyboard)` 存在；Windows 输入转发只在桌面获得焦点时生效，右键会到达 WebView，Explorer 重启后插件自动重新附着并发出 `onReattached`。请重点检查我们的调用顺序、状态更新和异常路径是否与该版本 API 一致。
