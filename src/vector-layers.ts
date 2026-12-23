@@ -77,22 +77,28 @@ export class VectorLayerManager {
   private data = new Map<VectorLayerName, FeatureCollection>();
   private objects = new Map<VectorLayerName, THREE.Object3D>();
   private loading = new Map<VectorLayerName, Promise<void>>();
+  private visibility = new Map<VectorLayerName, boolean>();
   private mapBlend = 0;
+  private disposed = false;
 
   constructor(private readonly host: THREE.Group, private readonly mapEngine: MapEngine) {}
 
   async setVisible(name: VectorLayerName, visible: boolean): Promise<void> {
+    if (this.disposed) return;
+    this.visibility.set(name, visible);
+    const existing = this.objects.get(name);
     if (!visible) {
-      const existing = this.objects.get(name);
       if (existing) existing.visible = false;
       return;
     }
     await this.load(name);
+    if (this.disposed) return;
     const object = this.objects.get(name);
-    if (object) object.visible = true;
+    if (object) object.visible = this.visibility.get(name) === true;
   }
 
   setProjection(): void {
+    if (this.disposed) return;
     for (const name of this.data.keys()) this.rebuild(name);
   }
 
@@ -111,8 +117,10 @@ export class VectorLayerManager {
     const task = (async () => {
       const response = await fetch(`/geodata/${name}.geojson.gz`);
       if (!response.ok || !response.body) throw new Error(`Map layer unavailable: ${name}`);
+      if (this.disposed) return;
       const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
       const collection = await new Response(stream).json() as FeatureCollection;
+      if (this.disposed) return;
       if (collection.type !== "FeatureCollection" || !Array.isArray(collection.features)) {
         throw new Error(`Invalid GeoJSON layer: ${name}`);
       }
@@ -124,10 +132,11 @@ export class VectorLayerManager {
   }
 
   private rebuild(name: VectorLayerName): void {
+    if (this.disposed) return;
     const collection = this.data.get(name);
     if (!collection) return;
     const previous = this.objects.get(name);
-    const wasVisible = previous?.visible ?? true;
+    const wasVisible = this.visibility.get(name) ?? previous?.visible ?? true;
     if (previous) {
       this.host.remove(previous);
       const material = (previous as THREE.LineSegments | THREE.Points).material;
@@ -195,6 +204,8 @@ export class VectorLayerManager {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const object of this.objects.values()) {
       this.host.remove(object);
       const renderable = object as THREE.LineSegments | THREE.Points;
@@ -205,5 +216,7 @@ export class VectorLayerManager {
     }
     this.objects.clear();
     this.data.clear();
+    this.visibility.clear();
+    this.loading.clear();
   }
 }
