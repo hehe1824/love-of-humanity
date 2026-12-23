@@ -22,6 +22,7 @@ const DEFAULT_SCENE_TITLE = "A world of knowledge";
 const DEFAULT_SCENE_SUBTITLE = "Explore the connections between places, nature and human history.";
 let settings: AppSettings = loadSettings();
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"), settings.reducedMotion);
+globe.setProjection(settings.mapProjection);
 validateKnowledge(knowledge);
 const scheduler = new KnowledgeScheduler(knowledge);
 
@@ -54,8 +55,6 @@ function clearKnowledgePresentation(status = paused ? "Presentation paused" : "R
   byId("scene-title").textContent = DEFAULT_SCENE_TITLE;
   byId("scene-subtitle").textContent = DEFAULT_SCENE_SUBTITLE;
   byId("status").textContent = status;
-
-  // A knowledge moment must leave no location, map zoom, or annotation behind.
   globe.resetView();
 }
 
@@ -66,8 +65,6 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
 
   const item = scheduler.next();
   window.clearTimeout(presentationTimer);
-
-  // A new topic always starts from the neutral globe, even if the user had zoomed into the map.
   globe.resetView();
   globe.setTarget(item.location.latitude, item.location.longitude);
   byId("card-subject").textContent = item.subject.toUpperCase();
@@ -86,10 +83,7 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
     presentationFrame = undefined;
     if (!occluded && wallpaperAttached) card.classList.add("visible");
   });
-
-  presentationTimer = window.setTimeout(() => {
-    clearKnowledgePresentation();
-  }, settings.presentationSeconds * 1000);
+  presentationTimer = window.setTimeout(() => clearKnowledgePresentation(), settings.presentationSeconds * 1000);
 }
 
 function scheduleAutomaticKnowledge() {
@@ -104,6 +98,7 @@ function openSettings() {
   byId<HTMLInputElement>("setting-auto").checked = settings.automaticKnowledge;
   byId<HTMLInputElement>("setting-interval").value = String(settings.intervalMinutes);
   byId<HTMLInputElement>("setting-duration").value = String(settings.presentationSeconds);
+  byId<HTMLSelectElement>("setting-projection").value = settings.mapProjection;
   byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
   byId<HTMLInputElement>("setting-autostart").checked = settings.launchAtLogin;
   void isAutostartEnabled().then(enabled => { byId<HTMLInputElement>("setting-autostart").checked = enabled; }).catch(() => { /* Keep the persisted preference if the OS query is unavailable. */ });
@@ -123,7 +118,8 @@ async function persistSettings() {
     intervalMinutes: Number(byId<HTMLInputElement>("setting-interval").value),
     presentationSeconds: Number(byId<HTMLInputElement>("setting-duration").value),
     reducedMotion: byId<HTMLInputElement>("setting-motion").checked,
-    launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked
+    launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked,
+    mapProjection: byId<HTMLSelectElement>("setting-projection").value as AppSettings["mapProjection"]
   };
   try {
     if (next.launchAtLogin) await enableAutostart();
@@ -134,6 +130,7 @@ async function persistSettings() {
     return;
   }
   globe.setReducedMotion(settings.reducedMotion);
+  globe.setProjection(settings.mapProjection);
   scheduleAutomaticKnowledge();
   byId("settings-status").textContent = "Saved";
   window.setTimeout(() => { byId("settings-status").textContent = ""; }, 2200);
@@ -143,49 +140,30 @@ function togglePause() {
   paused = !paused;
   globe.setRunning(!paused && !occluded);
   byId("pause").textContent = paused ? "Resume presentation" : "Pause presentation";
-
-  if (paused) {
-    clearKnowledgePresentation("Presentation paused");
-  } else if (occluded) {
-    byId("status").textContent = "Desktop covered · presentation suspended";
-  } else if (!wallpaperAttached) {
-    byId("status").textContent = "Earth hidden · still running in tray";
-  } else {
-    byId("status").textContent = "Ready to explore";
-  }
+  if (paused) clearKnowledgePresentation("Presentation paused");
+  else if (occluded) byId("status").textContent = "Desktop covered · presentation suspended";
+  else if (!wallpaperAttached) byId("status").textContent = "Earth hidden · still running in tray";
+  else byId("status").textContent = "Ready to explore";
 }
 
 async function toggleWallpaper() {
-  // Serialize tray and window requests; native attach/detach calls are not safe to race.
   if (wallpaperToggleInFlight || !integrationReady || !wallpaperCapabilityAvailable) return;
   wallpaperToggleInFlight = true;
   try {
     const actuallyAttached = await isAttached("main");
     wallpaperAttached = actuallyAttached;
-
     if (actuallyAttached) {
       await detach("main");
       wallpaperAttached = false;
       globe.setRunning(false);
       clearKnowledgePresentation("Earth hidden · still running in tray");
-
-      // A hide failure must not prevent scene cleanup or desktop repaint.
       let hideFailed = false;
       let hideError: unknown;
-      try {
-        await getCurrentWindow().hide();
-      } catch (error) {
-        hideFailed = true;
-        hideError = error;
-      }
-      try {
-        await reset();
-      } catch (resetError) {
+      try { await getCurrentWindow().hide(); } catch (error) { hideFailed = true; hideError = error; }
+      try { await reset(); } catch (resetError) {
         byId("status").textContent = `Earth hidden · desktop repaint failed: ${String(resetError)}`;
       }
-      if (hideFailed) {
-        byId("status").textContent = `Earth detached; window hide failed: ${String(hideError)}`;
-      }
+      if (hideFailed) byId("status").textContent = `Earth detached; window hide failed: ${String(hideError)}`;
     } else {
       const primary = await primaryMonitor();
       const monitors = await availableMonitors();
@@ -193,12 +171,7 @@ async function toggleWallpaper() {
       if (!monitorName || !monitors.some(monitor => monitor.name === monitorName)) {
         throw new Error("Primary monitor is unavailable; wallpaper was not restored.");
       }
-      await attach({
-        windowLabel: "main",
-        monitor: monitorName,
-        forwardMouseInput: true,
-        forwardKeyboardInput: false
-      });
+      await attach({ windowLabel: "main", monitor: monitorName, forwardMouseInput: true, forwardKeyboardInput: false });
       wallpaperAttached = await isAttached("main");
       if (!wallpaperAttached) throw new Error("Wallpaper attach returned without an attached window.");
       await getCurrentWindow().show();
@@ -207,11 +180,7 @@ async function toggleWallpaper() {
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
     }
   } catch (error) {
-    try {
-      wallpaperAttached = await isAttached("main");
-    } catch {
-      wallpaperAttached = false;
-    }
+    try { wallpaperAttached = await isAttached("main"); } catch { wallpaperAttached = false; }
     byId("status").textContent = `Desktop visibility change failed: ${String(error)}`;
   } finally {
     wallpaperToggleInFlight = false;
@@ -222,17 +191,9 @@ byId("discover").addEventListener("click", () => showKnowledge("manual"));
 byId("pause").addEventListener("click", togglePause);
 byId("minimize").addEventListener("click", () => { void getCurrentWindow().minimize(); });
 byId("close").addEventListener("click", () => { void toggleWallpaper(); });
-byId("globe-host").addEventListener("pointerdown", () => {
-  userActiveUntil = Date.now() + 45_000;
-});
-byId("globe-host").addEventListener("pointermove", () => {
-  userActiveUntil = Date.now() + 45_000;
-});
-byId("globe-host").addEventListener("wheel", () => {
-  userActiveUntil = Date.now() + 45_000;
-}, { passive: true });
-
-// Forwarded desktop right-clicks reach WebView2; suppress its browser context menu.
+byId("globe-host").addEventListener("pointerdown", () => { userActiveUntil = Date.now() + 45_000; });
+byId("globe-host").addEventListener("pointermove", () => { userActiveUntil = Date.now() + 45_000; });
+byId("globe-host").addEventListener("wheel", () => { userActiveUntil = Date.now() + 45_000; }, { passive: true });
 window.addEventListener("contextmenu", event => event.preventDefault());
 
 void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
@@ -242,7 +203,6 @@ void listen("tray://immersive", () => document.body.classList.toggle("immersive-
 void listen("tray://settings", openSettings);
 
 void (async () => {
-  // Keep the app fail-closed until both capability and native attachment state are known.
   try {
     await onReattached(({ windowLabel }) => {
       if (windowLabel !== "main") return;
@@ -250,11 +210,8 @@ void (async () => {
       integrationReady = true;
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
-      clearKnowledgePresentation(
-        paused ? "Presentation paused" : occluded ? "Desktop covered · presentation suspended" : "Desktop restored"
-      );
+      clearKnowledgePresentation(paused ? "Presentation paused" : occluded ? "Desktop covered · presentation suspended" : "Desktop restored");
     });
-
     const caps = await capabilities();
     if (!caps.attach) {
       wallpaperAttached = false;
@@ -262,25 +219,17 @@ void (async () => {
       byId("status").textContent = "Wallpaper layer unavailable on this desktop";
       return;
     }
-
     wallpaperCapabilityAvailable = true;
     wallpaperAttached = await isAttached("main");
     integrationReady = true;
-    if (!wallpaperAttached) {
-      byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
-    }
-
+    if (!wallpaperAttached) byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
     if (caps.occlusion) {
       await startOcclusionMonitor();
       await onOcclusionChanged(({ occluded: covered }) => {
         occluded = covered;
         globe.setRunning(!paused && !covered);
-
-        if (covered) {
-          clearKnowledgePresentation("Desktop covered · presentation suspended");
-        } else if (!paused && wallpaperAttached) {
-          byId("status").textContent = "Ready to explore";
-        }
+        if (covered) clearKnowledgePresentation("Desktop covered · presentation suspended");
+        else if (!paused && wallpaperAttached) byId("status").textContent = "Ready to explore";
       });
     }
   } catch (error) {
@@ -294,9 +243,7 @@ void (async () => {
 
 byId("settings-save").addEventListener("click", persistSettings);
 byId("settings-close").addEventListener("click", closeSettings);
-window.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeSettings();
-});
+window.addEventListener("keydown", event => { if (event.key === "Escape") closeSettings(); });
 scheduleAutomaticKnowledge();
 window.addEventListener("beforeunload", () => {
   window.clearInterval(autoTimer);
