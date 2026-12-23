@@ -9,92 +9,146 @@ import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
 
-const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
+const byId = <T extends HTMLElement>(id: string) => {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`Required application element "#${id}" was not found.`);
+  return element as T;
+};
+
+const DEFAULT_SCENE_TITLE = "A world of knowledge";
+const DEFAULT_SCENE_SUBTITLE = "Explore the connections between places, nature and human history.";
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
+
 let paused = false;
 let wallpaperAttached = true;
-let timer: number | undefined;
+let presentationTimer: number | undefined;
 let userActiveUntil = 0;
 let occluded = false;
 
-function showKnowledge() {
-  if (paused || occluded || Date.now() < userActiveUntil) return;
-  const item=scheduler.next();
-  globe.setTarget(item.location.latitude,item.location.longitude);
-  byId("card-subject").textContent=item.subject.toUpperCase();
-  byId("card-title").textContent=item.title;
-  byId("card-body").textContent=item.body;
-  byId("card-meta").textContent=item.context;
-  byId("scene-title").textContent=item.location.label;
-  byId("scene-subtitle").textContent=item.tags.join("  ·  ");
-  byId("status").textContent=`Now exploring · ${item.subject}`;
-  const card=byId("knowledge-card");
+function clearKnowledgePresentation(status = paused ? "Presentation paused" : "Ready to explore") {
+  window.clearTimeout(presentationTimer);
+  presentationTimer = undefined;
+
+  const card = byId<HTMLDivElement>("knowledge-card");
   card.classList.remove("visible");
-  requestAnimationFrame(()=>card.classList.add("visible"));
-  window.clearTimeout(timer);
-  timer=window.setTimeout(()=>{
-    card.classList.remove("visible");
-    byId("scene-title").textContent="A world of knowledge";
-    byId("scene-subtitle").textContent="Explore the connections between places, nature and human history.";
-    byId("status").textContent="Ready to explore";
-    globe.setTarget(0,0);
-  },item.durationSeconds*1000);
+  byId("card-subject").textContent = "DISCOVER";
+  byId("card-title").textContent = "The Earth is full of stories.";
+  byId("card-body").textContent = "Let a place become the beginning of an idea.";
+  byId("card-meta").textContent = "LOVE OF HUMANITY";
+  byId("scene-title").textContent = DEFAULT_SCENE_TITLE;
+  byId("scene-subtitle").textContent = DEFAULT_SCENE_SUBTITLE;
+  byId("status").textContent = status;
+
+  // A knowledge moment must leave no location, map zoom, or annotation behind.
+  globe.resetView();
+}
+
+function showKnowledge(source: "automatic" | "manual" = "manual") {
+  if (occluded || !wallpaperAttached) return;
+  if (source === "automatic" && (paused || Date.now() < userActiveUntil)) return;
+
+  const item = scheduler.next();
+  window.clearTimeout(presentationTimer);
+
+  globe.setTarget(item.location.latitude, item.location.longitude);
+  byId("card-subject").textContent = item.subject.toUpperCase();
+  byId("card-title").textContent = item.title;
+  byId("card-body").textContent = item.body;
+  byId("card-meta").textContent = item.context;
+  byId("scene-title").textContent = item.location.label;
+  byId("scene-subtitle").textContent = item.tags.join("  ·  ");
+  byId("status").textContent = `Now exploring · ${item.subject}`;
+
+  const card = byId<HTMLDivElement>("knowledge-card");
+  card.classList.remove("visible");
+  requestAnimationFrame(() => card.classList.add("visible"));
+
+  presentationTimer = window.setTimeout(() => {
+    clearKnowledgePresentation();
+  }, item.durationSeconds * 1000);
 }
 
 function togglePause() {
-  paused=!paused; globe.setRunning(!paused);
-  byId("pause").textContent=paused?"Resume rotation":"Pause rotation";
-  byId("status").textContent=paused?"Rotation paused":"Ready to explore";
+  paused = !paused;
+  globe.setRunning(!paused && !occluded);
+  byId("pause").textContent = paused ? "Resume presentation" : "Pause presentation";
+
+  if (paused) {
+    clearKnowledgePresentation("Presentation paused");
+  } else {
+    byId("status").textContent = "Ready to explore";
+  }
 }
 
 async function toggleWallpaper() {
   try {
     if (wallpaperAttached) {
       await detach("main");
-      wallpaperAttached=false;
+      wallpaperAttached = false;
+      globe.setRunning(false);
+      clearKnowledgePresentation("Earth hidden · still running in tray");
       await getCurrentWindow().hide();
-      byId("status").textContent="Earth hidden · still running in tray";
     } else {
       await getCurrentWindow().show();
-      await attach({windowLabel:"main",forwardMouseInput:true});
-      wallpaperAttached=true;
-      byId("status").textContent="Earth restored to desktop";
+      await attach({ windowLabel: "main", forwardMouseInput: true });
+      wallpaperAttached = true;
+      globe.setRunning(!paused && !occluded);
+      clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
     }
   } catch (error) {
-    byId("status").textContent=`Desktop attach failed: ${String(error)}`;
+    byId("status").textContent = `Desktop attach failed: ${String(error)}`;
   }
 }
 
-byId("discover").addEventListener("click",showKnowledge);
-byId("pause").addEventListener("click",togglePause);
-byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
-byId("close").addEventListener("click",()=>{void toggleWallpaper();});
-byId("globe-host").addEventListener("pointerdown",()=>{userActiveUntil=Date.now()+45_000;});
-byId("globe-host").addEventListener("wheel",()=>{userActiveUntil=Date.now()+45_000;},{passive:true});
+byId("discover").addEventListener("click", () => showKnowledge("manual"));
+byId("pause").addEventListener("click", togglePause);
+byId("minimize").addEventListener("click", () => { void getCurrentWindow().minimize(); });
+byId("close").addEventListener("click", () => { void toggleWallpaper(); });
+byId("globe-host").addEventListener("pointerdown", () => {
+  userActiveUntil = Date.now() + 45_000;
+});
+byId("globe-host").addEventListener("wheel", () => {
+  userActiveUntil = Date.now() + 45_000;
+}, { passive: true });
 
-void listen("tray://toggle-wallpaper",()=>{void toggleWallpaper();});
-void listen("tray://pause",togglePause);
-void listen("tray://next",showKnowledge);
-void listen("tray://settings",()=>{byId("status").textContent="Settings panel is planned";});
+void listen("tray://toggle-wallpaper", () => { void toggleWallpaper(); });
+void listen("tray://pause", togglePause);
+void listen("tray://next", () => showKnowledge("manual"));
+void listen("tray://settings", () => {
+  byId("status").textContent = "Settings panel is not implemented yet";
+});
 
-void (async()=>{
+void (async () => {
   try {
-    const caps=await capabilities();
-    if(!caps.attach) byId("status").textContent="Wallpaper layer unavailable on this desktop";
-    if(caps.occlusion) {
+    const caps = await capabilities();
+    if (!caps.attach) {
+      byId("status").textContent = "Wallpaper layer unavailable on this desktop";
+    }
+
+    if (caps.occlusion) {
       await startOcclusionMonitor();
-      await onOcclusionChanged(({occluded:covered})=>{
-        occluded=covered;
+      await onOcclusionChanged(({ occluded: covered }) => {
+        occluded = covered;
         globe.setRunning(!paused && !covered);
-        if(covered) byId("knowledge-card").classList.remove("visible");
+
+        if (covered) {
+          clearKnowledgePresentation("Desktop covered · presentation suspended");
+        } else if (!paused && wallpaperAttached) {
+          byId("status").textContent = "Ready to explore";
+        }
       });
     }
-    if(caps.interactive) await setInteractive(true,"main");
-  } catch(error) {
-    byId("status").textContent=`Desktop integration unavailable: ${String(error)}`;
+
+    if (caps.interactive) await setInteractive(true, "main");
+  } catch (error) {
+    byId("status").textContent = `Desktop integration unavailable: ${String(error)}`;
   }
 })();
 
-const autoTimer=window.setInterval(showKnowledge,90_000);
-window.addEventListener("beforeunload",()=>{window.clearInterval(autoTimer);window.clearTimeout(timer);globe.dispose();});
+const autoTimer = window.setInterval(() => showKnowledge("automatic"), 90_000);
+window.addEventListener("beforeunload", () => {
+  window.clearInterval(autoTimer);
+  window.clearTimeout(presentationTimer);
+  globe.dispose();
+});
