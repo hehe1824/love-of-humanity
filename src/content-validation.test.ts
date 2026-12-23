@@ -9,6 +9,13 @@ describe("knowledge catalogue", () => {
     expect(new Set(knowledge.map(item => item.id)).size).toBe(knowledge.length);
   });
 
+  it("covers all nine Shanghai high-school subject groups", () => {
+    const expected = ["语文", "数学", "英语", "物理", "化学", "生物", "历史", "地理", "思想政治"];
+    for (const subject of expected) {
+      expect(knowledge.some(item => item.subject === subject), `missing subject: ${subject}`).toBe(true);
+    }
+  });
+
   it("rejects duplicate identifiers and invalid coordinates", () => {
     expect(() => validateKnowledge([...knowledge, knowledge[0]])).toThrow(/duplicate id/);
     const invalid = { ...knowledge[0], id: "invalid-coordinate", location: { latitude: 95, longitude: 0, label: "invalid" } };
