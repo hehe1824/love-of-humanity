@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="bands" x1="0" y1="0" x2=".12" y2="1"><stop stop-color="#F4EAE2"/><stop offset=".26" stop-color="#ECC8B8"/><stop offset=".51" stop-color="#C0B7BE"/><stop offset=".75" stop-color="#7989A7"/><stop offset="1" stop-color="#3E5079"/></linearGradient>
+ <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf5" stop-opacity=".44"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#263b60" stop-opacity=".14"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#bands)"/>
+<path d="M0 0H1600V170C1390 225 1260 105 1080 150S780 265 600 190 250 115 0 185Z" fill="#F4EAE2" opacity=".55"/>
+<path d="M0 185C250 115 420 140 600 190S900 265 1080 150 1390 225 1600 170" fill="none" stroke="#fff9f2" stroke-opacity=".72" stroke-width="2"/>
+<path d="M0 360C210 300 380 420 580 365S930 290 1120 360 1400 435 1600 345V900H0Z" fill="#ECC8B8" opacity=".42"/>
+<path d="M0 360C210 300 380 420 580 365S930 290 1120 360 1400 435 1600 345" fill="none" stroke="#fff8f0" stroke-opacity=".68" stroke-width="2"/>
+<path d="M0 525C190 460 360 550 560 520S920 465 1110 535 1390 590 1600 500V900H0Z" fill="#C0B7BE" opacity=".56"/>
+<path d="M0 525C190 460 360 550 560 520S920 465 1110 535 1390 590 1600 500" fill="none" stroke="#f9f5f1" stroke-opacity=".7" stroke-width="2"/>
+<path d="M0 690C220 630 390 725 600 685S950 625 1140 700 1410 755 1600 660V900H0Z" fill="#7989A7" opacity=".48"/>
+<path d="M0 690C220 630 390 725 600 685S950 625 1140 700 1410 755 1600 660" fill="none" stroke="#f5f5f4" stroke-opacity=".7" stroke-width="2"/>
+<g fill="none" stroke="#fff9f3" stroke-opacity=".25" stroke-width="1.1">
+<path d="M0 205C250 135 420 160 600 210S900 285 1080 170 1390 245 1600 190"/>
+<path d="M0 220C250 150 420 175 600 225S900 300 1080 185 1390 260 1600 205"/>
+<path d="M0 380C210 320 380 440 580 385S930 310 1120 380 1400 455 1600 365"/>
+<path d="M0 395C210 335 380 455 580 400S930 325 1120 395 1400 470 1600 380"/>
+<path d="M0 545C190 480 360 570 560 540S920 485 1110 555 1390 610 1600 520"/>
+<path d="M0 560C190 495 360 585 560 555S920 500 1110 570 1390 625 1600 535"/>
+<path d="M0 710C220 650 390 745 600 705S950 645 1140 720 1410 775 1600 680"/>
+<path d="M0 725C220 665 390 760 600 720S950 660 1140 735 1410 790 1600 695"/>
+</g><rect width="1600" height="900" fill="url(#light)"/></svg>
