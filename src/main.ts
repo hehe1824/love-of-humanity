@@ -111,9 +111,9 @@ async function toggleWallpaper() {
       }
       await getCurrentWindow().hide();
     } else {
-      await getCurrentWindow().show();
       await attach({ windowLabel: "main", forwardMouseInput: true });
       wallpaperAttached = true;
+      await getCurrentWindow().show();
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
