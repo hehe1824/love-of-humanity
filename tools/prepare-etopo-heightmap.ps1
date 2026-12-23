@@ -28,7 +28,7 @@ $tempVrt = Join-Path $env:TEMP "love-of-humanity-etopo-2048x1024.vrt"
 & gdalwarp -overwrite -t_srs EPSG:4326 -te -180 -90 180 90 -ts 2048 1024 -r bilinear -dstnodata -99999 -of VRT $inputPath $tempVrt
 if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed with exit code $LASTEXITCODE" }
 
-# Encode metres into a normalized 16-bit height texture. The shader maps this
+# Encode metres into a normalized 8-bit height texture. The shader maps this
 # range back to metres; it must not interpret the normalized values as metres.
 & gdal_translate -of PNG -ot Byte -scale -11000 9000 0 255 $tempVrt $outputPath
 if ($LASTEXITCODE -ne 0) { throw "gdal_translate failed with exit code $LASTEXITCODE" }
