@@ -23,6 +23,7 @@ const scheduler = new KnowledgeScheduler(knowledge);
 let paused = false;
 let wallpaperAttached = false;
 let integrationReady = false;
+let wallpaperCapabilityAvailable = false;
 let wallpaperToggleInFlight = false;
 let presentationTimer: number | undefined;
 let presentationFrame: number | undefined;
@@ -101,7 +102,7 @@ function togglePause() {
 
 async function toggleWallpaper() {
   // Serialize tray and window requests; native attach/detach calls are not safe to race.
-  if (wallpaperToggleInFlight || !integrationReady) return;
+  if (wallpaperToggleInFlight || !integrationReady || !wallpaperCapabilityAvailable) return;
   wallpaperToggleInFlight = true;
   try {
     const actuallyAttached = await isAttached("main");
@@ -206,6 +207,7 @@ void (async () => {
       return;
     }
 
+    wallpaperCapabilityAvailable = true;
     wallpaperAttached = await isAttached("main");
     integrationReady = true;
     if (!wallpaperAttached) {
@@ -227,6 +229,7 @@ void (async () => {
     }
   } catch (error) {
     wallpaperAttached = false;
+    wallpaperCapabilityAvailable = false;
     integrationReady = false;
     globe.setRunning(false);
     clearKnowledgePresentation(`Desktop integration unavailable: ${String(error)}`);
