@@ -56,7 +56,8 @@ export class MapEngine {
 
   project(longitude: number, latitude: number): ProjectedPoint {
     const lon = Math.max(-180, Math.min(180, longitude));
-    const lat = Math.max(-89.999, Math.min(89.999, latitude));
+    const maxLatitude = this.projectionName === "mercator" ? 85.05112878 : 89.999;
+    const lat = Math.max(-maxLatitude, Math.min(maxLatitude, latitude));
     const point = this.projection([lon, lat]);
     if (!point || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) return { x: 0, y: 0 };
     return { x: point[0] - MAP_WIDTH / 2, y: MAP_HEIGHT / 2 - point[1] };
