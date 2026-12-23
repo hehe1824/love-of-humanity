@@ -10,6 +10,7 @@ use tauri_plugin_wallpaper::{AttachRequest, DetachRequest, WallpaperExt};
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::Builder::new().app_name("Love of Humanity").build())
         .plugin(tauri_plugin_wallpaper::init())
         .setup(|app| {
             // Attach the transparent scene to the Windows desktop wallpaper layer.
