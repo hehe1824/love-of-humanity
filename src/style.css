@@ -77,3 +77,8 @@ button {font:inherit;cursor:pointer;}
 @media (prefers-reduced-motion:reduce) {
   .settings-panel {transition:none;}
 }
+
+body.immersive-mode #globe-host {width:min(94vw,120vh);height:min(88vh,82vw);top:50%;}
+body.immersive-mode .ambient-one {width:78vw;height:78vw;}
+body.immersive-mode .knowledge-card {right:4vw;width:min(340px,30vw);}
+body.immersive-mode .settings-panel {display:none;}
