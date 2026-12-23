@@ -7,6 +7,7 @@ import {
 } from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
+import { validateKnowledge } from "./content-validation";
 import { KnowledgeScheduler } from "./scheduler";
 import { loadSettings, saveSettings, type AppSettings } from "./settings";
 
@@ -20,6 +21,7 @@ const DEFAULT_SCENE_TITLE = "A world of knowledge";
 const DEFAULT_SCENE_SUBTITLE = "Explore the connections between places, nature and human history.";
 let settings: AppSettings = loadSettings();
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"), settings.reducedMotion);
+validateKnowledge(knowledge);
 const scheduler = new KnowledgeScheduler(knowledge);
 
 let paused = false;
