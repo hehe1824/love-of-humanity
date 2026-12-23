@@ -1,9 +1,12 @@
+import type { MapProjectionName } from "./map-engine";
+
 export interface AppSettings {
   automaticKnowledge: boolean;
   intervalMinutes: number;
   presentationSeconds: number;
   reducedMotion: boolean;
   launchAtLogin: boolean;
+  mapProjection: MapProjectionName;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -11,11 +14,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   intervalMinutes: 3,
   presentationSeconds: 24,
   reducedMotion: false,
-  launchAtLogin: false
+  launchAtLogin: false,
+  mapProjection: "natural-earth"
 };
 
-export const SETTINGS_STORAGE_KEY = "love-of-humanity.settings.v2";
-const LEGACY_STORAGE_KEYS = ["love-of-humanity.settings.v1"] as const;
+export const SETTINGS_STORAGE_KEY = "love-of-humanity.settings.v3";
+const LEGACY_STORAGE_KEYS = ["love-of-humanity.settings.v2", "love-of-humanity.settings.v1"] as const;
+const projections: MapProjectionName[] = ["natural-earth", "equal-earth", "equirectangular", "mercator"];
 
 function clampInteger(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -31,7 +36,8 @@ export function normalizeSettings(input: unknown): AppSettings {
     intervalMinutes: clampInteger(value.intervalMinutes, DEFAULT_SETTINGS.intervalMinutes, 1, 180),
     presentationSeconds: clampInteger(value.presentationSeconds, DEFAULT_SETTINGS.presentationSeconds, 10, 90),
     reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
-    launchAtLogin: typeof value.launchAtLogin === "boolean" ? value.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin
+    launchAtLogin: typeof value.launchAtLogin === "boolean" ? value.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
+    mapProjection: projections.includes(value.mapProjection as MapProjectionName) ? value.mapProjection as MapProjectionName : DEFAULT_SETTINGS.mapProjection
   };
 }
 
