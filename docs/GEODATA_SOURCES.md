@@ -23,7 +23,7 @@ The build-time preparation script resamples the 60-arc-second source to a 4096×
 - Natural Earth data is public domain; world-atlas package is ISC.
 - Natural Earth downloads: https://www.naturalearthdata.com/downloads/
 
-Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. The build-time `tools/prepare-natural-earth-layers.py` pipeline downloads and packages 1:10m coastline, admin-0 boundaries, admin-1 boundaries, rivers, lakes and populated places as gzip GeoJSON under `public/geodata/`. The app decompresses these local assets and renders them as projection-aware Three.js layers. The 1:10m data is not a cadastral or survey-grade product. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
+Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. The build-time `tools/prepare-natural-earth-layers.py` pipeline downloads and packages 1:10m coastline, admin-0 boundaries, admin-1 boundaries, rivers, lakes and populated places as gzip GeoJSON under `public/geodata/`. The app decompresses these local assets and renders them as projection-aware Three.js layers. The 1:10m data is generated into the public asset directory during the Windows CI build and is therefore included in that build when preparation succeeds; it is not checked into Git. The 1:10m data is not a cadastral or survey-grade product. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
 
 Useful official data catalogues:
 - 10m physical vectors: https://www.naturalearthdata.com/downloads/10m-physical-vectors/
@@ -47,7 +47,7 @@ No map tile server is required at runtime. The desktop application uses bundled 
 
 ## Remaining map-engine work
 
-- Package the 10m coastline, land, lake, river, admin-0/admin-1 and populated-place layers with source attribution.
+- Add land polygons and robust coastline/land masks; the current generated coastline linework is not a land/water fill.
 - Add layer visibility, label collision, geographic picking and viewport clipping.
 - Add interrupted Goode Homolosine and Winkel Tripel projection support.
 - Add robust antimeridian/pole handling and map projection golden-image tests.
