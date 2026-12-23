@@ -1,0 +1,52 @@
+:root {
+  font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #273044;
+  background: #e8e1df;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --cream:#F4EAE2; --peach:#ECC8B8; --mauve:#C0B7BE; --blue:#7989A7; --deep:#3E5079;
+}
+* { box-sizing:border-box; }
+html,body,#app { width:100%;height:100%;margin:0;overflow:hidden; }
+body { background:transparent; }
+.desktop-shell {
+  position:relative; width:100%;height:100%;min-height:420px;overflow:hidden;
+  border-radius:22px; border:1px solid rgba(255,255,255,.7);
+  background:linear-gradient(155deg,#F4EAE2 0%,#ECC8B8 35%,#C0B7BE 57%,#9AA8BD 75%,#3E5079 100%);
+  box-shadow:0 18px 60px rgba(49,58,79,.16);
+}
+.topbar,.statusbar { position:absolute;z-index:5;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:0 22px; }
+.topbar { top:0;height:54px;border-bottom:1px solid rgba(255,255,255,.28); }
+.brand { display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:.19em;font-weight:650;color:#596174; }
+.brand-mark { width:8px;height:8px;border-radius:50%;background:#7989A7;box-shadow:0 0 0 4px rgba(121,137,167,.14); }
+.top-actions {display:flex;align-items:center;gap:12px;color:#60687a;font-size:11px;}
+button {font:inherit;cursor:pointer;}
+.top-actions button {width:27px;height:27px;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:rgba(255,255,255,.24);color:#4d566b;font-size:17px;line-height:1;}
+.scene {position:absolute;inset:54px 0 35px;overflow:hidden;}
+.ambient {position:absolute;border-radius:50%;filter:blur(2px);pointer-events:none;}
+.ambient-one {width:62vw;height:62vw;max-width:780px;max-height:780px;left:50%;top:45%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,250,244,.52),rgba(255,250,244,0) 68%);}
+.ambient-two {width:45vw;height:45vw;right:-12%;bottom:-45%;background:radial-gradient(circle,rgba(62,80,121,.18),transparent 70%);}
+#globe-host {position:absolute;width:min(61vh,58vw);height:min(61vh,58vw);max-width:720px;max-height:720px;left:50%;top:47%;transform:translate(-50%,-50%);z-index:1;touch-action:none;}
+#globe-host canvas {display:block;width:100%;height:100%;outline:none;}
+.scene-caption {position:absolute;left:30px;bottom:25px;z-index:2;max-width:280px;pointer-events:none;}
+.eyebrow,.card-kicker {font-size:9px;letter-spacing:.2em;font-weight:650;color:#68738a;}
+.scene-caption h1 {font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(22px,3vw,38px);letter-spacing:-.04em;margin:8px 0;color:#333c50;}
+.scene-caption p {font-size:11px;line-height:1.65;color:#5f687a;margin:0;max-width:260px;}
+.knowledge-card {position:absolute;z-index:3;right:30px;top:50%;transform:translateY(-44%) translateX(12px);width:min(290px,28vw);padding:20px 21px 18px;border:1px solid rgba(255,255,255,.58);border-radius:18px;background:rgba(249,241,235,.62);backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(52,60,79,.09);opacity:0;transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1);pointer-events:none;}
+.knowledge-card.visible {opacity:1;transform:translateY(-50%) translateX(0);}
+.knowledge-card h2 {font-family:Georgia,"Microsoft YaHei",serif;font-size:22px;font-weight:500;line-height:1.3;margin:12px 0 9px;color:#30394d;}
+.knowledge-card p {font-size:12px;line-height:1.85;color:#555f73;margin:0;}
+.card-meta {font-size:9px;letter-spacing:.04em;color:#7a8291;border-top:1px solid rgba(90,100,120,.16);padding-top:12px;margin-top:16px;}
+.bottom-controls {position:absolute;z-index:4;right:30px;bottom:24px;display:flex;align-items:center;gap:10px;}
+.quiet-button {border:1px solid rgba(255,255,255,.65);border-radius:30px;background:rgba(250,245,240,.35);padding:9px 14px;color:#4e596e;font-size:10px;transition:background .2s ease;}
+.quiet-button:hover {background:rgba(255,255,255,.65);}
+.hint {font-size:9px;color:rgba(48,58,78,.58);margin-left:5px;}
+.statusbar {bottom:0;height:35px;background:rgba(245,239,234,.16);border-top:1px solid rgba(255,255,255,.25);font-size:8px;letter-spacing:.15em;color:rgba(55,65,88,.68);}
+@media (max-width:760px) {
+  .scene-caption {left:18px;bottom:18px;max-width:40%;}
+  .knowledge-card {right:16px;width:34vw;padding:14px;}
+  .bottom-controls {right:16px;bottom:16px;gap:6px;}
+  .hint {display:none;}
+  .topbar,.statusbar {padding:0 15px;}
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after {transition:none!important;} }
