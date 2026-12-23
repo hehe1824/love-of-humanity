@@ -304,8 +304,10 @@ mod win {
     }
 
     pub fn apply(app: &AppHandle, rect: ExclusionRect) -> Result<IconLayoutReport, String> {
-        if rect.width <= 0 || rect.height <= 0 || rect.width > 20_000 || rect.height > 20_000 {
-            return Err("The icon exclusion rectangle has invalid dimensions.".into());
+        if rect.width <= 0 || rect.height <= 0 || rect.width > 20_000 || rect.height > 20_000
+            || !(-100_000..=100_000).contains(&rect.x)
+            || !(-100_000..=100_000).contains(&rect.y) {
+            return Err("The icon exclusion rectangle has invalid dimensions or screen coordinates.".into());
         }
         let path = journal_path(app)?;
         if path.exists() {
@@ -460,6 +462,11 @@ mod win {
             .map_err(|e| format!("Icon-layout undo journal is invalid; it was preserved for recovery: {e}"))?;
         if journal.version != 1 {
             return Err("The saved icon-layout journal uses an unsupported version; it was preserved.".into());
+        }
+        if journal.entries.len() > MAX_DESKTOP_ITEMS as usize
+            || journal.spacing.iter().any(|value| *value <= 0 || *value > 1024)
+            || journal.view_size.iter().any(|value| *value <= 0 || *value > 100_000) {
+            return Err("The saved icon-layout journal contains invalid dimensions or too many entries; it was preserved.".into());
         }
 
         let _com = ComApartment::new()?;
