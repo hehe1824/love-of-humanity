@@ -47,6 +47,7 @@ function clearKnowledgePresentation(status = paused ? "Presentation paused" : "R
 function showKnowledge(source: "automatic" | "manual" = "manual") {
   if (occluded || !wallpaperAttached) return;
   if (source === "automatic" && (paused || Date.now() < userActiveUntil)) return;
+  if (source === "manual") userActiveUntil = Date.now() + 45_000;
 
   const item = scheduler.next();
   window.clearTimeout(presentationTimer);
@@ -104,6 +105,7 @@ async function toggleWallpaper() {
       await getCurrentWindow().show();
       await attach({ windowLabel: "main", forwardMouseInput: true });
       wallpaperAttached = true;
+      userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
     }
@@ -117,6 +119,9 @@ byId("pause").addEventListener("click", togglePause);
 byId("minimize").addEventListener("click", () => { void getCurrentWindow().minimize(); });
 byId("close").addEventListener("click", () => { void toggleWallpaper(); });
 byId("globe-host").addEventListener("pointerdown", () => {
+  userActiveUntil = Date.now() + 45_000;
+});
+byId("globe-host").addEventListener("pointermove", () => {
   userActiveUntil = Date.now() + 45_000;
 });
 byId("globe-host").addEventListener("wheel", () => {
@@ -149,6 +154,7 @@ void (async () => {
     await onReattached(({ windowLabel }) => {
       if (windowLabel !== "main") return;
       wallpaperAttached = true;
+      userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : "Desktop restored");
     });
