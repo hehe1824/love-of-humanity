@@ -8,10 +8,15 @@ varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec2 vUv;
 uniform float uMapBlend;
+uniform sampler2D uElevationMap;
+uniform float uHasElevation;
 
 void main() {
   vUv = uv;
-  vec3 spherePosition = position;
+  float sampledHeight = texture2D(uElevationMap, uv).r;
+  float elevationMeters = mix(-11000.0, 9000.0, sampledHeight);
+  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * (1.0 - uMapBlend);
+  vec3 spherePosition = position + normal * radialDisplacement;
   vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
   vec3 p = mix(spherePosition, mapPosition, uMapBlend);
   vec3 sphereNormal = normalize(normalMatrix * normal);
@@ -28,6 +33,8 @@ varying vec3 vPosition;
 varying vec2 vUv;
 uniform float uTime;
 uniform float uZoom;
+uniform sampler2D uElevationMap;
+uniform float uHasElevation;
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
 float noise(vec3 p) {
@@ -41,7 +48,9 @@ void main() {
   vec3 coord = mix(sphereCoord * 5.0, mapCoord, smoothstep(0.28, 0.82, uZoom));
   float broad = noise(coord * vec3(1.0, 1.25, 1.0));
   float detail = noise(coord * 4.7 + vec3(3.1, 1.7, 0.0));
-  float height = broad * 0.72 + detail * 0.28;
+  float proceduralHeight = broad * 0.72 + detail * 0.28;
+  float measuredHeight = texture2D(uElevationMap, vUv).r;
+  float height = mix(proceduralHeight, measuredHeight, uHasElevation);
   float contourA = abs(fract(height * 12.0) - 0.5);
   float contourB = abs(fract(height * 34.0) - 0.5);
   float contour = 1.0 - smoothstep(0.025, 0.075, contourA);
@@ -120,6 +129,7 @@ export class GlobeView {
   private globe = new THREE.Group();
   private material: THREE.ShaderMaterial;
   private boundaryMaterial: THREE.ShaderMaterial;
+  private elevationTexture: THREE.Texture | null = null;
   private frame = 0;
   private running = true;
   private reduced: boolean;
@@ -141,9 +151,10 @@ export class GlobeView {
     this.camera.position.set(0, 0, 4.65);
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
-      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 } }
+      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 }, uElevationMap: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat) }, uHasElevation: { value: 0 } }
     });
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 128, 96), this.material);
+    this.loadElevationMap();
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 256, 192), this.material);
     this.globe.add(sphere);
     this.boundaryMaterial = new THREE.ShaderMaterial({
       vertexShader: boundaryVertexShader,
@@ -162,6 +173,31 @@ export class GlobeView {
     this.resize();
     document.addEventListener("visibilitychange", this.onVisibility);
     this.animate(0);
+  }
+
+
+  private loadElevationMap() {
+    void fetch("/terrain/etopo-height.png", { method: "HEAD" })
+      .then(response => {
+        if (!response.ok) return;
+        const loader = new THREE.TextureLoader();
+        loader.load("/terrain/etopo-height.png", texture => {
+          texture.colorSpace = THREE.NoColorSpace;
+          texture.wrapS = THREE.ClampToEdgeWrapping;
+          texture.wrapT = THREE.ClampToEdgeWrapping;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          texture.generateMipmaps = true;
+          this.elevationTexture = texture;
+          this.material.uniforms.uElevationMap.value = texture;
+          this.material.uniforms.uHasElevation.value = 1;
+        }, undefined, () => {
+          this.material.uniforms.uHasElevation.value = 0;
+        });
+      })
+      .catch(() => {
+        // A generated NOAA height texture is optional; keep the procedural relief fallback.
+      });
   }
 
   private resize = () => {
@@ -237,7 +273,7 @@ export class GlobeView {
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
-    this.material.dispose(); this.boundaryMaterial.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.elevationTexture?.dispose(); this.material.dispose(); this.boundaryMaterial.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
