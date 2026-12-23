@@ -99,6 +99,12 @@ function openSettings() {
   byId<HTMLInputElement>("setting-interval").value = String(settings.intervalMinutes);
   byId<HTMLInputElement>("setting-duration").value = String(settings.presentationSeconds);
   byId<HTMLSelectElement>("setting-projection").value = settings.mapProjection;
+  byId<HTMLInputElement>("layer-coastline").checked = settings.mapLayers.coastline;
+  byId<HTMLInputElement>("layer-admin0").checked = settings.mapLayers["admin0-boundaries"];
+  byId<HTMLInputElement>("layer-admin1").checked = settings.mapLayers["admin1-boundaries"];
+  byId<HTMLInputElement>("layer-rivers").checked = settings.mapLayers.rivers;
+  byId<HTMLInputElement>("layer-lakes").checked = settings.mapLayers.lakes;
+  byId<HTMLInputElement>("layer-cities").checked = settings.mapLayers["populated-places"];
   byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
   byId<HTMLInputElement>("setting-autostart").checked = settings.launchAtLogin;
   void isAutostartEnabled().then(enabled => { byId<HTMLInputElement>("setting-autostart").checked = enabled; }).catch(() => { /* Keep the persisted preference if the OS query is unavailable. */ });
@@ -119,7 +125,15 @@ async function persistSettings() {
     presentationSeconds: Number(byId<HTMLInputElement>("setting-duration").value),
     reducedMotion: byId<HTMLInputElement>("setting-motion").checked,
     launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked,
-    mapProjection: byId<HTMLSelectElement>("setting-projection").value as AppSettings["mapProjection"]
+    mapProjection: byId<HTMLSelectElement>("setting-projection").value as AppSettings["mapProjection"],
+    mapLayers: {
+      coastline: byId<HTMLInputElement>("layer-coastline").checked,
+      "admin0-boundaries": byId<HTMLInputElement>("layer-admin0").checked,
+      "admin1-boundaries": byId<HTMLInputElement>("layer-admin1").checked,
+      rivers: byId<HTMLInputElement>("layer-rivers").checked,
+      lakes: byId<HTMLInputElement>("layer-lakes").checked,
+      "populated-places": byId<HTMLInputElement>("layer-cities").checked
+    }
   };
   try {
     if (next.launchAtLogin) await enableAutostart();
