@@ -113,7 +113,7 @@ def main() -> None:
         "generatedUtc": datetime.now(timezone.utc).isoformat()
     }
     metadata_path = args.output.with_suffix(".json")
-    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Created {args.output} ({expected_bytes:,} bytes)")
     print(f"Created {metadata_path}")
 
