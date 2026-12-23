@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F4EAE2" />
+    <title>Love of Humanity</title>
+  </head>
+  <body>
+    <div id="app">
+      <main class="desktop-shell">
+        <header class="topbar">
+          <div class="brand"><span class="brand-mark"></span><span>LOVE OF HUMANITY</span></div>
+          <div class="top-actions">
+            <span id="mode-label">A living atlas of knowledge</span>
+            <button id="minimize" aria-label="Minimize">−</button>
+            <button id="close" aria-label="Close">×</button>
+          </div>
+        </header>
+        <section class="scene">
+          <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+          <div id="globe-host" aria-label="Interactive Earth"></div>
+          <div class="scene-caption"><span class="eyebrow">THE WORLD, IN CONTEXT</span><h1 id="scene-title">A world of knowledge</h1><p id="scene-subtitle">Explore the connections between places, nature and human history.</p></div>
+          <div class="knowledge-card" id="knowledge-card" aria-live="polite">
+            <span class="card-kicker" id="card-subject">DISCOVER</span>
+            <h2 id="card-title">The Earth is full of stories.</h2>
+            <p id="card-body">Let a place become the beginning of an idea.</p>
+            <div class="card-meta" id="card-meta">LOVE OF HUMANITY</div>
+          </div>
+          <div class="bottom-controls">
+            <button class="quiet-button" id="discover">Discover something</button>
+            <button class="quiet-button" id="pause">Pause rotation</button>
+            <span class="hint">Drag to explore · Scroll to approach</span>
+          </div>
+        </section>
+        <footer class="statusbar"><span>EARTH / 01</span><span id="status">Ready to explore</span><span>DESIGNED FOR CURIOSITY</span></footer>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
