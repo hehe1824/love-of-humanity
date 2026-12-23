@@ -2,7 +2,7 @@ import "./style.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import {
-  attach, detach, reset, setInteractive, startOcclusionMonitor, onOcclusionChanged, onReattached,
+  attach, detach, reset, isAttached, setInteractive, startOcclusionMonitor, onOcclusionChanged, onReattached,
   capabilities
 } from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
@@ -133,7 +133,13 @@ void (async () => {
   try {
     const caps = await capabilities();
     if (!caps.attach) {
+      wallpaperAttached = false;
       byId("status").textContent = "Wallpaper layer unavailable on this desktop";
+    } else {
+      wallpaperAttached = await isAttached("main");
+      if (!wallpaperAttached) {
+        byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
+      }
     }
 
     await onReattached(({ windowLabel }) => {
