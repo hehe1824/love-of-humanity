@@ -112,7 +112,7 @@ def main() -> None:
         print(f"Preparing {name}...")
         manifest["layers"].append(convert_layer(name, spec, args.cache_dir, args.output_dir))
     (args.output_dir / "manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
 
