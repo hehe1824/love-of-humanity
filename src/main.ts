@@ -1,6 +1,7 @@
 import "./style.css";
 import { availableMonitors, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
+import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import {
   attach, detach, reset, isAttached, startOcclusionMonitor, onOcclusionChanged, onReattached,
   capabilities
@@ -102,6 +103,8 @@ function openSettings() {
   byId<HTMLInputElement>("setting-interval").value = String(settings.intervalMinutes);
   byId<HTMLInputElement>("setting-duration").value = String(settings.presentationSeconds);
   byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
+  byId<HTMLInputElement>("setting-autostart").checked = settings.launchAtLogin;
+  void isAutostartEnabled().then(enabled => { byId<HTMLInputElement>("setting-autostart").checked = enabled; }).catch(() => { /* Keep the persisted preference if the OS query is unavailable. */ });
   panel.classList.add("open");
   panel.setAttribute("aria-hidden", "false");
 }
