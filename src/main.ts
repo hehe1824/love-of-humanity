@@ -1,6 +1,7 @@
 import "./style.css";
 import { availableMonitors, getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { disable as disableAutostart, enable as enableAutostart, isEnabled as isAutostartEnabled } from "@tauri-apps/plugin-autostart";
 import {
   attach, detach, reset, isAttached, startOcclusionMonitor, onOcclusionChanged, onReattached,
@@ -98,6 +99,24 @@ function scheduleAutomaticKnowledge() {
   autoTimer = window.setInterval(() => showKnowledge("automatic"), settings.intervalMinutes * 60_000);
 }
 
+
+function globeExclusionRect() {
+  const bounds = byId<HTMLElement>("globe-host").getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  const side = Math.round(Math.min(bounds.width, bounds.height) * 1.08 * scale);
+  const centerX = (window.screenX + bounds.left + bounds.width / 2) * scale;
+  const centerY = (window.screenY + bounds.top + bounds.height / 2) * scale;
+  return { x: Math.round(centerX - side / 2), y: Math.round(centerY - side / 2), width: side, height: side };
+}
+
+async function applyIconExclusion() {
+  return invoke<{ moved: number; message: string }>("enable_icon_exclusion", { rect: globeExclusionRect() });
+}
+
+async function restoreIconLayout() {
+  return invoke<{ restored: number; skipped: number; message: string }>("restore_icon_layout");
+}
+
 function openSettings() {
   const panel = byId<HTMLElement>("settings-panel");
   byId<HTMLInputElement>("setting-auto").checked = settings.automaticKnowledge;
@@ -112,6 +131,7 @@ function openSettings() {
   byId<HTMLInputElement>("layer-cities").checked = settings.mapLayers["populated-places"];
   byId<HTMLInputElement>("setting-motion").checked = settings.reducedMotion;
   byId<HTMLInputElement>("setting-autostart").checked = settings.launchAtLogin;
+  byId<HTMLInputElement>("setting-icon-exclusion").checked = settings.desktopIconExclusion;
   void isAutostartEnabled().then(enabled => { byId<HTMLInputElement>("setting-autostart").checked = enabled; }).catch(() => { /* Keep the persisted preference if the OS query is unavailable. */ });
   panel.classList.add("open");
   panel.setAttribute("aria-hidden", "false");
@@ -130,6 +150,7 @@ async function persistSettings() {
     presentationSeconds: Number(byId<HTMLInputElement>("setting-duration").value),
     reducedMotion: byId<HTMLInputElement>("setting-motion").checked,
     launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked,
+    desktopIconExclusion: byId<HTMLInputElement>("setting-icon-exclusion").checked,
     mapProjection: byId<HTMLSelectElement>("setting-projection").value as AppSettings["mapProjection"],
     mapLayers: {
       coastline: byId<HTMLInputElement>("layer-coastline").checked,
@@ -144,6 +165,23 @@ async function persistSettings() {
     if (next.launchAtLogin) await enableAutostart();
     else await disableAutostart();
     settings = saveSettings(next);
+    if (next.desktopIconExclusion) {
+      try {
+        const report = await applyIconExclusion();
+        byId("settings-status").textContent = report.message;
+      } catch (error) {
+        settings = saveSettings({ ...settings, desktopIconExclusion: false });
+        byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
+        byId("settings-status").textContent = `Desktop icon exclusion was not enabled: ${String(error)}`;
+        return;
+      }
+    } else {
+      try { await restoreIconLayout(); }
+      catch (error) {
+        byId("settings-status").textContent = `Could not restore desktop icons: ${String(error)}`;
+        return;
+      }
+    }
   } catch (error) {
     byId("settings-status").textContent = `Could not update startup preference: ${String(error)}`;
     return;
@@ -183,6 +221,7 @@ async function toggleWallpaper() {
     const actuallyAttached = await isAttached("main");
     wallpaperAttached = actuallyAttached;
     if (actuallyAttached) {
+      try { await restoreIconLayout(); } catch (error) { byId("status").textContent = `Icon restoration needs attention: ${String(error)}`; }
       await detach("main");
       wallpaperAttached = false;
       globe.setRunning(false);
@@ -205,6 +244,10 @@ async function toggleWallpaper() {
       wallpaperAttached = await isAttached("main");
       if (!wallpaperAttached) throw new Error("Wallpaper attach returned without an attached window.");
       await getCurrentWindow().show();
+      if (settings.desktopIconExclusion) {
+        try { await applyIconExclusion(); }
+        catch (error) { byId("status").textContent = `Globe restored, but icon exclusion could not be reapplied: ${String(error)}`; }
+      }
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : "Earth restored to desktop");
@@ -252,6 +295,10 @@ void (async () => {
     wallpaperCapabilityAvailable = true;
     wallpaperAttached = await isAttached("main");
     integrationReady = true;
+    if (wallpaperAttached && settings.desktopIconExclusion) {
+      try { await applyIconExclusion(); }
+      catch (error) { settings = saveSettings({ ...settings, desktopIconExclusion: false }); byId("status").textContent = `Icon exclusion unavailable: ${String(error)}`; }
+    }
     if (!wallpaperAttached) byId("status").textContent = "Wallpaper layer did not attach; use the tray to retry";
     if (caps.occlusion) {
       await startOcclusionMonitor();
@@ -273,6 +320,10 @@ void (async () => {
 
 byId("settings-save").addEventListener("click", persistSettings);
 byId("settings-close").addEventListener("click", closeSettings);
+byId("restore-icons").addEventListener("click", () => {
+  void restoreIconLayout().then(report => { byId("settings-status").textContent = report.message; })
+    .catch(error => { byId("settings-status").textContent = `Restore failed: ${String(error)}`; });
+});
 window.addEventListener("keydown", event => { if (event.key === "Escape") closeSettings(); });
 scheduleAutomaticKnowledge();
 window.addEventListener("beforeunload", () => {
