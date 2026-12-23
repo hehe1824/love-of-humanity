@@ -1,43 +1,55 @@
-# Geographic data and attribution
+# Geographic data, terrain and map engine
 
-## Global country boundaries
+## Data sources and licenses
 
-- Package: `world-atlas@2.0.2`
-- Data origin: Natural Earth, version 4.1.0
-- Bundled asset: `countries-110m.json`
-- Geometry: country polygons and shared boundary arcs in TopoJSON, geographic longitude/latitude coordinates
-- Intended use: low-resolution global country boundaries on the globe and during the sphere-to-equirectangular transition
-- Package license: ISC
-- Underlying Natural Earth geographic data: public domain
+### Measured global elevation and bathymetry
 
-The 1:110m layer is intentionally a lightweight global overview. It omits small features and is not suitable for local navigation, cadastral boundaries, or claims of precise geographic measurement. The application must not present this layer as a detailed political or administrative map.
-
-## Current data limitations
-
-The globe's shaded relief and contour pattern are still generated procedurally by the shader. They are not measured elevation. The current repository does not yet bundle a global DEM, bathymetry, 50m/10m coastline refinement, provincial/city boundaries, or verified Shanghai curriculum references.
-
-## Sources
-
-- Natural Earth: https://www.naturalearthdata.com/
-- world-atlas source and data description: https://github.com/topojson/world-atlas
-- world-atlas package: https://www.npmjs.com/package/world-atlas
-- TopoJSON client: https://github.com/topojson/topojson-client
-
-The data pipeline is deliberately local/offline at runtime: topology is bundled through npm and included in the application build. No third-party map server is queried while the desktop app is running.
-
-
-## Selected elevation source for the next terrain stage
-
-The selected global relief source is NOAA NCEI ETOPO 2022, preferably the 60-arc-second global ice-surface GeoTIFF as a compact first integration target. NOAA provides 15-, 30- and 60-arc-second GeoTIFF/NetCDF products. The global model combines land topography and ocean bathymetry; the 2022 release uses EGM2008 vertical referencing. It is freely usable for private, academic and commercial purposes except navigation, and should be cited to NOAA NCEI.
-
-- NOAA landing page: https://www.ncei.noaa.gov/products/etopo-global-relief-model
-- 60-arc-second global dataset: https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_60s.html
+- Dataset: NOAA NCEI ETOPO 2022, 60 arc-second global ice-surface elevation.
+- Official GeoTIFF: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif
 - DOI: https://doi.org/10.25921/fd45-gt74
-- User guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
+- Coverage: global longitude/latitude grid; land elevation and ocean bathymetry.
+- Vertical reference: EGM2008.
+- Usage: free for private, academic and commercial use; not for navigation. Cite NOAA NCEI.
+- Official guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
 
-The current app does not yet consume ETOPO elevation values. The next integration must resample the global raster into a GPU-friendly height texture or tile pyramid, preserve no-data semantics, and keep source metadata available. The app must not use the 60s global grid for navigation or claim local survey accuracy.
+The build-time preparation script resamples the 60-arc-second source to a 4096×2048 UInt16 raw texture. The encoded range is -11,000 m to +9,000 m. The output is a visualization texture, not an analytical DEM. The source GeoTIFF is approximately 444 MB and is not checked into Git. Run `tools/prepare-etopo-heightmap.ps1` on a machine with GDAL to create the runtime asset at `public/terrain/etopo-height-u16.bin`. The generated file must be included in the packaged application before measured relief is active. Until it exists, the shader intentionally uses procedural fallback relief.
 
+### Global vector topology
 
-## Runtime integration
+- Package: `world-atlas@2.0.2`, derived from Natural Earth.
+- Low/medium detail: `countries-50m.json` for the normal globe.
+- High detail: `countries-10m.json` loaded lazily after close zoom.
+- Topology: country polygon mesh boundaries; source coordinates are geographic longitude/latitude.
+- Natural Earth data is public domain; world-atlas package is ISC.
+- Natural Earth downloads: https://www.naturalearthdata.com/downloads/
 
-When `public/terrain/etopo-height.png` exists, the globe checks for the local asset and loads it as a height texture. The shader uses it for measured relief shading and a restrained radial displacement; otherwise the procedural shader remains the fallback. The preparation script resamples the official 60-arc-second source to 2048×1024 for this first global overview. This is a deliberately compact visualization texture, not a scientific analysis raster.
+Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. These are the next vector layers to package. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
+
+Useful official data catalogues:
+- 10m physical vectors: https://www.naturalearthdata.com/downloads/10m-physical-vectors/
+- 10m cultural vectors: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/
+- Coastline details: https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/
+- Admin-1 states/provinces: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/
+
+### Projection engine
+
+`src/map-engine.ts` centralizes forward/inverse projection, hit testing, geodesic distance, great-circle interpolation and graticule generation. Supported flat projections:
+- Natural Earth 1: general-purpose global world map.
+- Equal Earth: equal-area thematic map.
+- Equirectangular: direct longitude/latitude reference.
+- Mercator: conformal cylindrical view; latitude is clamped near the poles.
+
+The globe's sphere vertices and country boundary vertices carry projected map coordinates. The sphere-to-map morph therefore uses the selected projection rather than assuming a rectangular equirectangular plane. All geometry remains in geographic coordinates until projected for rendering.
+
+## Runtime and offline policy
+
+No map tile server is required at runtime. The desktop application uses bundled vector topology and an optional local NOAA-derived height texture. Missing height data is reported by falling back to procedural relief; it must never be described as measured terrain.
+
+## Remaining map-engine work
+
+- Package the 10m coastline, land, lake, river, admin-0/admin-1 and populated-place layers with source attribution.
+- Add layer visibility, label collision, geographic picking and viewport clipping.
+- Add interrupted Goode Homolosine and Winkel Tripel projection support.
+- Add robust antimeridian/pole handling and map projection golden-image tests.
+- Verify terrain UV orientation, polar behavior and relief exaggeration against known landmarks.
+- Bundle a generated, checksummed ETOPO binary before claiming measured global terrain is enabled.
