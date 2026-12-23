@@ -16,9 +16,23 @@ fn main() {
             // The wallpaper plugin keeps Explorer's icon layer above this window.
             if let Some(window) = app.get_webview_window("main") {
                 let handle = app.handle();
-                let _ = handle.wallpaper().attach(
-                    AttachRequest::new(window.label()).with_input_forwarding(true, false)
-                );
+                let request = window
+                    .primary_monitor()
+                    .ok()
+                    .flatten()
+                    .and_then(|monitor| {
+                        monitor.name().map(|name| {
+                            AttachRequest::new(window.label())
+                                .with_monitor(name)
+                                .with_input_forwarding(true, false)
+                        })
+                    })
+                    .unwrap_or_else(|| {
+                        AttachRequest::new(window.label()).with_input_forwarding(true, false)
+                    });
+                if let Err(error) = handle.wallpaper().attach(request) {
+                    eprintln!("Failed to attach Love of Humanity to the desktop: {error}");
+                }
             }
 
             let show_hide = MenuItem::with_id(app, "show_hide", "显示 / 隐藏地球", true, None::<&str>)?;
