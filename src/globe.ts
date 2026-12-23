@@ -83,8 +83,6 @@ const fallbackElevationTexture = new THREE.DataTexture(new Uint8Array([128, 128,
 fallbackElevationTexture.needsUpdate = true;
 
 const boundaryVertexShader = `
-attribute vec3 position;
-attribute vec2 uv;
 uniform float uMapBlend;
 void main() {
   vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
@@ -133,6 +131,7 @@ export class GlobeView {
   private material: THREE.ShaderMaterial;
   private boundaryMaterial: THREE.ShaderMaterial;
   private elevationTexture: THREE.Texture | null = null;
+  private disposed = false;
   private frame = 0;
   private running = true;
   private reduced: boolean;
@@ -182,9 +181,10 @@ export class GlobeView {
   private loadElevationMap() {
     void fetch("/terrain/etopo-height.png", { method: "HEAD" })
       .then(response => {
-        if (!response.ok) return;
+        if (!response.ok || this.disposed) return;
         const loader = new THREE.TextureLoader();
         loader.load("/terrain/etopo-height.png", texture => {
+          if (this.disposed) { texture.dispose(); return; }
           texture.colorSpace = THREE.NoColorSpace;
           texture.wrapS = THREE.ClampToEdgeWrapping;
           texture.wrapT = THREE.ClampToEdgeWrapping;
@@ -274,9 +274,19 @@ export class GlobeView {
   };
 
   dispose() {
-    cancelAnimationFrame(this.frame); this.observer.disconnect();
-    document.removeEventListener("visibilitychange",this.onVisibility);
-    this.elevationTexture?.dispose(); this.material.dispose(); this.boundaryMaterial.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
-    this.renderer.dispose(); this.renderer.domElement.remove();
+    if (this.disposed) return;
+    this.disposed = true;
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.elevationTexture?.dispose();
+    this.material.dispose();
+    this.boundaryMaterial.dispose();
+    this.globe.traverse(object => {
+      const renderable = object as THREE.Object3D & { geometry?: THREE.BufferGeometry };
+      renderable.geometry?.dispose();
+    });
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }
