@@ -23,12 +23,17 @@ const scheduler = new KnowledgeScheduler(knowledge);
 let paused = false;
 let wallpaperAttached = true;
 let presentationTimer: number | undefined;
+let presentationFrame: number | undefined;
 let userActiveUntil = 0;
 let occluded = false;
 
 function clearKnowledgePresentation(status = paused ? "Presentation paused" : "Ready to explore") {
   window.clearTimeout(presentationTimer);
   presentationTimer = undefined;
+  if (presentationFrame !== undefined) {
+    cancelAnimationFrame(presentationFrame);
+    presentationFrame = undefined;
+  }
 
   const card = byId<HTMLDivElement>("knowledge-card");
   card.classList.remove("visible");
@@ -65,7 +70,11 @@ function showKnowledge(source: "automatic" | "manual" = "manual") {
 
   const card = byId<HTMLDivElement>("knowledge-card");
   card.classList.remove("visible");
-  requestAnimationFrame(() => card.classList.add("visible"));
+  if (presentationFrame !== undefined) cancelAnimationFrame(presentationFrame);
+  presentationFrame = requestAnimationFrame(() => {
+    presentationFrame = undefined;
+    if (!occluded && wallpaperAttached) card.classList.add("visible");
+  });
 
   presentationTimer = window.setTimeout(() => {
     clearKnowledgePresentation();
@@ -184,5 +193,6 @@ const autoTimer = window.setInterval(() => showKnowledge("automatic"), 90_000);
 window.addEventListener("beforeunload", () => {
   window.clearInterval(autoTimer);
   window.clearTimeout(presentationTimer);
+  if (presentationFrame !== undefined) cancelAnimationFrame(presentationFrame);
   globe.dispose();
 });
