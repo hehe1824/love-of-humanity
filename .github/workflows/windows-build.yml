@@ -79,8 +79,17 @@ jobs:
           python tools/prepare-natural-earth-layers.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Validate Python preparation scripts
+        run: python -m compileall -q tools
+
       - name: Build frontend
         run: npm run check
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Run Rust Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       - name: Build Windows installers
         run: npm run tauri build
