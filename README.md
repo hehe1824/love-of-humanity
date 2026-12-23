@@ -46,19 +46,19 @@ Implemented foundations:
 - Basic occlusion-aware rendering suspension.
 - Blue-white procedural relief globe and contour wallpaper.
 - Bundled Natural Earth country boundaries, rendered on the globe and morphed with the map surface.
-- Persisted preferences for automatic knowledge, display interval, card duration, reduced motion, and Windows launch-at-sign-in.
+- Persisted preferences for automatic knowledge, display interval, card duration, reduced motion, Windows launch-at-sign-in, map projection/layers, and opt-in desktop icon exclusion.
 - Runtime validation of the knowledge catalogue and unit tests for validation/scheduler behavior.
 - Idle/reduced-motion render throttling.
 - Initial sphere-to-flat-mesh morph prototype.
 - Subject-balanced sample knowledge scheduler.
 
 Not yet production-complete:
-- Measured global elevation/bathymetry data and multiresolution terrain tiles (current relief remains procedural).
+- Measured ETOPO elevation/bathymetry is an optional build-generated texture path; local builds without the generated asset use procedural relief. Multiresolution terrain tiles and high-detail LOD remain unimplemented.
 - Higher-resolution coastline and administrative boundary layers.
 - Real coastline and land/water geometry.
 - Real administrative boundaries and scale-dependent label placement.
 - Cartographically correct projection and local map navigation.
-- Reliable Windows desktop icon exclusion/placement behavior (design researched, not implemented).
+- Desktop icon exclusion has a native opt-in Windows Shell implementation with an undo journal. It is not yet release-accepted: Auto Arrange must be OFF, and Explorer recovery, mixed-DPI/multi-monitor, right-click, drag/drop and file operations require real-device verification.
 - Explorer restart recovery and multi-monitor validation.
 - Update/uninstall lifecycle, settings migration/versioning, and signed release.
 - Independent curriculum/source verification and expansion of Shanghai-specific content across all listed subjects.
