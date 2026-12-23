@@ -22,6 +22,10 @@ jobs:
           cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
       - name: Install frontend dependencies
         run: npm ci
+      - name: Audit dependency vulnerabilities
+        shell: pwsh
+        continue-on-error: true
+        run: npm audit --json | Out-File -Encoding utf8 npm-audit.json
       - name: Build frontend
         run: npm run check
       - name: Build Windows installers
@@ -35,5 +39,6 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
             package-lock.json
             src-tauri/Cargo.lock
+            npm-audit.json
           if-no-files-found: error
           retention-days: 14
