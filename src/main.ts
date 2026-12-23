@@ -37,6 +37,7 @@ let wallpaperAttached = false;
 let integrationReady = false;
 let wallpaperCapabilityAvailable = false;
 let wallpaperToggleInFlight = false;
+let iconLayoutQueue: Promise<unknown> = Promise.resolve();
 let presentationTimer: number | undefined;
 let presentationFrame: number | undefined;
 let userActiveUntil = 0;
@@ -113,12 +114,22 @@ function globeExclusionRect() {
   return { x: Math.round(centerX - side / 2), y: Math.round(centerY - side / 2), width: side, height: side };
 }
 
-async function applyIconExclusion() {
-  return invoke<{ moved: number; message: string }>("enable_icon_exclusion", { rect: globeExclusionRect() });
+function serializeIconLayout<T>(operation: () => Promise<T>): Promise<T> {
+  const result = iconLayoutQueue.then(operation, operation);
+  iconLayoutQueue = result.then(() => undefined, () => undefined);
+  return result;
 }
 
-async function restoreIconLayout() {
-  return invoke<{ restored: number; skipped: number; message: string }>("restore_icon_layout");
+function applyIconExclusion() {
+  return serializeIconLayout(() =>
+    invoke<{ moved: number; message: string }>("enable_icon_exclusion", { rect: globeExclusionRect() })
+  );
+}
+
+function restoreIconLayout() {
+  return serializeIconLayout(() =>
+    invoke<{ restored: number; skipped: number; message: string }>("restore_icon_layout")
+  );
 }
 
 function openSettings() {
@@ -294,7 +305,7 @@ void (async () => {
       // shell identity or grid changed, fail closed and leave the journal intact.
       if (settings.desktopIconExclusion) {
         void restoreIconLayout()
-          .then(() => applyIconExclusion())
+          .then(() => settings.desktopIconExclusion ? applyIconExclusion() : undefined)
           .catch(error => {
             settings = saveSettings({ ...settings, desktopIconExclusion: false });
             byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
