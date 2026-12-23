@@ -25,7 +25,7 @@ Useful patterns:
 
 Adopted direction: use the maintained plugin rather than maintaining a fragile one-off WorkerW implementation. The app uses the Tauri 2.12-compatible 4.1.0 line; the plugin's current main branch requires Tauri 2.13+, so versions must remain paired.
 
-Important distinction: wallpaper-layer attachment puts the globe behind desktop icons. It does not implement an exclusion zone in Explorer's icon auto-arrange algorithm. The requested "icons cannot be placed over the globe" behavior is a separate shell integration feature and must not be claimed until tested on supported Windows builds. The safe first implementation should preserve icon interaction and avoid intercepting file operations.
+Important distinction: wallpaper-layer attachment alone does not implement an exclusion zone. The repository now has a separate opt-in Windows Shell COM implementation in `desktop_icons.rs` with transactional movement and a persisted undo journal. It remains unverified on real Windows devices and deliberately refuses Auto Arrange mode. Do not claim release-ready behavior until icon interaction, restore, Explorer recovery, mixed-DPI and multi-monitor tests pass.
 
 ## Globe and terrain rendering
 
@@ -55,4 +55,4 @@ Adopted direction: keep terrain relief, contour decoration, coastlines, administ
 
 ## Current implementation boundary
 
-The repository now includes an initial Tauri wallpaper-layer integration and occlusion-aware rendering control. The current shader still uses procedural terrain noise; it is a visual prototype, not a geographic dataset renderer. Real elevation, coastline geometry, administrative boundaries, accurate map projection, icon exclusion/placement, settings persistence, multi-monitor recovery, and Windows runtime tests remain open work.
+The repository now includes an initial Tauri wallpaper-layer integration and occlusion-aware rendering control. The current shader still uses procedural terrain noise; it is a visual prototype, not a geographic dataset renderer. An optional ETOPO height-texture preparation path and generated Natural Earth vector layers now exist. Multiresolution terrain/LOD, land polygons, cartographic validation, Explorer recovery, mixed-DPI/multi-monitor verification, and Windows runtime acceptance remain open work.
