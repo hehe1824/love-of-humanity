@@ -16,6 +16,11 @@ describe("knowledge catalogue", () => {
     }
   });
 
+  it("accepts abstract knowledge without a fabricated geographic anchor", () => {
+    const abstract = { ...knowledge[0], id: "abstract-item", location: undefined };
+    expect(() => validateKnowledge([abstract])).not.toThrow();
+  });
+
   it("rejects duplicate identifiers and invalid coordinates", () => {
     expect(() => validateKnowledge([...knowledge, knowledge[0]])).toThrow(/duplicate id/);
     const invalid = { ...knowledge[0], id: "invalid-coordinate", location: { latitude: 95, longitude: 0, label: "invalid" } };
