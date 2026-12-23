@@ -17,7 +17,7 @@ fn main() {
             if let Some(window) = app.get_webview_window("main") {
                 let handle = app.handle();
                 let _ = handle.wallpaper().attach(
-                    AttachRequest::new(window.label()).forward_mouse_input(true)
+                    AttachRequest::new(window.label())
                 );
             }
 
