@@ -54,3 +54,11 @@ PR #3 的 Windows Actions run #8 正在执行；之前步骤中的 TypeScript/Vi
 - 阻止被转发的右键触发 WebView2 浏览器默认上下文菜单。
 
 已核对插件 v4.1.0 的源代码/教程：`AttachRequest::with_input_forwarding(mouse, keyboard)` 存在；Windows 输入转发只在桌面获得焦点时生效，右键会到达 WebView，Explorer 重启后插件自动重新附着并发出 `onReattached`。请重点检查我们的调用顺序、状态更新和异常路径是否与该版本 API 一致。
+
+### 最新审查快照（2026-12-24）
+
+- PR #3 当前代码头：`21fb3903296a44bd3b59395e70aaf5974bc98aa1`
+- 初始 Rust attach 只启用 mouse forwarding：`with_input_forwarding(true, false)`；前端不再调用会同时开启键盘转发的 `setInteractive(true)`。
+- detach 成功后立即更新本地 attached 状态；desktop repaint 失败单独报告，不回滚错误状态。
+- 用户手动展示、鼠标拖动/移动、滚轮交互和恢复桌面后都会重新启动自动展示冷却。
+- 请审查是否存在 timer 竞态、交互事件过度触发、detach/repaint 异常路径和 attach 状态同步问题。
