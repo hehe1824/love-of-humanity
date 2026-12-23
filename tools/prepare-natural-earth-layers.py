@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import urllib.error
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from io import BytesIO
@@ -108,12 +108,27 @@ def convert_layer(name: str, spec: dict, cache: Path, output: Path) -> dict:
         reader = shapefile.Reader(shp=part(".shp"), shx=part(".shx"), dbf=part(".dbf"), encoding="utf-8")
 
         features = []
+        skipped_null_shapes = 0
         fields = [field[0] for field in reader.fields[1:]]
         for item in reader.iterShapeRecords():
+            # Natural Earth datasets may contain DBF records paired with NULL
+            # geometries. PyShp raises for these instead of returning an empty
+            # GeoJSON geometry, so filter them before requesting the interface.
+            if item.shape.shapeType == shapefile.NULL or not item.shape.points:
+                skipped_null_shapes += 1
+                continue
             record = {str(key).lower(): value for key, value in zip(fields, item.record)}
             properties = {key: record.get(key) for key in spec["keep"] if key in record}
-            geometry = item.shape.__geo_interface__
+            try:
+                geometry = item.shape.__geo_interface__
+            except Exception as error:
+                raise RuntimeError(
+                    f"Unable to convert geometry in {name} ({shp_name}); "
+                    f"record {len(features) + skipped_null_shapes + 1}, "
+                    f"shape type {item.shape.shapeType}: {error}"
+                ) from error
             if geometry.get("coordinates") is None:
+                skipped_null_shapes += 1
                 continue
             features.append({"type": "Feature", "geometry": geometry, "properties": properties})
 
@@ -129,7 +144,7 @@ def convert_layer(name: str, spec: dict, cache: Path, output: Path) -> dict:
         with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=9, mtime=0) as compressed:
             compressed.write(json.dumps(collection, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     size = output_path.stat().st_size
-    return {"name": name, "featureCount": len(features), "compressedBytes": size, "source": spec["url"]}
+    return {"name": name, "featureCount": len(features), "skippedNullShapes": skipped_null_shapes, "compressedBytes": size, "source": spec["url"]}
 
 
 def main() -> None:
