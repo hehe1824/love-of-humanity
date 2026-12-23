@@ -130,6 +130,34 @@ function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof wo
   return geometry;
 }
 
+function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
+  const graticule = mapEngine.graticule() as { coordinates: number[][][] };
+  const positions: number[] = [];
+  const mapPositions: number[] = [];
+  for (const line of graticule.coordinates) {
+    for (let i = 1; i < line.length; i += 1) {
+      for (const coordinate of [line[i - 1], line[i]]) {
+        const longitude = coordinate[0];
+        const latitude = coordinate[1];
+        const polar = THREE.MathUtils.degToRad(90 - latitude);
+        const azimuth = THREE.MathUtils.degToRad(longitude + 180);
+        const radius = 1.282;
+        positions.push(
+          -radius * Math.sin(polar) * Math.cos(azimuth),
+          radius * Math.cos(polar),
+          radius * Math.sin(polar) * Math.sin(azimuth)
+        );
+        const projected = mapEngine.project(longitude, latitude);
+        mapPositions.push(projected.x, projected.y, 0.002);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("aMapPosition", new THREE.Float32BufferAttribute(mapPositions, 3));
+  return geometry;
+}
+
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -140,6 +168,8 @@ export class GlobeView {
   private detailedBoundariesRequested = false;
   private material: THREE.ShaderMaterial;
   private boundaryMaterial: THREE.ShaderMaterial;
+  private graticuleMaterial: THREE.ShaderMaterial;
+  private graticuleLines!: THREE.LineSegments;
   private elevationTexture: THREE.Texture | null = null;
   private disposed = false;
   private frame = 0;
@@ -181,6 +211,16 @@ export class GlobeView {
     this.boundaryLines = new THREE.LineSegments(createCountryBoundaryGeometry(this.mapEngine), this.boundaryMaterial);
     this.boundaryLines.renderOrder = 2;
     this.globe.add(this.boundaryLines);
+    this.graticuleMaterial = new THREE.ShaderMaterial({
+      vertexShader: boundaryVertexShader,
+      fragmentShader: "void main() { gl_FragColor = vec4(0.54, 0.66, 0.78, 0.22); }",
+      uniforms: { uMapBlend: { value: 0 } },
+      transparent: true,
+      depthWrite: false
+    });
+    this.graticuleLines = new THREE.LineSegments(createGraticuleGeometry(this.mapEngine), this.graticuleMaterial);
+    this.graticuleLines.renderOrder = 1;
+    this.globe.add(this.graticuleLines);
     this.scene.add(this.globe);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -227,6 +267,9 @@ export class GlobeView {
     const previous = this.boundaryLines.geometry;
     this.boundaryLines.geometry = createCountryBoundaryGeometry(this.mapEngine);
     previous.dispose();
+    const oldGraticule = this.graticuleLines.geometry;
+    this.graticuleLines.geometry = createGraticuleGeometry(this.mapEngine);
+    oldGraticule.dispose();
   }
 
   private loadElevationMap() {
@@ -305,6 +348,7 @@ export class GlobeView {
     this.material.uniforms.uZoom.value = 0;
     this.material.uniforms.uMapBlend.value = 0;
     this.boundaryMaterial.uniforms.uMapBlend.value = 0;
+    this.graticuleMaterial.uniforms.uMapBlend.value = 0;
     this.camera.position.z = 4.65;
     this.camera.updateProjectionMatrix();
     this.targetRotation.set(0, 0);
@@ -379,6 +423,7 @@ export class GlobeView {
     this.elevationTexture?.dispose();
     this.material.dispose();
     this.boundaryMaterial.dispose();
+    this.graticuleMaterial.dispose();
     this.globe.traverse(object => {
       const renderable = object as THREE.Object3D & { geometry?: THREE.BufferGeometry };
       renderable.geometry?.dispose();
