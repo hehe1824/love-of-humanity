@@ -64,4 +64,4 @@ Not yet production-complete:
 - Independent curriculum/source verification and expansion of Shanghai-specific content across all listed subjects.
 - Automated build, GPU profiling, and real-device compatibility tests.
 
-See [Product specification](docs/PRODUCT_SPEC.md), [open-source research notes](docs/REFERENCE_RESEARCH.md), and [geographic data provenance](docs/GEODATA_SOURCES.md).
+See [Product specification](docs/PRODUCT_SPEC.md), [phase acceptance matrix](docs/PHASE_COMPLETION_MATRIX.md), [open-source research notes](docs/REFERENCE_RESEARCH.md), [geographic data provenance](docs/GEODATA_SOURCES.md), and [Windows icon exclusion design](docs/WINDOWS_ICON_EXCLUSION.md).
