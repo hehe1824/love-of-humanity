@@ -46,7 +46,7 @@ Implemented foundations:
 - Basic occlusion-aware rendering suspension.
 - Blue-white procedural relief globe and contour wallpaper.
 - Bundled Natural Earth country boundaries, rendered on the globe and morphed with the map surface.
-- Persisted preferences for automatic knowledge, display interval, card duration, and reduced motion.
+- Persisted preferences for automatic knowledge, display interval, card duration, reduced motion, and Windows launch-at-sign-in.
 - Runtime validation of the knowledge catalogue and unit tests for validation/scheduler behavior.
 - Idle/reduced-motion render throttling.
 - Initial sphere-to-flat-mesh morph prototype.
@@ -58,9 +58,9 @@ Not yet production-complete:
 - Real coastline and land/water geometry.
 - Real administrative boundaries and scale-dependent label placement.
 - Cartographically correct projection and local map navigation.
-- Reliable Windows desktop icon exclusion/placement behavior.
+- Reliable Windows desktop icon exclusion/placement behavior (design researched, not implemented).
 - Explorer restart recovery and multi-monitor validation.
-- Startup registration, update/uninstall lifecycle, and full settings coverage beyond current preferences.
+- Update/uninstall lifecycle, settings migration/versioning, and signed release.
 - Independent curriculum/source verification and expansion of Shanghai-specific content across all listed subjects.
 - Automated build, GPU profiling, and real-device compatibility tests.
 
