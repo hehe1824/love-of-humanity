@@ -288,6 +288,19 @@ void (async () => {
       userActiveUntil = Date.now() + 45_000;
       globe.setRunning(!paused && !occluded);
       clearKnowledgePresentation(paused ? "Presentation paused" : occluded ? "Desktop covered · presentation suspended" : "Desktop restored");
+
+      // Explorer/WorkerW can be rebuilt while the process remains alive. Try
+      // to recover the previous transaction before creating a new one. If the
+      // shell identity or grid changed, fail closed and leave the journal intact.
+      if (settings.desktopIconExclusion) {
+        void restoreIconLayout()
+          .then(() => applyIconExclusion())
+          .catch(error => {
+            settings = saveSettings({ ...settings, desktopIconExclusion: false });
+            byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
+            byId("status").textContent = `Desktop restored; icon exclusion paused for safety: ${String(error)}`;
+          });
+      }
     });
     const caps = await capabilities();
     if (!caps.attach) {
