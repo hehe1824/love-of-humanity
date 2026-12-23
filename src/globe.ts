@@ -74,15 +74,17 @@ export class GlobeView {
   private material: THREE.ShaderMaterial;
   private frame = 0;
   private running = true;
-  private reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private reduced: boolean;
   private observer: ResizeObserver;
   private lastTime = 0;
+  private lastRenderTime = 0;
   private zoom = 0;
   private targetRotation = new THREE.Vector2(0, 0);
   private dragging = false;
   private lastPointer = new THREE.Vector2();
 
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, forceReducedMotion = false) {
+    this.reduced = forceReducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setClearColor(0x000000, 0);
@@ -151,11 +153,15 @@ export class GlobeView {
   }
 
   setRunning(value:boolean) { this.running=value; }
+  setReducedMotion(value:boolean) { this.reduced = value || window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
   private animate = (time:number) => {
     if (document.hidden) return;
     this.frame=requestAnimationFrame(this.animate);
+    const minimumFrameInterval = this.reduced ? 250 : (this.running || this.dragging ? 0 : 50);
+    if (time - this.lastRenderTime < minimumFrameInterval) return;
+    this.lastRenderTime = time;
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
     if (!this.reduced) {
