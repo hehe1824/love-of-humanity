@@ -133,6 +133,7 @@ export class GlobeView {
   private elevationTexture: THREE.Texture | null = null;
   private disposed = false;
   private frame = 0;
+  private frameTimeout: number | undefined;
   private running = true;
   private reduced: boolean;
   private observer: ResizeObserver;
@@ -251,16 +252,52 @@ export class GlobeView {
     this.targetRotation.set(0, 0);
   }
 
-  setRunning(value:boolean) { this.running=value; }
-  setReducedMotion(value:boolean) { this.reduced = value || window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
-  private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
+  setRunning(value: boolean) {
+    this.running = value;
+    if (value && this.frameTimeout !== undefined) {
+      window.clearTimeout(this.frameTimeout);
+      this.frameTimeout = undefined;
+      if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
+    }
+  }
 
-  private animate = (time:number) => {
-    if (document.hidden) return;
-    this.frame=requestAnimationFrame(this.animate);
-    const minimumFrameInterval = this.reduced ? 250 : (this.running || this.dragging ? 0 : 50);
-    if (time - this.lastRenderTime < minimumFrameInterval) return;
-    this.lastRenderTime = time;
+  setReducedMotion(value: boolean) {
+    this.reduced = value || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (this.reduced && this.frameTimeout === undefined && !this.running) {
+      cancelAnimationFrame(this.frame);
+      this.frameTimeout = window.setTimeout(() => {
+        this.frameTimeout = undefined;
+        if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
+      }, 250);
+    } else if (!this.reduced && this.running && this.frameTimeout !== undefined) {
+      window.clearTimeout(this.frameTimeout);
+      this.frameTimeout = undefined;
+      if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
+    }
+  }
+
+  private onVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.frame);
+      if (this.frameTimeout !== undefined) window.clearTimeout(this.frameTimeout);
+      this.frameTimeout = undefined;
+    } else {
+      this.lastTime = 0;
+      this.animate(0);
+    }
+  };
+
+  private animate = (time: number) => {
+    if (document.hidden || this.disposed) return;
+    if (this.running && !this.reduced || this.dragging) {
+      this.frame = requestAnimationFrame(this.animate);
+    } else {
+      const delay = this.reduced ? 250 : 1000;
+      this.frameTimeout = window.setTimeout(() => {
+        this.frameTimeout = undefined;
+        if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
+      }, delay);
+    }
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
     if (!this.reduced) {
@@ -277,6 +314,8 @@ export class GlobeView {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.frame);
+    if (this.frameTimeout !== undefined) window.clearTimeout(this.frameTimeout);
+    this.frameTimeout = undefined;
     this.observer.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.elevationTexture?.dispose();
