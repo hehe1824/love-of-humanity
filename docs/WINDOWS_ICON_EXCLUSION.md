@@ -1,37 +1,36 @@
-# Windows desktop icon exclusion — implementation design
+# Windows desktop icon exclusion
 
-Status: RESEARCHED / NOT IMPLEMENTED
+Status: IMPLEMENTED IN CODE / WINDOWS CI AND DEVICE VERIFICATION PENDING
 
-## Finding
+## Implementation
 
-The wallpaper plugin places the application behind Explorer's desktop icon layer. It does not reserve an icon-free region. The relevant supported Shell abstraction is the desktop folder's `IFolderView` interface:
+- Native Rust module: `src-tauri/src/desktop_icons.rs`.
+- Uses Explorer's documented Shell COM path: `IShellWindows` → `IShellBrowser` → `IFolderView`.
+- Reads item positions and grid spacing, then moves only intersecting icons with `IFolderView::SelectAndPositionItems`.
+- The globe's exclusion rectangle is derived from the rendered globe host bounds and passed in physical screen pixels.
+- The feature is opt-in and defaults OFF.
+- Before moving icons, a JSON undo journal is persisted in the application's per-user data directory.
+- Restore matches the original child PIDL and only moves an item back when it is still at the exact position assigned by this transaction. Renamed, deleted, or manually moved items are skipped.
+- Restore is attempted when the globe is hidden, when the feature is disabled, during orderly tray exit, and on the next app startup.
+- The app does not change Explorer folder flags, rename/delete files, modify file contents, or continuously poll/reposition icons.
 
-- `GetItemPosition` reads an icon's position.
-- `SelectAndPositionItems` can position one or more desktop items.
-- `GetDefaultSpacing` / `GetSpacing` expose the icon-grid spacing.
+## Deliberate safety limits
 
-Microsoft API references:
-- https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ifolderview
-- https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifolderview-getitemposition
-- https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifolderview-selectandpositionitems
+- **Auto Arrange must be OFF.** Explorer owns placement in this mode; the app refuses to move icons rather than changing a Windows preference behind the user's back.
+- **Align to Grid may remain ON.** Candidate positions use Explorer's reported grid spacing and are selected only when their full cell does not overlap another icon or the exclusion rectangle.
+- If Explorer's process identity, view mode, grid spacing, or desktop view size changes after the transaction, automatic restore is refused and the journal is preserved.
+- If a user moves, renames, or deletes an affected item, restoration skips it rather than overwriting the newer user action.
+- Mixed-DPI and multi-monitor coordinate mapping still require physical-device verification. If the supplied rectangle does not fit inside the active desktop view, the operation fails closed.
 
-## Safe implementation contract
+## Required Windows acceptance tests
 
-A production implementation must not continuously fight Explorer's auto-arrange or silently rewrite the user's desktop layout.
+1. Auto Arrange OFF + Align to Grid ON: enable, verify no icon overlaps the globe, disable, verify unchanged icons return.
+2. Auto Arrange OFF + Align to Grid OFF: same test.
+3. Auto Arrange ON: operation must refuse without moving any icon or changing Explorer settings.
+4. Manually move one relocated icon before restore: that icon must remain where the user placed it; other unchanged icons should restore.
+5. Rename/delete/create desktop items while enabled; test Recycle Bin and OneDrive placeholders.
+6. Hide/show the globe, orderly exit, force-terminate and restart the app; verify recovery behavior.
+7. Test mixed-DPI multi-monitor, resolution changes, Explorer restart, sleep/wake, taskbar placement, and icon sizes.
+8. Verify right-click, drag/drop, selection, copy, move, delete, and desktop refresh remain normal.
 
-1. Default OFF. No icon position is changed until the user explicitly enables the exclusion zone.
-2. Capture a snapshot before moving anything: stable Shell item identity/PIDL-derived key, original icon coordinates, monitor identity, DPI, desktop view mode, and icon spacing.
-3. Calculate a collision-free destination outside the globe's exclusion rectangle, respecting the current icon grid, work area, taskbar, multi-monitor coordinate space and DPI scale.
-4. Move only icons intersecting the exclusion rectangle. Preserve relative order where possible. Never rename, delete, select, open or alter file contents.
-5. Keep an undo journal and restore only entries whose identity still resolves and whose position has not subsequently been changed by the user.
-6. If Explorer restarts, the display topology changes, the desktop view mode changes, or any Shell call fails, stop moving icons and report the condition.
-7. Provide immediate Disable + Restore previous positions. If restoration is ambiguous, ask before overwriting newer user positions.
-8. Test with Auto Arrange ON/OFF, Align to Grid ON/OFF, OneDrive/cloud placeholders, hidden/system icons, multiple monitors, mixed DPI, Explorer restart, and icons created/renamed/deleted while enabled.
-
-## Why this is not implemented as a blind shortcut
-
-The Shell APIs can move desktop items, but they do not provide a native declarative "reserved rectangle" for a wallpaper object. Moving icons is a user-visible mutation. The implementation must therefore be transactional and reversible; a periodic loop that repositions icons would be unsafe and could destroy the user's carefully arranged desktop.
-
-## Current product behavior
-
-The globe remains behind desktop icons. Icon exclusion is not available yet and must not be advertised as implemented.
+A successful GitHub build is not a substitute for these Explorer runtime tests. This feature must remain labelled unverified until the Windows acceptance matrix is completed.
