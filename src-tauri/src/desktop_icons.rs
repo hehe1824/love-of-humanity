@@ -476,6 +476,16 @@ mod win {
             || spacing != journal.spacing || view_size != journal.view_size || layout_flags != journal.layout_flags {
             return Err("Explorer restarted or the desktop view/grid changed. Automatic restoration was stopped to avoid overwriting a newer layout. The undo journal was preserved.".into());
         }
+        let position_is_valid = |position: &[i32; 2]| {
+            position[0] >= 0 && position[1] >= 0
+                && position[0] <= view_size[0] - spacing[0]
+                && position[1] <= view_size[1] - spacing[1]
+        };
+        if journal.entries.iter().any(|entry| {
+            !position_is_valid(&entry.original) || !position_is_valid(&entry.applied)
+        }) {
+            return Err("The saved icon-layout journal contains out-of-bounds positions; it was preserved.".into());
+        }
 
         let current = enumerate(&view)?;
         let mut eligible = Vec::new();
