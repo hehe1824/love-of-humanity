@@ -24,3 +24,15 @@ The globe's shaded relief and contour pattern are still generated procedurally b
 - TopoJSON client: https://github.com/topojson/topojson-client
 
 The data pipeline is deliberately local/offline at runtime: topology is bundled through npm and included in the application build. No third-party map server is queried while the desktop app is running.
+
+
+## Selected elevation source for the next terrain stage
+
+The selected global relief source is NOAA NCEI ETOPO 2022, preferably the 60-arc-second global ice-surface GeoTIFF as a compact first integration target. NOAA provides 15-, 30- and 60-arc-second GeoTIFF/NetCDF products. The global model combines land topography and ocean bathymetry; the 2022 release uses EGM2008 vertical referencing. It is freely usable for private, academic and commercial purposes except navigation, and should be cited to NOAA NCEI.
+
+- NOAA landing page: https://www.ncei.noaa.gov/products/etopo-global-relief-model
+- 60-arc-second global dataset: https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_60s.html
+- DOI: https://doi.org/10.25921/fd45-gt74
+- User guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
+
+The current app does not yet consume ETOPO elevation values. The next integration must resample the global raster into a GPU-friendly height texture or tile pyramid, preserve no-data semantics, and keep source metadata available. The app must not use the 60s global grid for navigation or claim local survey accuracy.
