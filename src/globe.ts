@@ -96,8 +96,8 @@ void main() {
   gl_FragColor = vec4(0.39, 0.52, 0.66, 0.46);
 }`;
 
-function createCountryBoundaryGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
-  const boundary = mesh(world, world.objects.countries, (a, b) => a !== b) as MultiLineString | null;
+function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof world = world): THREE.BufferGeometry {
+  const boundary = mesh(topology, topology.objects.countries, (a, b) => a !== b) as MultiLineString | null;
   const positions: number[] = [];
   const uvs: number[] = [];
   const mapPositions: number[] = [];
@@ -136,6 +136,7 @@ export class GlobeView {
   private globe = new THREE.Group();
   private mapEngine = new MapEngine();
   private boundaryLines!: THREE.LineSegments;
+  private detailedBoundariesRequested = false;
   private material: THREE.ShaderMaterial;
   private boundaryMaterial: THREE.ShaderMaterial;
   private elevationTexture: THREE.Texture | null = null;
@@ -188,6 +189,20 @@ export class GlobeView {
     this.animate(0);
   }
 
+
+  private async loadDetailedBoundaries() {
+    if (this.detailedBoundariesRequested || this.disposed) return;
+    this.detailedBoundariesRequested = true;
+    try {
+      const detailed = await import("world-atlas/countries-10m.json");
+      if (this.disposed) return;
+      const previous = this.boundaryLines.geometry;
+      this.boundaryLines.geometry = createCountryBoundaryGeometry(this.mapEngine, detailed.default);
+      previous.dispose();
+    } catch {
+      this.detailedBoundariesRequested = false;
+    }
+  }
 
   private attachProjectedMapPositions(geometry: THREE.BufferGeometry) {
     const uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
@@ -273,6 +288,7 @@ export class GlobeView {
       this.material.uniforms.uMapBlend.value=blend;
       this.boundaryMaterial.uniforms.uMapBlend.value=blend;
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
+      if (this.zoom > 0.82) this.loadDetailedBoundaries();
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
     },{passive:false});
