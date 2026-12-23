@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import urllib.error
 import urllib.request
+import time
 import zipfile
 from io import BytesIO
 from pathlib import Path
@@ -13,50 +15,85 @@ from pathlib import Path
 import shapefile
 
 
-BASE = "https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m"
+BASE = "https://naciscdn.org/naturalearth/10m"
+LEGACY_BASE = "https://www.naturalearthdata.com/http//www.naturalearthdata.com/download/10m"
 LAYERS = {
     "coastline": {
         "url": f"{BASE}/physical/ne_10m_coastline.zip",
+        "fallback": f"{LEGACY_BASE}/physical/ne_10m_coastline.zip",
         "keep": ["scalerank", "featurecla", "name"],
     },
     "admin0-boundaries": {
         "url": f"{BASE}/cultural/ne_10m_admin_0_boundary_lines_land.zip",
+        "fallback": f"{LEGACY_BASE}/cultural/ne_10m_admin_0_boundary_lines_land.zip",
         "keep": ["featurecla", "scalerank", "adm0_a3", "name"],
     },
     "admin1-boundaries": {
         "url": f"{BASE}/cultural/ne_10m_admin_1_states_provinces_lines.zip",
+        "fallback": f"{LEGACY_BASE}/cultural/ne_10m_admin_1_states_provinces_lines.zip",
         "keep": ["featurecla", "scalerank", "adm0_a3", "adm1_code", "name", "name_en"],
     },
     "rivers": {
         "url": f"{BASE}/physical/ne_10m_rivers_lake_centerlines_scale_rank.zip",
+        "fallback": f"{LEGACY_BASE}/physical/ne_10m_rivers_lake_centerlines_scale_rank.zip",
         "keep": ["featurecla", "scalerank", "name", "name_alt"],
     },
     "lakes": {
         "url": f"{BASE}/physical/ne_10m_lakes.zip",
+        "fallback": f"{LEGACY_BASE}/physical/ne_10m_lakes.zip",
         "keep": ["featurecla", "scalerank", "name"],
     },
     "populated-places": {
         "url": f"{BASE}/cultural/ne_10m_populated_places.zip",
+        "fallback": f"{LEGACY_BASE}/cultural/ne_10m_populated_places.zip",
         "keep": ["featurecla", "scalerank", "name", "name_en", "adm0name", "adm0_a3", "pop_max", "rank_max"],
     },
 }
 
 
-def download(url: str, destination: Path) -> None:
-    if destination.exists() and destination.stat().st_size > 1000:
-        return
+def valid_zip(path: Path) -> bool:
+    try:
+        if not path.is_file() or path.stat().st_size < 1000:
+            return False
+        with zipfile.ZipFile(path) as archive:
+            return archive.testzip() is None and any(
+                entry.lower().endswith(".shp") for entry in archive.namelist()
+            )
+    except (OSError, zipfile.BadZipFile):
+        return False
+
+
+def download(urls: list[str], destination: Path) -> str:
+    if valid_zip(destination):
+        return urls[0]
     destination.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(url, headers={"User-Agent": "LoveOfHumanity/geo-data-builder"})
-    with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as output:
-        while chunk := response.read(1024 * 1024):
-            output.write(chunk)
-    if destination.stat().st_size < 1000:
-        raise RuntimeError(f"Downloaded archive is unexpectedly small: {url}")
+    errors = []
+    for url in urls:
+        for attempt in range(4):
+            temporary = destination.with_suffix(destination.suffix + ".part")
+            temporary.unlink(missing_ok=True)
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "LoveOfHumanity/geo-data-builder"}
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=120) as response, temporary.open("wb") as output:
+                    while chunk := response.read(1024 * 1024):
+                        output.write(chunk)
+                if not valid_zip(temporary):
+                    raise RuntimeError("Downloaded file is not a valid shapefile ZIP archive")
+                temporary.replace(destination)
+                return url
+            except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, zipfile.BadZipFile) as error:
+                errors.append(f"{url} (attempt {attempt + 1}/4): {error}")
+                temporary.unlink(missing_ok=True)
+                if attempt < 3:
+                    time.sleep(2 ** attempt)
+    raise RuntimeError("Unable to download a valid Natural Earth archive:\\n" + "\\n".join(errors))
 
 
 def convert_layer(name: str, spec: dict, cache: Path, output: Path) -> dict:
     archive_path = cache / f"{name}.zip"
-    download(spec["url"], archive_path)
+    download([spec["url"], spec["fallback"]], archive_path)
     with zipfile.ZipFile(archive_path) as archive:
         names = archive.namelist()
         shp_name = next((entry for entry in names if entry.lower().endswith(".shp")), None)
