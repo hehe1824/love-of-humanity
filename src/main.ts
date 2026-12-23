@@ -102,6 +102,7 @@ async function toggleWallpaper() {
     if (wallpaperAttached) {
       await detach("main");
       wallpaperAttached = false;
+      await getCurrentWindow().hide();
       globe.setRunning(false);
       clearKnowledgePresentation("Earth hidden · still running in tray");
       try {
@@ -109,7 +110,6 @@ async function toggleWallpaper() {
       } catch (resetError) {
         byId("status").textContent = `Earth hidden · desktop repaint failed: ${String(resetError)}`;
       }
-      await getCurrentWindow().hide();
     } else {
       await attach({ windowLabel: "main", forwardMouseInput: true });
       wallpaperAttached = true;
