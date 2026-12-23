@@ -54,7 +54,7 @@ fn journal_path(app: &AppHandle) -> Result<PathBuf, String> {
 #[cfg(target_os = "windows")]
 mod win {
     use super::*;
-    use std::{cmp::Ordering, collections::HashSet, ptr};
+    use std::{collections::HashSet, ptr};
     use windows::{
         core::{GUID, VARIANT},
         Win32::{
@@ -66,13 +66,15 @@ mod win {
             UI::{
                 Shell::{
                     IFolderView, IFolderView2, IShellBrowser, IShellWindows,
-                    ShellWindows, ShellWindowFindWindowOptions, ShellWindowTypeConstants,
-                    ITEMIDLIST, SVGIO_ALLVIEW,
+                    ShellWindowFindWindowOptions, ShellWindowTypeConstants,
+                    SVGIO_ALLVIEW,
                 },
                 WindowsAndMessaging::{ClientToScreen, GetClientRect, GetWindowThreadProcessId},
             },
         },
     };
+    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+    use windows::Win32::System::Variant::VARIANT;
 
     const SID_TOP_LEVEL_BROWSER: GUID =
         GUID::from_u128(0x4C96BE40915C11CF99D300AA004AE837);
@@ -123,7 +125,7 @@ mod win {
     fn desktop_view() -> Result<(IFolderView, HWND), String> {
         unsafe {
             let shell_windows: IShellWindows =
-                CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)
+                CoCreateInstance(&GUID::from_u128(0x9BA05972F6A811CFA44200A0C90A8F39), None, CLSCTX_LOCAL_SERVER)
                     .map_err(|e| format!("Cannot connect to Explorer's Shell windows: {e}"))?;
 
             let location = VARIANT::from(0i32); // CSIDL_DESKTOP
