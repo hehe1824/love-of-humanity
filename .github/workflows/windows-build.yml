@@ -27,8 +27,13 @@ jobs:
         run: npm ci
       - name: Audit dependency vulnerabilities
         shell: pwsh
-        continue-on-error: true
-        run: npm audit --json | Out-File -Encoding utf8 npm-audit.json
+        run: |
+          $audit = npm audit --json
+          $audit | Out-File -Encoding utf8 npm-audit.json
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
+            exit $LASTEXITCODE
+          }
       - name: Build frontend
         run: npm run check
       - name: Build Windows installers
