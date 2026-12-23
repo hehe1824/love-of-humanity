@@ -36,3 +36,8 @@ The selected global relief source is NOAA NCEI ETOPO 2022, preferably the 60-arc
 - User guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
 
 The current app does not yet consume ETOPO elevation values. The next integration must resample the global raster into a GPU-friendly height texture or tile pyramid, preserve no-data semantics, and keep source metadata available. The app must not use the 60s global grid for navigation or claim local survey accuracy.
+
+
+## Runtime integration
+
+When `public/terrain/etopo-height.png` exists, the globe checks for the local asset and loads it as a height texture. The shader uses it for measured relief shading and a restrained radial displacement; otherwise the procedural shader remains the fallback. The preparation script resamples the official 60-arc-second source to 2048×1024 for this first global overview. This is a deliberately compact visualization texture, not a scientific analysis raster.
