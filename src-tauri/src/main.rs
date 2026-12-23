@@ -50,7 +50,7 @@ fn main() {
                         }
                         "quit" => {
                             // Detach and repaint before exiting so a stale wallpaper frame is not left behind.
-                            let wallpaper = app.handle().wallpaper();
+                            let wallpaper = app.wallpaper();
                             let _ = wallpaper.detach(DetachRequest::new("main"));
                             let _ = wallpaper.reset();
                             app.exit(0);
