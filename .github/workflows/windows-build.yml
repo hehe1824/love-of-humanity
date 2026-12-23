@@ -42,10 +42,16 @@ jobs:
         with:
           path: .cache/geodata/ETOPO_2022_v1_60s_N90W180_surface.tif
           key: etopo-2022-60s-global-v1
-      - name: Install geospatial raster dependencies
-        run: python -m pip install numpy==2.2.4 rasterio==1.4.3
+      - uses: actions/cache@v4
+        with:
+          path: .cache/natural-earth
+          key: natural-earth-10m-v1
+      - name: Install geospatial dependencies
+        run: python -m pip install numpy==2.2.4 rasterio==1.4.3 pyshp==2.3.1
       - name: Prepare NOAA global terrain texture
         run: python tools/prepare-etopo-heightmap.py
+      - name: Prepare Natural Earth vector layers
+        run: python tools/prepare-natural-earth-layers.py
       - name: Build frontend
         run: npm run check
       - name: Build Windows installers
