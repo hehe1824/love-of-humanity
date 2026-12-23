@@ -84,3 +84,5 @@ body.immersive-mode .knowledge-card {right:4vw;width:min(340px,30vw);}
 body.immersive-mode .settings-panel {display:none;}
 
 .card-source {font-size:8px;line-height:1.5;color:#8798a9;margin-top:8px;letter-spacing:.01em;}
+
+.setting-row select {min-width:142px;padding:7px 9px;border:1px solid rgba(88,116,145,.24);border-radius:8px;background:rgba(255,255,255,.75);color:#30465f;font:inherit;font-size:11px;}
