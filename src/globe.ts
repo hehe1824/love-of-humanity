@@ -140,6 +140,16 @@ export class GlobeView {
     this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
+
+  resetView() {
+    this.zoom = 0;
+    this.material.uniforms.uZoom.value = 0;
+    this.material.uniforms.uMapBlend.value = 0;
+    this.camera.position.z = 4.65;
+    this.camera.updateProjectionMatrix();
+    this.targetRotation.set(0, 0);
+  }
+
   setRunning(value:boolean) { this.running=value; }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
