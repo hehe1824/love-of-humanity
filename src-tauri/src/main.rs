@@ -5,7 +5,7 @@ use tauri::{
     tray::TrayIconBuilder,
     Emitter, Manager,
 };
-use tauri_plugin_wallpaper::{AttachRequest, WallpaperExt};
+use tauri_plugin_wallpaper::{AttachRequest, DetachRequest, WallpaperExt};
 
 fn main() {
     tauri::Builder::default()
@@ -48,7 +48,13 @@ fn main() {
                                 let _ = window.emit("tray://settings", ());
                             }
                         }
-                        "quit" => app.exit(0),
+                        "quit" => {
+                            // Detach and repaint before exiting so a stale wallpaper frame is not left behind.
+                            let wallpaper = app.handle().wallpaper();
+                            let _ = wallpaper.detach(DetachRequest::new("main"));
+                            let _ = wallpaper.reset();
+                            app.exit(0);
+                        },
                         _ => {}
                     }
                 });
