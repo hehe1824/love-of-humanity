@@ -40,7 +40,7 @@ byId("pause").addEventListener("click",()=>{
   byId("status").textContent=paused?"Rotation paused":"Ready to explore";
 });
 byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
-byId("close").addEventListener("click",()=>{void getCurrentWindow().hide();});
+byId("close").addEventListener("click",()=>{void getCurrentWindow().close();});
 
 let autoTimer=window.setInterval(()=>{ if(!paused && !document.hidden) showKnowledge(); },90_000);
 window.addEventListener("beforeunload",()=>{window.clearInterval(autoTimer);window.clearTimeout(timer);globe.dispose();});
