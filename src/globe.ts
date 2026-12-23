@@ -16,9 +16,9 @@ attribute vec3 aMapPosition;
 
 void main() {
   vUv = uv;
-  float sampledHeight = texture2D(uElevationMap, uv).r;
-  float elevationMeters = mix(-11000.0, 9000.0, sampledHeight);
-  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * (1.0 - uMapBlend);
+  vec2 elevationSample = texture2D(uElevationMap, uv).rg;
+  float elevationMeters = mix(-11000.0, 9000.0, elevationSample.r);
+  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * elevationSample.g * (1.0 - uMapBlend);
   vec3 spherePosition = position + normal * radialDisplacement;
   vec3 p = mix(spherePosition, aMapPosition, uMapBlend);
   vec3 sphereNormal = normalize(normalMatrix * normal);
@@ -51,8 +51,9 @@ void main() {
   float broad = noise(coord * vec3(1.0, 1.25, 1.0));
   float detail = noise(coord * 4.7 + vec3(3.1, 1.7, 0.0));
   float proceduralHeight = broad * 0.72 + detail * 0.28;
-  float measuredHeight = texture2D(uElevationMap, vUv).r;
-  float height = mix(proceduralHeight, measuredHeight, uHasElevation);
+  vec2 measuredSample = texture2D(uElevationMap, vUv).rg;
+  float measuredHeight = measuredSample.r;
+  float height = mix(proceduralHeight, measuredHeight, uHasElevation * measuredSample.g);
   float contourA = abs(fract(height * 12.0) - 0.5);
   float contourB = abs(fract(height * 34.0) - 0.5);
   float contour = 1.0 - smoothstep(0.025, 0.075, contourA);
@@ -238,11 +239,11 @@ export class GlobeView {
         if (this.disposed) return;
         const width = 4096;
         const height = 2048;
-        if (buffer.byteLength !== width * height * Uint16Array.BYTES_PER_ELEMENT) {
+        if (buffer.byteLength !== width * height * 2 * Uint16Array.BYTES_PER_ELEMENT) {
           throw new Error("Unexpected ETOPO height texture size");
         }
         const pixels = new Uint16Array(buffer);
-        const texture = new THREE.DataTexture(pixels, width, height, THREE.RedFormat, THREE.UnsignedShortType);
+        const texture = new THREE.DataTexture(pixels, width, height, THREE.RGFormat, THREE.UnsignedShortType);
         texture.colorSpace = THREE.NoColorSpace;
         texture.wrapS = THREE.RepeatWrapping;
         texture.wrapT = THREE.ClampToEdgeWrapping;
