@@ -1,3 +1,5 @@
+mod desktop_icons;
+
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use tauri::{
@@ -9,6 +11,7 @@ use tauri_plugin_wallpaper::{AttachRequest, DetachRequest, WallpaperExt};
 
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![desktop_icons::enable_icon_exclusion, desktop_icons::restore_icon_layout])
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::Builder::new().app_name("Love of Humanity").build())
         .plugin(tauri_plugin_wallpaper::init())
