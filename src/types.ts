@@ -7,7 +7,7 @@ export interface KnowledgeItem {
   subject: Subject;
   title: string;
   body: string;
-  location: { latitude: number; longitude: number; label: string };
+  location?: { latitude: number; longitude: number; label: string };
   context: string;
   durationSeconds: number;
   tags: string[];
