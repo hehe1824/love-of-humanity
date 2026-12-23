@@ -130,7 +130,7 @@ export class GlobeView {
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
-      this.camera.position.z=THREE.MathUtils.lerp(4.65,2.45,blend);
+      this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
     },{passive:false});
