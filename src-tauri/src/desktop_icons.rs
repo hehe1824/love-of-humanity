@@ -226,8 +226,8 @@ mod win {
                 .map_err(|e| format!("Explorer does not expose IFolderView2: {e}"))?;
             let flags = view2.GetCurrentFolderFlags()
                 .map_err(|e| format!("Cannot inspect desktop icon arrangement settings: {e}"))?;
-            if flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID) != 0 {
-                return Err("For safety, turn OFF both “Auto arrange icons” and “Align icons to grid” in the Windows desktop View menu, then retry. The app will not change these Windows preferences.".into());
+            if flags & FWF_AUTOARRANGE != 0 {
+                return Err("For safety, turn OFF “Auto arrange icons” in the Windows desktop View menu, then retry. “Align icons to grid” may remain ON; the app will place moved icons on grid-aligned cells and will not change either Windows preference.".into());
             }
 
             let mut spacing = POINT { x: 0, y: 0 };
@@ -297,7 +297,9 @@ mod win {
         }
 
         let moving_set: HashSet<usize> = moving.iter().copied().collect();
-        let mut occupied: HashSet<(i32, i32)> = items.iter().enumerate()
+        // Treat every existing icon as occupying a full grid cell. This also
+        // catches manually placed icons whose coordinates are not grid-aligned.
+        let mut occupied: Vec<(i32, i32)> = items.iter().enumerate()
             .filter(|(i, _)| !moving_set.contains(i))
             .map(|(_, item)| (item.point.x, item.point.y))
             .collect();
@@ -329,9 +331,13 @@ mod win {
                 let db = (b.x - original.point.x).abs() as i64 + (b.y - original.point.y).abs() as i64;
                 da.cmp(&db).then_with(|| a.y.cmp(&b.y)).then_with(|| a.x.cmp(&b.x))
             });
-            let destination = ranked.into_iter().find(|p| !occupied.contains(&(p.x, p.y)))
-                .ok_or_else(|| "There is not enough free desktop grid space to move every intersecting icon safely.".to_string())?;
-            occupied.insert((destination.x, destination.y));
+            let destination = ranked.into_iter().find(|p| {
+                !occupied.iter().any(|(ox, oy)| {
+                    p.x < *ox + spacing[0] && p.x + spacing[0] > *ox
+                        && p.y < *oy + spacing[1] && p.y + spacing[1] > *oy
+                })
+            }).ok_or_else(|| "There is not enough free desktop grid space to move every intersecting icon safely.".to_string())?;
+            occupied.push((destination.x, destination.y));
             assignments.push((index, destination));
         }
 
