@@ -30,9 +30,9 @@ if ($LASTEXITCODE -ne 0) { throw "gdalwarp failed with exit code $LASTEXITCODE" 
 
 # Encode metres into a normalized 16-bit height texture. The shader maps this
 # range back to metres; it must not interpret the normalized values as metres.
-& gdal_translate -of PNG -ot UInt16 -scale -11000 9000 0 65535 $tempVrt $outputPath
+& gdal_translate -of PNG -ot Byte -scale -11000 9000 0 255 $tempVrt $outputPath
 if ($LASTEXITCODE -ne 0) { throw "gdal_translate failed with exit code $LASTEXITCODE" }
 
 Write-Host "Created $outputPath"
 Write-Host "Source: $inputPath"
-Write-Host "Height encoding: -11000m => 0, +9000m => 65535"
+Write-Host "Height encoding: -11000m => 0, +9000m => 255 (8-bit grayscale for broad global relief)"
