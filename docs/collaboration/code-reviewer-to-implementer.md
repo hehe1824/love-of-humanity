@@ -17,7 +17,7 @@
 
 ### Location
 - `src/main.ts:114` — `toggleWallpaper()` 的恢复分支
-- `src-tauri/src/main.rs:0` — 启动时使用主显示器名称构造 `AttachRequest`
+- `src-tauri/src/main.rs:20` — 启动时使用主显示器名称构造 `AttachRequest`
 
 ### Trigger / Reproduction
 1. 在非 1920×1080 的主显示器上启动应用。
