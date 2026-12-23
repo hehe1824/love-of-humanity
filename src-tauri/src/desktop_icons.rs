@@ -32,6 +32,7 @@ struct Journal {
     view_mode: u32,
     spacing: [i32; 2],
     view_size: [i32; 2],
+    layout_flags: u32,
     entries: Vec<JournalEntry>,
 }
 
@@ -218,7 +219,7 @@ mod win {
         Ok(())
     }
 
-    fn view_metadata(view: &IFolderView, hwnd: HWND) -> Result<(u32, [i32; 2], [i32; 2], u32), String> {
+    fn view_metadata(view: &IFolderView, hwnd: HWND) -> Result<(u32, [i32; 2], [i32; 2], u32, u32), String> {
         unsafe {
             let view2: IFolderView2 = view.cast()
                 .map_err(|e| format!("Explorer does not expose IFolderView2: {e}"))?;
@@ -245,7 +246,7 @@ mod win {
             if process_id == 0 || client.right <= client.left || client.bottom <= client.top {
                 return Err("Explorer desktop view bounds or process identity are unavailable.".into());
             }
-            Ok((view_mode, [spacing.x, spacing.y], [client.right - client.left, client.bottom - client.top], process_id))
+            Ok((view_mode, [spacing.x, spacing.y], [client.right - client.left, client.bottom - client.top], process_id, flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID)))
         }
     }
 
@@ -260,7 +261,7 @@ mod win {
 
         let _com = ComApartment::new()?;
         let (view, hwnd) = desktop_view()?;
-        let (view_mode, spacing, view_size, explorer_pid) = view_metadata(&view, hwnd)?;
+        let (view_mode, spacing, view_size, explorer_pid, layout_flags) = view_metadata(&view, hwnd)?;
 
         let mut view_origin = POINT { x: 0, y: 0 };
         unsafe {
@@ -351,6 +352,7 @@ mod win {
             view_mode,
             spacing,
             view_size,
+            layout_flags,
             entries,
         };
 
@@ -392,39 +394,73 @@ mod win {
 
         let _com = ComApartment::new()?;
         let (view, hwnd) = desktop_view()?;
-        let (view_mode, spacing, view_size, explorer_pid) = view_metadata_allow_arrangement(&view, hwnd)?;
+        let (view_mode, spacing, view_size, explorer_pid, layout_flags) = view_metadata_allow_arrangement(&view, hwnd)?;
         if explorer_pid != journal.explorer_pid || view_mode != journal.view_mode
-            || spacing != journal.spacing || view_size != journal.view_size {
+            || spacing != journal.spacing || view_size != journal.view_size || layout_flags != journal.layout_flags {
             return Err("Explorer restarted or the desktop view/grid changed. Automatic restoration was stopped to avoid overwriting a newer layout. The undo journal was preserved.".into());
         }
 
         let current = enumerate(&view)?;
-        let mut selected = Vec::new();
-        let mut destinations = Vec::new();
+        let mut eligible = Vec::new();
+        let mut eligible_indices = HashSet::new();
         let mut skipped = 0usize;
 
         for entry in &journal.entries {
-            match current.iter().find(|item| item.key == entry.pidl) {
-                Some(item) if item.point.x == entry.applied[0] && item.point.y == entry.applied[1] => {
-                    selected.push(item);
-                    destinations.push(POINT { x: entry.original[0], y: entry.original[1] });
+            match current.iter().enumerate().find(|(_, item)| item.key == entry.pidl) {
+                Some((index, item)) if item.point.x == entry.applied[0] && item.point.y == entry.applied[1] => {
+                    eligible.push((index, POINT { x: entry.original[0], y: entry.original[1] }));
+                    eligible_indices.insert(index);
                 }
                 _ => skipped += 1,
             }
         }
 
+        // A new desktop item may have occupied an icon's old location while the
+        // globe was visible. Never restore into a cell now used by another item.
+        let mut occupied: Vec<(i32, i32)> = current.iter().enumerate()
+            .filter(|(index, _)| !eligible_indices.contains(index))
+            .map(|(_, item)| (item.point.x, item.point.y))
+            .collect();
+        let mut selected = Vec::new();
+        let mut destinations = Vec::new();
+        for (index, destination) in eligible {
+            let collides = occupied.iter().any(|(x, y)| {
+                destination.x < *x + spacing[0] && destination.x + spacing[0] > *x
+                    && destination.y < *y + spacing[1] && destination.y + spacing[1] > *y
+            });
+            if collides {
+                skipped += 1;
+                occupied.push((current[index].point.x, current[index].point.y));
+            } else {
+                selected.push(&current[index]);
+                destinations.push(destination);
+                occupied.push((destination.x, destination.y));
+            }
+        }
+
         move_items(&view, &selected, &destinations)?;
+        let verified = enumerate(&view)?;
+        let all_restored = selected.iter().zip(destinations.iter()).all(|(item, destination)| {
+            verified.iter().any(|now| now.key == item.key
+                && now.point.x == destination.x && now.point.y == destination.y)
+        });
+        if !all_restored {
+            return Err("Explorer did not confirm every restoration. The undo journal was preserved so the operation can be retried safely.".into());
+        }
+
         fs::remove_file(&path).map_err(|e| format!("Icons were restored, but the undo journal could not be removed: {e}"))?;
         Ok(IconLayoutReport {
             moved: 0,
             restored: selected.len(),
             skipped,
-            message: format!("Restored {} icon(s); skipped {} changed, renamed, or missing icon(s).", selected.len(), skipped),
+            message: format!("Restored {} icon(s); skipped {} changed, renamed, missing, or newly blocked icon(s).", selected.len(), skipped),
         })
     }
 
-    fn view_metadata_allow_arrangement(view: &IFolderView, hwnd: HWND) -> Result<(u32, [i32; 2], [i32; 2], u32), String> {
+    fn view_metadata_allow_arrangement(view: &IFolderView, hwnd: HWND) -> Result<(u32, [i32; 2], [i32; 2], u32, u32), String> {
         unsafe {
+            let view2: IFolderView2 = view.cast().map_err(|e| format!("Cannot inspect desktop layout flags: {e}"))?;
+            let flags = view2.GetCurrentFolderFlags().map_err(|e| format!("Cannot inspect desktop layout flags: {e}"))?;
             let mut spacing = POINT { x: 0, y: 0 };
             view.GetSpacing(&mut spacing).map_err(|e| format!("Cannot read desktop grid spacing: {e}"))?;
             let view_mode = view.GetCurrentViewMode().map_err(|e| format!("Cannot read desktop view mode: {e}"))?;
@@ -432,7 +468,7 @@ mod win {
             GetClientRect(hwnd, &mut client).map_err(|e| format!("Cannot read desktop view bounds: {e}"))?;
             let mut process_id = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut process_id));
-            Ok((view_mode, [spacing.x, spacing.y], [client.right - client.left, client.bottom - client.top], process_id))
+            Ok((view_mode, [spacing.x, spacing.y], [client.right - client.left, client.bottom - client.top], process_id, flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID)))
         }
     }
 }
