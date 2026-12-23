@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { mesh } from "topojson-client";
+import type { MultiLineString } from "geojson";
+import world from "world-atlas/countries-110m.json";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -66,12 +69,57 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
 }`;
 
+
+const boundaryVertexShader = `
+attribute vec3 position;
+attribute vec2 uv;
+uniform float uMapBlend;
+void main() {
+  vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
+  vec3 p = mix(position, mapPosition, uMapBlend);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const boundaryFragmentShader = `
+void main() {
+  gl_FragColor = vec4(0.39, 0.52, 0.66, 0.46);
+}`;
+
+function createCountryBoundaryGeometry(): THREE.BufferGeometry {
+  const boundary = mesh(world, world.objects.countries, (a, b) => a !== b) as MultiLineString | null;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  if (boundary) {
+    for (const line of boundary.coordinates) {
+      for (let i = 1; i < line.length; i += 1) {
+        for (const coordinate of [line[i - 1], line[i]]) {
+          const longitude = coordinate[0];
+          const latitude = coordinate[1];
+          const polar = THREE.MathUtils.degToRad(90 - latitude);
+          const azimuth = THREE.MathUtils.degToRad(longitude + 180);
+          const radius = 1.286;
+          positions.push(
+            -radius * Math.sin(polar) * Math.cos(azimuth),
+            radius * Math.cos(polar),
+            radius * Math.sin(polar) * Math.sin(azimuth)
+          );
+          uvs.push((longitude + 180) / 360, (latitude + 90) / 180);
+        }
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  return geometry;
+}
+
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private globe = new THREE.Group();
   private material: THREE.ShaderMaterial;
+  private boundaryMaterial: THREE.ShaderMaterial;
   private frame = 0;
   private running = true;
   private reduced: boolean;
@@ -97,6 +145,16 @@ export class GlobeView {
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 128, 96), this.material);
     this.globe.add(sphere);
+    this.boundaryMaterial = new THREE.ShaderMaterial({
+      vertexShader: boundaryVertexShader,
+      fragmentShader: boundaryFragmentShader,
+      uniforms: { uMapBlend: { value: 0 } },
+      transparent: true,
+      depthWrite: false
+    });
+    const boundaries = new THREE.LineSegments(createCountryBoundaryGeometry(), this.boundaryMaterial);
+    boundaries.renderOrder = 2;
+    this.globe.add(boundaries);
     this.scene.add(this.globe);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -132,6 +190,7 @@ export class GlobeView {
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
+      this.boundaryMaterial.uniforms.uMapBlend.value=blend;
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
@@ -147,6 +206,7 @@ export class GlobeView {
     this.zoom = 0;
     this.material.uniforms.uZoom.value = 0;
     this.material.uniforms.uMapBlend.value = 0;
+    this.boundaryMaterial.uniforms.uMapBlend.value = 0;
     this.camera.position.z = 4.65;
     this.camera.updateProjectionMatrix();
     this.targetRotation.set(0, 0);
@@ -177,7 +237,7 @@ export class GlobeView {
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
-    this.material.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.material.dispose(); this.boundaryMaterial.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
