@@ -18,7 +18,8 @@
     "d3-geo": "^3.1.1",
     "three": "^0.172.0",
     "topojson-client": "^3.1.0",
-    "world-atlas": "2.0.2"
+    "world-atlas": "2.0.2",
+    "tauri-plugin-wallpaper": "4.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.0",
