@@ -56,7 +56,7 @@ mod win {
     use super::*;
     use std::{collections::HashSet, mem, ptr};
     use windows::{
-        core::GUID,
+        core::{GUID, Interface},
         Win32::{
             Foundation::{HWND, POINT, RECT},
             Graphics::Gdi::{ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
@@ -80,6 +80,7 @@ mod win {
     const SID_TOP_LEVEL_BROWSER: GUID =
         GUID::from_u128(0x4C96BE40915C11CF99D300AA004AE837);
     const FWF_AUTOARRANGE: u32 = 0x0000_0001;
+    const FWF_SNAPTOGRID: u32 = 0x0000_0004;
     const SVSI_POSITIONITEM: u32 = 0x0000_8000;
     const MAX_DESKTOP_ITEMS: i32 = 4096;
 
