@@ -238,12 +238,14 @@ def main() -> None:
             "bytes": target.stat().st_size,
         })
 
+    total_bytes = sum(shard["bytes"] for shard in shards)
     manifest = {
         "dataset": "GeoNames offline gazetteer",
         "source": "https://www.geonames.org/",
         "source_license": "Creative Commons Attribution 4.0 (CC BY 4.0)",
         "attribution": "GeoNames (https://www.geonames.org/), data modified and filtered for Love of Humanity.",
         "generated_records": len(records),
+        "total_bytes": total_bytes,
         "shard_count": SHARD_COUNT,
         "shard_algorithm": "multiplicative-hash-v1",
         "shards": shards,
