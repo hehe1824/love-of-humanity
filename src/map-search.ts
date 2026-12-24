@@ -116,6 +116,81 @@ const features: MapFeature[] = [
     description: "苏轼黄州时期作品所关联的黄州赤壁；不可与三国赤壁之战古战场混为一谈。"
   },
   {
+    id: "yellow-crane-tower",
+    name: "武汉黄鹤楼",
+    aliases: ["崔颢黄鹤楼", "黄鹤楼诗", "黄鹤楼"],
+    geometry: { type: "Point", coordinates: [114.305, 30.544] },
+    focus: [114.305, 30.544],
+    description: "崔颢《黄鹤楼》所描写的武汉黄鹤楼所在地；现存建筑为后世重建。"
+  },
+  {
+    id: "lushan-waterfall",
+    name: "庐山香炉峰瀑布景区",
+    aliases: ["望庐山瀑布", "庐山瀑布", "香炉峰瀑布"],
+    geometry: { type: "Point", coordinates: [115.97, 29.56] },
+    focus: [115.97, 29.56],
+    description: "李白《望庐山瀑布》的山岳景观关联区域；以景区级位置表达，不指定唯一瀑布点。"
+  },
+  {
+    id: "fengqiao-hanshan",
+    name: "苏州枫桥—寒山寺",
+    aliases: ["枫桥夜泊", "寒山寺", "枫桥"],
+    geometry: { type: "Point", coordinates: [120.57, 31.31] },
+    focus: [120.57, 31.31],
+    description: "《枫桥夜泊》的传统地理关联地；传统认定不等于已证实的唯一历史现场。"
+  },
+  {
+    id: "baidi-city",
+    name: "奉节白帝城",
+    aliases: ["早发白帝城", "白帝城", "夔州"],
+    geometry: { type: "Point", coordinates: [109.57, 31.05] },
+    focus: [109.57, 31.05],
+    description: "李白《早发白帝城》的出发地理关联点，位于今重庆奉节。"
+  },
+  {
+    id: "fengjie-kuizhou",
+    name: "奉节古夔州区域",
+    aliases: ["杜甫登高夔州", "杜甫登高", "夔州登高"],
+    geometry: { type: "Point", coordinates: [109.47, 31.02] },
+    focus: [109.47, 31.02],
+    description: "杜甫夔州时期诗歌的区域级文学地理关联，非单一登临建筑坐标。"
+  },
+  {
+    id: "cambridge-river-cam",
+    name: "剑桥康河与国王学院桥",
+    aliases: ["再别康桥", "康桥", "康河", "King's College Bridge"],
+    geometry: { type: "Point", coordinates: [0.116, 52.205] },
+    focus: [0.116, 52.205],
+    description: "徐志摩《再别康桥》关联的剑桥康河景观区域。"
+  },
+  {
+    id: "tsinghua-lotus-pond",
+    name: "清华园荷塘区域",
+    aliases: ["荷塘月色", "清华园荷塘", "朱自清荷塘"],
+    geometry: { type: "Point", coordinates: [116.326, 39.999] },
+    focus: [116.326, 39.999],
+    description: "朱自清《荷塘月色》的校园景观关联地；校园景观随时间变化。"
+  },
+  {
+    id: "beijing-old-capital",
+    name: "北京旧城（故都秋景）",
+    aliases: ["故都的秋", "北平的秋", "郁达夫故都"],
+    geometry: { type: "Point", coordinates: [116.407, 39.904] },
+    focus: [116.407, 39.904],
+    description: "《故都的秋》描写的城市级空间，不对应单一可考证的故址。"
+  },
+  {
+    id: "shu-road-route",
+    name: "秦岭—蜀道通道（概略）",
+    aliases: ["蜀道难", "蜀道", "秦蜀古道"],
+    geometry: {
+      type: "LineString",
+      coordinates: [[108.94,34.34],[107.7,33.9],[106.8,33.3],[106.1,32.7],[105.5,32.0],[104.1,30.7]]
+    },
+    focus: [106.2, 32.7],
+    description: "秦岭至四川盆地的古道通道概略示意，非单一路线或精确历史道路复原。"
+  },
+  {
     id: "orange-isle",
     name: "长沙橘子洲",
     aliases: ["沁园春长沙", "橘子洲", "长沙"],
