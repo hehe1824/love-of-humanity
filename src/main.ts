@@ -24,7 +24,7 @@ const DEFAULT_SCENE_SUBTITLE = "Explore the connections between places, nature a
 let settings: AppSettings = loadSettings();
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"), settings.reducedMotion);
 for (const [name, visible] of Object.entries(settings.mapLayers) as [keyof AppSettings["mapLayers"], boolean][]) {
-  if (visible) void globe.setLayerVisible(name, true).catch(() => {
+  void globe.setLayerVisible(name, visible).catch(() => {
     // A missing optional layer is reported in settings when the user requests it.
   });
 }
