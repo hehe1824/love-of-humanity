@@ -90,7 +90,7 @@ Implemented foundations:
 - NOAA global 5-arc-minute DEM generation and shader-derived relief normals/contours.
 - Natural Earth global vector layers, unified ocean/lake/major-river visibility, separate coastlines and zoom-triggered dense overlays.
 - Offline GeoNames 256-shard index, query-driven loading and bounded LRU cache.
-- Optional 1-arc-minute regional DEM builder, shared-edge format and synthetic regression tests.
+- Optional 1-arc-minute regional DEM builder, runtime GPU texture loader, SHA-256 verification, shared-edge stitching, feathered global fallback and synthetic regression tests.
 
 Not yet implemented or accepted:
 - Runtime regional DEM tile streaming into GPU textures and true terrain LOD.
