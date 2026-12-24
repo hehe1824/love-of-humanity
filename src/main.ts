@@ -41,12 +41,23 @@ function showKnowledge() {
   byId("card-subject").textContent=item.subject;
   byId("card-title").textContent=item.title;
   byId("card-body").textContent=item.excerpt ? `“${item.excerpt}”\n\n${item.body}` : item.body;
-  byId("card-meta").textContent=item.context;
+  const geometryLabels: Record<string, string> = {
+    Point: "地点标记",
+    MultiPoint: "多地点",
+    LineString: "行旅路线",
+    MultiLineString: "多段路线",
+    Polygon: "地理区域",
+    MultiPolygon: "多个区域"
+  };
+  const geometrySummary = mapResult
+    ? [...new Set(mapResult.features.map(feature => geometryLabels[feature.geometry.type] ?? "地图要素"))].join(" / ")
+    : "";
+  byId("card-meta").textContent=[item.context, ...(geometrySummary ? [`地图已绘制：${geometrySummary}`] : [])].join("  ·  ");
   byId("scene-title").textContent=mapResult?.label ?? item.location?.label ?? "A concept without a fixed location";
   byId("scene-subtitle").textContent=[
     ...(item.placeRelation ? [item.placeRelation] : []),
     ...item.tags,
-    ...(mapResult ? [`文学地点 · ${mapResult.label}`] : [])
+    ...(mapResult ? [`文学地理 · ${mapResult.label}`, ...mapResult.features.map(feature => feature.description)] : [])
   ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
   const card=byId("knowledge-card");
