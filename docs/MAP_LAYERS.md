@@ -29,13 +29,13 @@ The globe is a layered geographic viewer, not a baked map image. Every overlay i
 - The globe remains spherical at every zoom level. Place lines/polygons on a small altitude offset above the terrain surface to prevent z-fighting; do not flatten or morph the globe into a plane.
 - Dense global overlays are loaded only when their zoom threshold is reached and the layer is enabled. Geographic vector tiles and regional clipping are still required for true viewport-based LOD.
 - Each layer must support: visible/hidden, opacity, min/max zoom, style/class visibility, and source attribution. Labels must be collision-aware and prioritized.
-- Default layer order: shaded relief and water fill; water polygons/coastline; rivers; administrative boundaries; roads/railways; settlement symbols; labels; contour lines. Contours may be placed below labels and above relief.
+- Default layer order: shaded relief and ocean/lake fill; coastline and major river linework; administrative boundaries; roads/railways; settlement symbols; labels; contour lines. Contours may be placed below labels and above relief.
 - Blue water styling is a hard visual requirement. Suggested family: pale blue fills for lakes and ocean at global overview; slightly deeper blue for rivers; preserve contrast against the blue-white relief palette. Avoid coloring land blue.
 
 ## Scale and clutter rules
 
 - Global view: country boundaries, major rivers/lakes, capitals and major cities, primary transport corridors, sparse major contours.
-- Continental/regional view: first-order administrative boundaries, more settlements, secondary rivers and major roads.
+- Continental/regional view: first-order administrative boundaries, more settlements, major rivers and major roads. Small waterways remain excluded unless a separately installed regional dataset is explicitly enabled in a future version.
 - Local view: only if a regional detail pack is installed, show lower-level administrative units, local streets and smaller waterways.
 - Do not draw all vector features at all zoom levels. Use scale-dependent geometry and label filtering to keep frame time and visual hierarchy stable.
 
