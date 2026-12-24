@@ -236,32 +236,7 @@ const features: MapFeature[] = [
     },
     focus: [141.113, 38.987],
     description: "《奥之细道》主要行旅节点的概略连线，便于观察文学行旅的空间跨度；不是精确道路轨迹，也不表示各段均按直线行进。"
-  },
-];
-
-const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\s·、，。]/g, "");
-
-export function searchMap(query: MapSearchQuery): MapSearchResult | null {
-  const needle = normalize(query);
-  if (!needle) return null;
-
-  const exact = features.filter(feature =>
-    [feature.name, ...feature.aliases].some(alias => normalize(alias) === needle)
-  );
-  const matches = exact.length ? exact : features.filter(feature =>
-    [feature.name, ...feature.aliases].some(alias => {
-      const candidate = normalize(alias);
-      return candidate.includes(needle) || needle.includes(candidate);
-    })
-  );
-  if (!matches.length) return null;
-
-  // A compound historical query can resolve to several named sites.
-  const grouped = needle.includes("安史之乱")
-    ? features.filter(feature => feature.id.startsWith("an-lushan-"))
-    : matches;
-  const primary = grouped[0,
-{
+  },{
     id: "himalaya-range", name: "喜马拉雅山脉", aliases: ["喜马拉雅山脉", "喜马拉雅", "Himalayas"],
     geometry: { type: "LineString", coordinates: [[73.0,35.0],[78.0,34.5],[83.0,31.5],[88.0,28.5],[93.0,27.5],[97.0,28.0]] },
     focus: [86.0, 29.5], description: "喜马拉雅山系概略走向示意，不代表单一地质边界或精确山脊线。"
@@ -316,7 +291,31 @@ export function searchMap(query: MapSearchQuery): MapSearchResult | null {
     geometry: { type: "Polygon", coordinates: [[[60.0,5.0],[68.0,28.0],[80.0,31.0],[94.0,28.0],[100.0,20.0],[91.0,5.0],[75.0,2.0],[60.0,5.0]]] },
     focus: [80.0,20.0], description: "南亚季风影响区教学示意范围，季风降水和风场边界随季节变化。"
   }
+
 ];
+
+const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\s·、，。]/g, "");
+
+export function searchMap(query: MapSearchQuery): MapSearchResult | null {
+  const needle = normalize(query);
+  if (!needle) return null;
+
+  const exact = features.filter(feature =>
+    [feature.name, ...feature.aliases].some(alias => normalize(alias) === needle)
+  );
+  const matches = exact.length ? exact : features.filter(feature =>
+    [feature.name, ...feature.aliases].some(alias => {
+      const candidate = normalize(alias);
+      return candidate.includes(needle) || needle.includes(candidate);
+    })
+  );
+  if (!matches.length) return null;
+
+  // A compound historical query can resolve to several named sites.
+  const grouped = needle.includes("安史之乱")
+    ? features.filter(feature => feature.id.startsWith("an-lushan-"))
+    : matches;
+  const primary = grouped[0];
   return {
     query,
     label: primary.name,
