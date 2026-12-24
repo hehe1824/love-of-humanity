@@ -15,7 +15,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: dtolnay/rust-toolchain@stable\n      - name: Cache offline map source and generated assets\n        uses: actions/cache@v4\n        with:\n          path: |\n            .cache/ETOPO_2022_v1_60s_surface.nc\n            public/data/earth-dem-5min.u16\n            public/data/map/layers\n            public/data/map/manifest.json\n          key: offline-map-data-etopo2022-ne512-${{ runner.os }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache offline map source and generated assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/ETOPO_2022_v1_60s_surface.nc
+            public/data/earth-dem-5min.u16
+            public/data/map/layers
+            public/data/map/manifest.json
+          key: offline-map-data-etopo2022-ne512-${{ runner.os }}
       - name: Install geospatial data tools
         run: python -m pip install numpy netCDF4
       - name: Build offline global map layers
