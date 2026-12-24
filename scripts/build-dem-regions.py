@@ -69,17 +69,19 @@ def select_region_grid(lat: np.ndarray, lon: np.ndarray, region: dict):
         raise RuntimeError("ETOPO coordinate axes contain duplicate samples")
     lat_idx = np.flatnonzero((lat >= region["south"] - 1e-9) & (lat <= region["north"] + 1e-9))
     lat_idx = lat_idx[np.argsort(lat[lat_idx])[::-1]]
-    lon_normalized = (lon + 180.0) % 360.0 - 180.0
-    lon_idx = np.flatnonzero((lon_normalized >= region["west"] - 1e-9) &
-                             (lon_normalized <= region["east"] + 1e-9))
+    # Keep the normalized full source axis separate from the selected
+    # coordinates. lon_idx always refers to the original NetCDF columns;
+    # indexing an already-filtered array with it corrupts the selection.
+    normalized_lon = (lon + 180.0) % 360.0 - 180.0
+    lon_idx = np.flatnonzero((normalized_lon >= region["west"] - 1e-9) &
+                             (normalized_lon <= region["east"] + 1e-9))
     # Sort in the conventional -180..180 frame. This handles both NOAA
     # -180..180 and 0..360 source axes, including regions around Greenwich.
-    lon_idx = lon_idx[np.argsort(lon_normalized[lon_idx])]
-    lon_normalized = lon_normalized[lon_idx]
+    lon_idx = lon_idx[np.argsort(normalized_lon[lon_idx])]
+    selected_lon = normalized_lon[lon_idx]
     if lat_idx.size < 2 or lon_idx.size < 2:
         raise ValueError(f"{region['name']}: bounds contain fewer than two source samples on an axis")
     selected_lat = lat[lat_idx]
-    selected_lon = lon_normalized[lon_idx]
     if np.any(np.diff(selected_lat) >= 0) or np.any(np.diff(selected_lon) <= 0):
         raise RuntimeError(f"{region['name']}: selected source coordinates are not monotonic")
     return lat_idx, lon_idx, selected_lat, selected_lon, lat_step, lon_step
