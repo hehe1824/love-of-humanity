@@ -198,7 +198,8 @@ export class MapLayerRenderer {
           const geometry=lineGeometry(lineBuckets[tier]);if(!geometry)continue;
           const object=new THREE.LineSegments(geometry,this.materials.get(d.id)!);
           object.renderOrder=d.id==="rivers"?2:3;
-          object.userData.minZoom=tier===0?(d.id==="roads"?.22:0):tier===1?.38:.72;
+          const thresholds=d.id==="roads"?[.22,.52,.82]:d.id==="railways"?[.42,.62,.82]:d.id==="boundaries"?[0,.48,.72]:[0,.38,.72];
+          object.userData.minZoom=thresholds[tier];
           root.add(object);
         }
       }
