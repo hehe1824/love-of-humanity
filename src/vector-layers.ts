@@ -115,7 +115,7 @@ export class VectorLayerManager {
     const active = this.loading.get(name);
     if (active) return active;
     const task = (async () => {
-      const response = await fetch(`/geodata/${name}.geojson.gz`);
+      const response = await fetch(new URL(`geodata/${name}.geojson.gz`, document.baseURI));
       if (!response.ok || !response.body) throw new Error(`Map layer unavailable: ${name}`);
       if (this.disposed) return;
       const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
