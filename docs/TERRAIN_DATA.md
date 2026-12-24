@@ -28,14 +28,14 @@ File expected by the renderer: `public/data/earth-dem-5min.u16`.
 3. Resample to exactly 4320 × 2160 with area averaging (GDAL `average` resampling, not nearest-neighbor).
 4. Clamp elevations to [-11000, 9000] m and quantize linearly to uint16:
    `round((elevation + 11000) / 20000 * 65535)`.
-5. Write row-major north-to-south, west-to-east, little-endian uint16 bytes to the expected path.
+5. Encode the 4320 × 2160 GeoTIFF with the repository helper: `python scripts/encode-dem.py etopo_5min.tif public/data/earth-dem-5min.u16`. The helper checks CRS, bounds, dimensions, NoData, and exact byte count, then writes little-endian uint16 in north-to-south, west-to-east row order.
 6. Verify byte size is exactly 18,662,400 and inspect known features (Himalaya, Andes, Mid-Atlantic Ridge, Mariana Trench, Greenland/Antarctica).
 
 Example GDAL workflow (run outside the app; source files are not bundled):
 ```bash
 gdalbuildvrt -resolution highest etopo.vrt ./etopo_tiles/*.tif
 gdalwarp -overwrite -t_srs EPSG:4326 -te -180 -90 180 90 -ts 4320 2160 -r average -dstnodata -11000 etopo.vrt etopo_5min.tif
-gdal_translate -of ENVI -ot UInt16 -scale -11000 9000 0 65535 etopo_5min.tif etopo_5min_u16.bin
+python scripts/encode-dem.py etopo_5min.tif public/data/earth-dem-5min.u16
 ```
 Check byte order with `gdal_translate -of ENVI -ot UInt16 -co INTERLEAVE=BSQ` and validate output dimensions/byte count before renaming to `earth-dem-5min.u16`. The final runtime format is intentionally a tiny raw texture rather than GeoTIFF/NetCDF, so the desktop app needs no GIS runtime dependency.
 
