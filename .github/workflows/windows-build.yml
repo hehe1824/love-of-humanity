@@ -111,3 +111,11 @@ jobs:
         run: npm run build
       - name: Build Windows installers
         run: npm run tauri build
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: love-of-humanity-windows-x64-installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
