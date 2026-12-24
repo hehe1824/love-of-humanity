@@ -164,6 +164,7 @@ export class MapLayerRenderer {
       const response=await fetch(`/data/map/layers/${d.file}`);
       if(!response.ok){console.warn(`Map layer ${d.id} unavailable: HTTP ${response.status}`);return;}
       const data=await response.json() as Collection;
+      if(this.disposed)return;
       if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
       const root=new THREE.Group();
       const labels:{text:string;priority:number;point:Position;minZoom:number}[]=[];
@@ -237,6 +238,7 @@ export class MapLayerRenderer {
         sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=item.point;sprite.userData.lift=.025;sprite.userData.minZoom=item.minZoom;
         root.add(sprite);
       }
+      if(this.disposed){root.traverse(child=>{const item=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};item.geometry?.dispose();const material=item.material;if(material)for(const entry of Array.isArray(material)?material:[material])entry.dispose();});return;}
       if(root.children.length){
         this.objects.set(d.id,root);this.group.add(root);this.loaded.add(d.id);this.applyZoom();
       }
