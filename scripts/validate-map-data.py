@@ -60,7 +60,7 @@ def main():
         seen.add(key)
     # Regression checks for distinct landmarks that must not collapse into one search result.
     by_name = {item["name"]: item for item in poi["features"]}
-    required = ("天安门城楼", "天安门广场", "吉萨金字塔群", "胡夫金字塔")
+    required = ("天安门城楼", "天安门广场", "吉萨金字塔群", "胡夫金字塔", "雷尼斯黑沙滩")
     missing = [name for name in required if name not in by_name]
     if missing:
         raise SystemExit(f"Missing landmark search regression records: {', '.join(missing)}")
@@ -70,6 +70,9 @@ def main():
         raise SystemExit("Tiananmen Gate and Square must remain separately searchable")
     if "胡夫金字塔" in by_name["吉萨金字塔群"]["aliases"]:
         raise SystemExit("Khufu Pyramid must not be an alias of the entire Giza complex")
+    black_beach = by_name["雷尼斯黑沙滩"]
+    if black_beach.get("wikidata_id") != "Q115641739" or not {"冰岛黑沙滩", "Reynisfjara"}.issubset(set(black_beach["aliases"])):
+        raise SystemExit("Reynisfjara must support Chinese descriptive and English-name search")
     if len(poi["features"]) > 10000:
         raise SystemExit("Global curated attraction index exceeds the 10,000-record budget")
     if attractions.stat().st_size > 2 * 1024 * 1024:
