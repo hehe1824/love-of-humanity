@@ -132,6 +132,14 @@ mod win {
         point: POINT,
     }
 
+    struct ViewMetadata {
+        view_mode: u32,
+        spacing: [i32; 2],
+        view_size: [i32; 2],
+        explorer_pid: u32,
+        layout_flags: u32,
+    }
+
     fn desktop_view() -> Result<(IFolderView, HWND), String> {
         unsafe {
             let shell_windows: IShellWindows = CoCreateInstance(
@@ -207,7 +215,7 @@ mod win {
             let count = view
                 .ItemCount(SVGIO_ALLVIEW)
                 .map_err(|e| format!("Cannot count desktop icons: {e}"))?;
-            if count < 0 || count > MAX_DESKTOP_ITEMS {
+            if !(0..=MAX_DESKTOP_ITEMS).contains(&count) {
                 return Err(format!(
                     "Desktop icon count {count} is outside the supported safety limit."
                 ));
@@ -242,8 +250,10 @@ mod win {
             if monitor.0.is_null() {
                 return false;
             }
-            let mut info = MONITORINFO::default();
-            info.cbSize = mem::size_of::<MONITORINFO>() as u32;
+            let mut info = MONITORINFO {
+                cbSize: mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
             if !GetMonitorInfoW(monitor, &mut info).as_bool() {
                 return false;
             }
@@ -312,7 +322,7 @@ mod win {
     fn view_metadata(
         view: &IFolderView,
         hwnd: HWND,
-    ) -> Result<(u32, [i32; 2], [i32; 2], u32, u32), String> {
+    ) -> Result<ViewMetadata, String> {
         unsafe {
             let view2: IFolderView2 = view
                 .cast()
@@ -344,13 +354,13 @@ mod win {
                     "Explorer desktop view bounds or process identity are unavailable.".into(),
                 );
             }
-            Ok((
+            Ok(ViewMetadata {
                 view_mode,
-                [spacing.x, spacing.y],
-                [client.right - client.left, client.bottom - client.top],
-                process_id,
-                flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID),
-            ))
+                spacing: [spacing.x, spacing.y],
+                view_size: [client.right - client.left, client.bottom - client.top],
+                explorer_pid: process_id,
+                layout_flags: flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID),
+            })
         }
     }
 
@@ -373,8 +383,13 @@ mod win {
 
         let _com = ComApartment::new()?;
         let (view, hwnd) = desktop_view()?;
-        let (view_mode, spacing, view_size, explorer_pid, layout_flags) =
-            view_metadata(&view, hwnd)?;
+        let ViewMetadata {
+            view_mode,
+            spacing,
+            view_size,
+            explorer_pid,
+            layout_flags,
+        } = view_metadata(&view, hwnd)?;
 
         let mut view_origin = POINT { x: 0, y: 0 };
         unsafe {
@@ -594,8 +609,13 @@ mod win {
 
         let _com = ComApartment::new()?;
         let (view, hwnd) = desktop_view()?;
-        let (view_mode, spacing, view_size, explorer_pid, layout_flags) =
-            view_metadata_allow_arrangement(&view, hwnd)?;
+        let ViewMetadata {
+            view_mode,
+            spacing,
+            view_size,
+            explorer_pid,
+            layout_flags,
+        } = view_metadata_allow_arrangement(&view, hwnd)?;
         if explorer_pid != journal.explorer_pid
             || view_mode != journal.view_mode
             || spacing != journal.spacing
@@ -706,7 +726,7 @@ mod win {
     fn view_metadata_allow_arrangement(
         view: &IFolderView,
         hwnd: HWND,
-    ) -> Result<(u32, [i32; 2], [i32; 2], u32, u32), String> {
+    ) -> Result<ViewMetadata, String> {
         unsafe {
             let view2: IFolderView2 = view
                 .cast()
@@ -725,13 +745,13 @@ mod win {
                 .map_err(|e| format!("Cannot read desktop view bounds: {e}"))?;
             let mut process_id = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut process_id));
-            Ok((
+            Ok(ViewMetadata {
                 view_mode,
-                [spacing.x, spacing.y],
-                [client.right - client.left, client.bottom - client.top],
-                process_id,
-                flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID),
-            ))
+                spacing: [spacing.x, spacing.y],
+                view_size: [client.right - client.left, client.bottom - client.top],
+                explorer_pid: process_id,
+                layout_flags: flags & (FWF_AUTOARRANGE | FWF_SNAPTOGRID),
+            })
         }
     }
 }
