@@ -52,7 +52,10 @@ async function showKnowledge() {
     : null);
 
   if (mapResult) globe.setMapFeatures(mapResult.features);
-  else globe.clearMapFeatures();
+  else {
+    globe.clearMapFeatures();
+    globe.clearMarker();
+  }
 
   if (focus) {
     await globe.focusTo(focus[1], focus[0], choreography);
