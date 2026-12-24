@@ -221,7 +221,22 @@ const features: MapFeature[] = [
     geometry: { type: "Point", coordinates: [112.96, 28.18] },
     focus: [112.96, 28.18],
     description: "《沁园春·长沙》的重要地理背景。"
-  }
+  },
+  {
+    id: "oku-no-hosomichi-route",
+    name: "《奥之细道》行旅路线（概略）",
+    aliases: ["Oku no Hosomichi Hiraizumi", "Oku no Hosomichi route", "奥之细道行旅路线", "奥之细道路线", "松尾芭蕉行旅"],
+    geometry: {
+      type: "LineString",
+      coordinates: [
+        [139.69, 35.68], [140.87, 38.26], [141.113, 38.987],
+        [140.10, 39.72], [139.88, 37.49], [138.18, 36.65],
+        [136.66, 36.57], [136.90, 35.50], [136.62, 35.36]
+      ]
+    },
+    focus: [141.113, 38.987],
+    description: "《奥之细道》主要行旅节点的概略连线，便于观察文学行旅的空间跨度；不是精确道路轨迹，也不表示各段均按直线行进。"
+  },
 ];
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/[\s·、，。]/g, "");
