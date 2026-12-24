@@ -21,8 +21,8 @@ const DEFINITIONS: Definition[] = [
   { id: "railways", file: "railways.geojson", color: 0x73899b, opacity: .86, minZoom: .38, maxZoom: 1 },
   { id: "settlements", file: "settlements.geojson", color: 0x405b73, opacity: 1, minZoom: .04, maxZoom: 1 }
 ];
-const RADIUS = 1.294;
-const LIFT = .012;
+const RADIUS = 1.282;
+const LIFT = .002;
 const VERTEX = `
 attribute vec2 aGeo;
 void main() {
@@ -78,7 +78,7 @@ function polygonGeometry(polygons: Position[][][]): THREE.BufferGeometry | null 
     const holes=clean.slice(1).filter(r=>r.length>=3).map(r=>r.map(p=>new THREE.Vector2(p[0],p[1])));
     const faces=THREE.ShapeUtils.triangulateShape(contour,holes);
     const flattened=[...outer,...clean.slice(1).filter(r=>r.length>=3).flat()];
-    for(const face of faces)for(const index of face){const p=flattened[index];positions.push(...geoPosition(p,.008));coords.push(p);}
+    for(const face of faces)for(const index of face){const p=flattened[index];positions.push(...geoPosition(p,.002));coords.push(p);}
   }
   if(!coords.length)return null;
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));addGeoAttribute(g,coords);g.computeVertexNormals();return g;
@@ -215,7 +215,7 @@ export class MapLayerRenderer {
           const symbolMaterial=new THREE.MeshBasicMaterial({color:symbolColors[tier],side:THREE.DoubleSide,depthWrite:false});
           const instances=new THREE.InstancedMesh(symbolGeometry,symbolMaterial,bucket.length);
           for(let index=0;index<bucket.length;index++){
-            const p=bucket[index],position=geoPosition(p,.018);
+            const p=bucket[index],position=geoPosition(p,.003);
             dummy.position.set(position[0],position[1],position[2]);
             dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(position[0],position[1],position[2]).normalize());
             dummy.scale.setScalar(symbolScales[tier]);
@@ -238,7 +238,7 @@ export class MapLayerRenderer {
         }
         if(collision)continue;
         const key=`${gx}:${gy}`,bucket=occupied.get(key)??[];bucket.push(item.point);occupied.set(key,bucket);
-        const sprite=makeLabel(item.text,d.color),labelPos=geoPosition(item.point,.025);
+        const sprite=makeLabel(item.text,d.color),labelPos=geoPosition(item.point,.004);
         sprite.scale.multiplyScalar(item.minZoom<.1?1.15:item.minZoom<.5?1:.85);
         sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=item.point;sprite.userData.lift=.025;sprite.userData.minZoom=item.minZoom;
         root.add(sprite);
