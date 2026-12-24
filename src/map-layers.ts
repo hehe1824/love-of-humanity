@@ -27,6 +27,10 @@ export function loadMapLayerData(file:string):Promise<Collection> {
   geoJsonCache.set(file,pending);
   return pending;
 }
+
+export function releaseMapLayerData(file:string):void {
+  geoJsonCache.delete(file);
+}
 interface Definition { id: MapLayerId; file: string; color: number; opacity: number; minZoom: number; maxZoom: number; }
 const DEFINITIONS: Definition[] = [
   { id: "water", file: "water.geojson", color: 0x3f91c8, opacity: .94, minZoom: 0, maxZoom: 1 },
@@ -269,7 +273,10 @@ export class MapLayerRenderer {
       this.failed.add(d.id);
       console.warn(`Map layer ${d.id} failed to load`,error);
     }
-    finally{this.loading.delete(d.id);}
+    finally{
+      this.loading.delete(d.id);
+      releaseMapLayerData(d.file);
+    }
   }
   private buildSettlementLabelsForZoom():void {
     if(this.disposed||this.visible.get("settlements")===false||!this.settlementRoot)return;
