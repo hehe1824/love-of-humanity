@@ -91,3 +91,30 @@ body.immersive-mode .settings-panel {display:none;}
 .layer-settings>strong {display:block;font-size:12px;font-weight:600;margin-bottom:7px;}
 .layer-settings label {display:flex;align-items:center;justify-content:space-between;padding:5px 0;color:#647990;font-size:11px;}
 .layer-settings input {width:16px;height:16px;accent-color:#718aa8;}
+
+
+.place-search {
+  position:absolute; z-index:8; top:18px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:7px; width:min(440px,calc(100vw - 28px));
+  padding:7px; border:1px solid rgba(255,255,255,.82); border-radius:14px;
+  background:rgba(248,251,253,.78); backdrop-filter:blur(14px);
+  box-shadow:0 8px 28px rgba(44,65,91,.10);
+}
+.place-search input {
+  min-width:0; flex:1; border:0; outline:0; background:transparent;
+  color:#304a66; padding:7px 9px; font:12px Inter,"Segoe UI","Microsoft YaHei",sans-serif;
+}
+.place-search input::placeholder { color:#8294a7; }
+.place-search button {
+  border:1px solid rgba(255,255,255,.9); border-radius:9px; padding:7px 13px;
+  background:#e4edf5; color:#405a78; font-size:11px;
+}
+.place-search button:hover { background:#d6e3ef; }
+#place-search-status {
+  position:absolute; top:calc(100% + 5px); left:12px; color:#6d8299;
+  font-size:9px; text-shadow:0 1px 3px rgba(255,255,255,.8); pointer-events:none;
+}
+@media (max-width:520px) {
+  .place-search { top:10px; width:calc(100vw - 20px); }
+  .place-search input { font-size:11px; }
+}
