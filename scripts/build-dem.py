@@ -54,7 +54,25 @@ def download() -> None:
         partial.unlink(missing_ok=True)
         raise
 
+def cached_dem_is_complete() -> bool:
+    expected_bytes = WIDTH * HEIGHT * 2
+    manifest_path = ROOT / "public" / "data" / "map" / "manifest.json"
+    try:
+        if not OUTPUT.is_file() or OUTPUT.stat().st_size != expected_bytes:
+            return False
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        metadata = manifest.get("dem", {})
+        return (metadata.get("dataset") == "NOAA ETOPO 2022 global relief model"
+                and metadata.get("dimensions") == [WIDTH, HEIGHT]
+                and metadata.get("bytes") == expected_bytes)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def main() -> None:
+    if cached_dem_is_complete():
+        print("Global 5-minute DEM cache is complete; skipping resampling")
+        return
     download()
     with Dataset(DOWNLOAD, "r") as ds:
         lat_name = next((n for n in ("lat", "latitude", "y") if n in ds.variables), None)
