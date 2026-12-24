@@ -194,7 +194,9 @@ async function loadPlaceIndex() {
     }
   }
   rebuildSearchBuckets();
-  placeSearchStatus.textContent="离线基础索引："+places.length.toLocaleString()+" 个地点；GeoNames 将按查询分片加载";
+  placeSearchStatus.textContent=geoNamesManifest
+    ?"离线基础索引："+places.length.toLocaleString()+" 个地点；GeoNames 将按查询分片加载"
+    :"离线基础索引："+places.length.toLocaleString()+" 个地点；GeoNames 索引不可用";
   if(settlementResult.status==="rejected"&&attractionResult.status==="rejected"&&manifestResult.status==="rejected"){
     placeSearchStatus.textContent="离线地点索引暂不可用";
     console.warn("Offline place indexes unavailable",settlementResult.reason,attractionResult.reason,manifestResult.reason);
