@@ -250,7 +250,6 @@ export class GlobeView {
     this.mapLayers.setProjectionBlend(blend);
     this.mapLayers.setZoom(this.zoom);
     this.globe.scale.setScalar(1+this.zoom*2.5);
-    this.globe.rotation.y=THREE.MathUtils.lerp(this.globe.rotation.y,0,blend*delta*0.8);
   }
   setRunning(value:boolean) { this.running=value; }
   setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) { this.mapLayers.setLayerVisible(id, visible); }
@@ -262,12 +261,14 @@ export class GlobeView {
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
     this.updateZoom(delta);
-    if (!this.reduced) {
-      if(this.running && !this.dragging && this.zoom < 0.25) this.globe.rotation.y += delta*0.028;
-      if(this.zoom < 0.72) {
-        this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
-        this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
-      }
+    // User-requested focus and drag targets must still work when the OS asks
+    // for reduced motion; only the decorative idle spin is suppressed.
+    if (!this.reduced && this.running && !this.dragging && this.zoom < 0.25) {
+      this.globe.rotation.y += delta*0.028;
+    }
+    if(this.zoom < 0.72) {
+      this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
+      this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
     }
     this.renderer.render(this.scene,this.camera);
   };
