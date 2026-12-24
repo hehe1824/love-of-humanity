@@ -241,6 +241,7 @@ export class GlobeView {
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
   setRunning(value:boolean) { this.running=value; }
+  setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) { this.mapLayers.setLayerVisible(id, visible); }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
   private animate = (time:number) => {
