@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 export interface RegionalDemTile {
-  file:string; x:number; y:number; width:number; height:number; bytes:number;
+  file:string; x:number; y:number; width:number; height:number; bytes:number; sha256:string;
 }
 export interface RegionalDemBounds { west:number; east:number; south:number; north:number; }
 export interface RegionalDemRegion {
@@ -108,6 +108,9 @@ export class RegionalDemLoader {
           throw new Error("Regional DEM tile byte count mismatch: "+tile.file);
         }
         if(buffer.byteLength%2!==0)throw new Error("Regional DEM tile is not uint16-aligned: "+tile.file);
+        const digest=await crypto.subtle.digest("SHA-256",buffer);
+        const checksum=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+        if(checksum!==tile.sha256)throw new Error("Regional DEM tile checksum mismatch: "+tile.file);
         const view=new DataView(buffer);
         const samples=new Uint16Array(buffer.byteLength/2);
         for(let index=0;index<samples.length;index++)samples[index]=view.getUint16(index*2,true);
