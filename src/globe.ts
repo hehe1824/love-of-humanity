@@ -281,11 +281,41 @@ export class GlobeView {
     const holes = cleanRings.slice(1).map(ring => ring.map(([longitude, latitude]) => new THREE.Vector2(longitude, latitude)));
     const triangles = THREE.ShapeUtils.triangulateShape(contour, holes);
     const flat = [...contour, ...holes.flat()];
-    const positions = flat.map(point => this.toSphere([point.x, point.y], 1.286));
+    const vertices: number[] = [];
+    const indices: number[] = [];
+    // Subdivide each planar triangulation cell before projecting it onto the
+    // sphere; otherwise long triangle chords can sink beneath the globe.
+    for (const triangle of triangles) {
+      const a = flat[triangle[0]], b = flat[triangle[1]], c = flat[triangle[2]];
+      const edge = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
+      const steps = Math.max(3, Math.min(24, Math.ceil(edge / 1.5)));
+      const grid = new Map<string, number>();
+      for (let i = 0; i <= steps; i++) {
+        for (let j = 0; j <= steps - i; j++) {
+          const u = i / steps, v = j / steps;
+          const longitude = a.x * (1 - u - v) + b.x * u + c.x * v;
+          const latitude = a.y * (1 - u - v) + b.y * u + c.y * v;
+          const point = this.toSphere([longitude, latitude], 1.286);
+          grid.set(`${i},${j}`, vertices.length / 3);
+          vertices.push(point.x, point.y, point.z);
+        }
+      }
+      for (let i = 0; i < steps; i++) {
+        for (let j = 0; j < steps - i; j++) {
+          const p0 = grid.get(`${i},${j}`)!;
+          const p1 = grid.get(`${i + 1},${j}`)!;
+          const p2 = grid.get(`${i},${j + 1}`)!;
+          indices.push(p0, p1, p2);
+          if (i + j < steps - 1) {
+            const p3 = grid.get(`${i + 1},${j + 1}`)!;
+            indices.push(p1, p3, p2);
+          }
+        }
+      }
+    }
     const geometry = new THREE.BufferGeometry();
-    geometry.setFromPoints(positions);
-    geometry.setIndex(triangles.flat());
-    geometry.computeVertexNormals();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setIndex(indices);
     const fill = new THREE.Mesh(geometry, this.overlayMaterial(color, 0.22));
     fill.renderOrder = 2;
     this.mapOverlay.add(fill);
