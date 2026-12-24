@@ -50,10 +50,14 @@ float regionalMask(float longitudeDegrees,float latitudeDegrees) {
   return smoothstep(0.0,feather,edgeDistance)*inside*uHasRegionalElevation;
 }
 float demMeters(float longitudeDegrees,float latitudeDegrees) {
-  vec2 globalUv=vec2(
+  vec2 normalizedGlobalUv=vec2(
     fract((radians(longitudeDegrees)+3.14159265359)/6.28318530718),
     clamp((1.57079632679-radians(latitudeDegrees))/3.14159265359,0.0,1.0)
   );
+  // ETOPO samples represent cell centers; address texture texel centers
+  // rather than the outer edges of the raster.
+  vec2 globalSize=1.0/uDemTexel;
+  vec2 globalUv=(vec2(0.5)+normalizedGlobalUv*(globalSize-vec2(1.0)))/globalSize;
   float globalMeters=globalDemMeters(globalUv);
   if(uHasRegionalElevation<0.5)return globalMeters;
   vec2 normalizedLocalUv=vec2(
