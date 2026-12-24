@@ -37,7 +37,7 @@ function showKnowledge() {
 
   byId("card-subject").textContent=item.subject;
   byId("card-title").textContent=item.title;
-  byId("card-body").textContent=item.excerpt ? `“${item.excerpt}”\\n\\n${item.body}` : item.body;
+  byId("card-body").textContent=item.excerpt ? `“${item.excerpt}”\n\n${item.body}` : item.body;
   byId("card-meta").textContent=item.context;
   byId("scene-title").textContent=mapResult?.label ?? item.location?.label ?? "A concept without a fixed location";
   byId("scene-subtitle").textContent=[
