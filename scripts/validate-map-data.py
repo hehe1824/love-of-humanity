@@ -128,7 +128,7 @@ def validate_geonames_shards():
         if type(shard_id) is not int or not 0 <= shard_id < 256 or shard_id in seen_ids:
             raise SystemExit(f"Invalid or duplicate GeoNames shard id: {shard_id}")
         seen_ids.add(shard_id)
-        if not isinstance(filename, str) or re.fullmatch(r"shard-[0-9a-f]{2}\\.json\\.gz", filename) is None:
+        if not isinstance(filename, str) or re.fullmatch(r"shard-[0-9a-f]{2}\.json\.gz", filename) is None:
             raise SystemExit(f"Invalid GeoNames shard filename: {filename}")
         path = folder / filename
         if not path.is_file() or type(shard.get("bytes")) is not int or path.stat().st_size != shard["bytes"]:
@@ -161,7 +161,7 @@ def validate_geonames_shards():
                 normalized = unicodedata.normalize("NFKC", term).casefold().strip()
                 if normalized:
                     initials.add(normalized[0])
-                    initials.update(token[0] for token in re.split(r"[^\\w]+", normalized) if token)
+                    initials.update(token[0] for token in re.split(r"[^\w]+", normalized) if token)
             if shard_id not in {geonames_shard_for_initial(initial) for initial in initials}:
                 raise SystemExit(f"GeoNames record is stored in the wrong search shard: {filename}/{item['id']}")
         total_memberships += len(features)
