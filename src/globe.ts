@@ -156,7 +156,7 @@ export class GlobeView {
       toneMapped: false
     });
     const atmosphere = new THREE.Mesh(
-      new THREE.SphereGeometry(1.335, 96, 64),
+      new THREE.SphereGeometry(1.315, 96, 64),
       this.atmosphereMaterial
     );
     atmosphere.renderOrder = 2;
