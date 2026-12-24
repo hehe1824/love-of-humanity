@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "public" / "data" / "map"
-LAYERS = ("water", "rivers", "boundaries", "roads", "railways", "settlements")
+LAYERS = ("water", "coastlines", "boundaries", "roads", "railways", "settlements")
 SUPPORTED = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
 
 def walk_geometry(geometry):
