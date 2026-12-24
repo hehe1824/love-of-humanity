@@ -102,7 +102,7 @@ def main() -> None:
                 if ascii_name and ascii_name.casefold() != name.casefold():
                     aliases.append(ascii_name)
                 records[geoid] = {
-                    "id": geoid, "n": name, "a": aliases,
+                    "id": geoid, "n": name, "a": aliases, "_ap": [0] * len(aliases),
                     "c": countries.get(cols[8], cols[8]) if cols[8] else "",
                     "cc": cols[8], "lat": round(lat, 5), "lon": round(lon, 5),
                     "fc": feature_class, "ft": feature_code,
@@ -131,17 +131,24 @@ def main() -> None:
                 if not alias or alias.casefold() == record["n"].casefold():
                     continue
                 current = record["a"]
-                if alias.casefold() in {value.casefold() for value in current}:
-                    continue
-                # Prefer preferred/short names, then stable lexical input order.
+                priorities = record["_ap"]
+                duplicate = next((i for i, value in enumerate(current) if value.casefold() == alias.casefold()), None)
+                # Preferred/short names outrank ordinary alternates regardless of
+                # the source file ordering; a late preferred name can replace a weak alias.
                 preferred = len(cols) > 4 and cols[4] == "1"
                 short = len(cols) > 5 and cols[5] == "1"
-                limit = MAX_ALIASES
-                if len(current) < limit:
-                    if preferred or short:
-                        current.insert(0, alias)
-                    else:
-                        current.append(alias)
+                priority = 2 if preferred else 1 if short else 0
+                if duplicate is not None:
+                    if priority > priorities[duplicate]:
+                        current[duplicate] = alias
+                        priorities[duplicate] = priority
+                elif len(current) < MAX_ALIASES:
+                    current.append(alias)
+                    priorities.append(priority)
+                elif priority > min(priorities):
+                    replace_at = priorities.index(min(priorities))
+                    current[replace_at] = alias
+                    priorities[replace_at] = priority
                 if line_no % 5000000 == 0:
                     print(f"Scanned {line_no:,} alternate names")
 
@@ -160,6 +167,7 @@ def main() -> None:
             zipped.write((prefix + ',"features":[').encode("utf-8"))
             first = True
             for record in records.values():
+                record.pop("_ap", None)
                 if not first:
                     zipped.write(b",")
                 zipped.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
