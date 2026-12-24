@@ -247,6 +247,10 @@ export class GlobeView {
     this.focusActive = false;
     this.cameraTargetZ = 4.65;
     this.targetRotation.set(0, 0);
+    if (this.reduced) {
+      this.globe.rotation.set(0, 0, 0);
+      this.camera.position.z = this.cameraTargetZ;
+    }
   }
   private toSphere(position: Position, radius = 1.292): THREE.Vector3 {
     const [longitude, latitude] = position;
