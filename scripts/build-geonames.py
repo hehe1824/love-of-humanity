@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -102,7 +103,8 @@ def cached_shards_are_complete() -> bool:
             return False
         for shard in shards:
             path = OUTPUT_DIR / str(shard.get("file", ""))
-            if not path.is_file() or path.stat().st_size != shard.get("bytes"):
+            if (not path.is_file() or path.stat().st_size != shard.get("bytes")
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != shard.get("sha256")):
                 return False
         return True
     except (OSError, ValueError, TypeError):
@@ -236,6 +238,7 @@ def main() -> None:
             "file": target.name,
             "records": counts[shard_id],
             "bytes": target.stat().st_size,
+            "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         })
 
     total_bytes = sum(shard["bytes"] for shard in shards)
