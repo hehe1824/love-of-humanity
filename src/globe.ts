@@ -27,6 +27,7 @@ uniform float uTime;
 uniform float uZoom;
 uniform sampler2D uElevation;
 uniform float uHasElevation;
+uniform float uWaterVisible;
 uniform vec2 uDemTexel;
 uniform float uReliefExaggeration;
 
@@ -80,7 +81,11 @@ void main() {
   vec3 color = mix(deepBlue, paleBlue, smoothstep(0.0, 0.56, terrain01));
   color = mix(color, ice, smoothstep(0.48, 0.84, terrain01));
   color = mix(color, snow, smoothstep(0.76, 0.98, terrain01));
-  color = mix(deepBlue, color, mix(1.0, land, hasDem));
+  // The ocean fill is controlled by the same water-layer toggle as lakes
+  // and river centerlines, keeping water visibility semantically unified.
+  vec3 oceanDepthColor = mix(deepBlue, paleBlue, smoothstep(-11000.0, 0.0, meters));
+  vec3 oceanColor = mix(vec3(0.83, 0.88, 0.92), oceanDepthColor, uWaterVisible);
+  color = mix(oceanColor, color, mix(1.0, land, hasDem));
 
   float contourHeight = mix(terrain01 * 180.0, meters, hasDem);
   float interval = mix(0.075, 500.0, hasDem);
@@ -157,6 +162,7 @@ export class GlobeView {
         uTime: { value: 0 }, uZoom: { value: 0 },
         uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
         uHasElevation: { value: 0 },
+        uWaterVisible: { value: 1 },
         uDemTexel: { value: new THREE.Vector2(1 / DEM_WIDTH, 1 / DEM_HEIGHT) },
         uReliefExaggeration: { value: 7.0 }
       }
@@ -265,10 +271,11 @@ export class GlobeView {
     this.targetRotation.set(0,0);
   }
   async setLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean): Promise<void> {
+    if(id==="water")this.material.uniforms.uWaterVisible.value=visible?1:0;
     this.mapLayers.setLayerVisible(id, visible);
   }
   setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) {
-    this.mapLayers.setLayerVisible(id, visible);
+    void this.setLayerVisible(id, visible);
   }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
