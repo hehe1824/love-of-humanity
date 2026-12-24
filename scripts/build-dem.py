@@ -22,20 +22,26 @@ def download() -> None:
     DOWNLOAD.parent.mkdir(parents=True, exist_ok=True)
     if DOWNLOAD.exists() and DOWNLOAD.stat().st_size > 100_000_000:
         return
+    partial = DOWNLOAD.with_suffix(".nc.part")
     request = urllib.request.Request(SOURCE, headers={"User-Agent": "LoveOfHumanity-DEM/1.0"})
-    with urllib.request.urlopen(request, timeout=180) as response, DOWNLOAD.open("wb") as out:
-        total = int(response.headers.get("Content-Length", "0"))
-        received = 0
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            out.write(chunk)
-            received += len(chunk)
-            if total and received % (32 * 1024 * 1024) < len(chunk):
-                print(f"ETOPO download: {received:,}/{total:,} bytes")
-    if DOWNLOAD.stat().st_size < 100_000_000:
-        raise RuntimeError("ETOPO source download is unexpectedly small")
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response, partial.open("wb") as out:
+            total = int(response.headers.get("Content-Length", "0"))
+            received = 0
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                received += len(chunk)
+                if total and received % (32 * 1024 * 1024) < len(chunk):
+                    print(f"ETOPO download: {received:,}/{total:,} bytes")
+        if partial.stat().st_size < 100_000_000:
+            raise RuntimeError("ETOPO source download is unexpectedly small")
+        partial.replace(DOWNLOAD)
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
 
 def main() -> None:
     download()
