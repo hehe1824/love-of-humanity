@@ -8,6 +8,7 @@ import {
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
+import type { MapLayerId } from "./map-layers";
 
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
@@ -66,6 +67,12 @@ async function toggleWallpaper() {
   }
 }
 
+document.querySelectorAll<HTMLInputElement>("[data-map-layer]").forEach(control => {
+  control.addEventListener("change", () => {
+    const id = control.dataset.mapLayer as MapLayerId;
+    globe.setMapLayerVisible(id, control.checked);
+  });
+});
 byId("discover").addEventListener("click",showKnowledge);
 byId("pause").addEventListener("click",togglePause);
 byId("minimize").addEventListener("click",()=>{void getCurrentWindow().minimize();});
