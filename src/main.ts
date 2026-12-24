@@ -23,19 +23,17 @@ function showKnowledge() {
   if (paused || occluded || Date.now() < userActiveUntil) return;
   const item=scheduler.next();
 
-  // Resolve the named place/region against the offline gazetteer.
-  // This iteration navigates to the feature's representative camera focus;
-  // visible LineString/Polygon overlays are not yet implemented.
+  // Resolve offline features and render their complete point/route/area geometry.
   const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
   if (mapResult) {
     globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
-    const primaryFeature=mapResult.features[0];
-    if(primaryFeature?.geometry.type==="Point") globe.setMarker(mapResult.focus[1],mapResult.focus[0]);
-    else globe.clearMarker();
+    globe.setMapFeatures(mapResult.features);
   } else if (item.location) {
+    globe.clearMapFeatures();
     globe.setTarget(item.location.latitude,item.location.longitude);
     globe.setMarker(item.location.latitude,item.location.longitude);
   } else {
+    globe.clearMapFeatures();
     globe.clearMarker();
     globe.setTarget(0,0);
   }
@@ -58,6 +56,7 @@ function showKnowledge() {
   timer=window.setTimeout(()=>{
     card.classList.remove("visible");
     globe.clearMarker();
+    globe.clearMapFeatures();
     byId("scene-title").textContent="A world of knowledge";
     byId("scene-subtitle").textContent="Explore the connections between places, nature and human history.";
     byId("status").textContent="Ready to explore";
