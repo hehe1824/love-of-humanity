@@ -132,6 +132,7 @@ export class GlobeView {
   private observer: ResizeObserver;
   private lastTime = 0;
   private zoom = 0;
+  private targetZoom = 0;
   private targetRotation = new THREE.Vector2(0, 0);
   private dragging = false;
   private lastPointer = new THREE.Vector2();
@@ -227,20 +228,29 @@ export class GlobeView {
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
-      this.zoom=THREE.MathUtils.clamp(this.zoom-Math.sign(e.deltaY)*0.075,0,1);
-      const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
-      this.material.uniforms.uZoom.value=this.zoom;
-      this.material.uniforms.uMapBlend.value=blend;
-      this.mapLayers.setProjectionBlend(blend);
-      this.mapLayers.setZoom(this.zoom);
-      this.globe.scale.setScalar(1+this.zoom*2.5);
-      this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
+      this.targetZoom=THREE.MathUtils.clamp(this.targetZoom-Math.sign(e.deltaY)*0.075,0,1);
     },{passive:false});
   }
 
   setTarget(latitude:number,longitude:number) {
     this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
+  }
+
+  focusLocation(latitude:number,longitude:number,zoom=0.56) {
+    this.setTarget(latitude,longitude);
+    this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.78);
+  }
+
+  private updateZoom(delta:number) {
+    this.zoom=THREE.MathUtils.lerp(this.zoom,this.targetZoom,Math.min(1,delta*2.2));
+    const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
+    this.material.uniforms.uZoom.value=this.zoom;
+    this.material.uniforms.uMapBlend.value=blend;
+    this.mapLayers.setProjectionBlend(blend);
+    this.mapLayers.setZoom(this.zoom);
+    this.globe.scale.setScalar(1+this.zoom*2.5);
+    this.globe.rotation.y=THREE.MathUtils.lerp(this.globe.rotation.y,0,blend*delta*0.8);
   }
   setRunning(value:boolean) { this.running=value; }
   setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) { this.mapLayers.setLayerVisible(id, visible); }
@@ -251,6 +261,7 @@ export class GlobeView {
     this.frame=requestAnimationFrame(this.animate);
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
+    this.updateZoom(delta);
     if (!this.reduced) {
       if(this.running && !this.dragging && this.zoom < 0.25) this.globe.rotation.y += delta*0.028;
       if(this.zoom < 0.72) {
