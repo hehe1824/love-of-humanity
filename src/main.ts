@@ -23,9 +23,9 @@ function showKnowledge() {
   if (paused || occluded || Date.now() < userActiveUntil) return;
   const item=scheduler.next();
 
-  // Resolve the knowledge item's named place/region against the offline gazetteer.
-  // The camera focus is a navigation anchor; the returned GeoJSON geometry is
-  // retained separately for the upcoming feature-overlay renderer.
+  // Resolve the named place/region against the offline gazetteer.
+  // This iteration navigates to the feature's representative camera focus;
+  // visible LineString/Polygon overlays are not yet implemented.
   const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
   if (mapResult) {
     globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
