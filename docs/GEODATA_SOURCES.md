@@ -74,7 +74,7 @@ The exact packaged index size must be reported by CI and reviewed against the li
 
 ## Remaining geographic work
 
-1. Implement runtime regional DEM pack discovery and GPU tile streaming with a bounded cache and global-parent fallback.
+1. Add a user-facing regional pack installer/manager and bounded cache policy; the runtime loader currently supports one active region texture with global fallback.
 2. Add geographic vector tiles or viewport clipping; current dense overlays are global files loaded by zoom threshold.
 3. Validate DEM UV orientation, normal direction, bathymetry color and contours against known locations.
 4. Validate poles, antimeridian seams, coastline alignment, label collisions and close-zoom stability.
