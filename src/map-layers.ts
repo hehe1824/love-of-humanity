@@ -93,8 +93,16 @@ function collect(geometry: Geometry, lines: Position[][], polygons: Position[][]
     case "GeometryCollection": for(const child of geometry.geometries)collect(child,lines,polygons,points);break;
   }
 }
+function property(props:Record<string,string|number|boolean|null>|undefined,...names:string[]):string|number|boolean|null|undefined {
+  if(!props)return undefined;
+  for(const name of names){
+    const key=Object.keys(props).find(candidate=>candidate.toLowerCase()===name.toLowerCase());
+    if(key!==undefined)return props[key];
+  }
+  return undefined;
+}
 function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|null>|undefined):number {
-  const cls=String(props?.class??props?.featurecla??props?.type??props?.featurecla_??"").toLowerCase();
+  const cls=String(property(props,"class","featurecla","type","featurecla_")??"").toLowerCase();
   if(id==="roads") {
     if(/(residential|unclassified|service|track|path|footway|minor)/.test(cls))return .82;
     if(/(secondary|tertiary|road)/.test(cls))return .52;
