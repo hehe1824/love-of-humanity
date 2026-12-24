@@ -483,6 +483,7 @@ export const knowledge: KnowledgeItem[] = [
     durationSeconds: 30, tags: ["柏林墙","冷战","德国统一","两极格局"], examTags: ["冷战格局","历史转折","空间象征"],
     sourceNotes: ["柏林墙纪念馆：柏林墙历史资料","德国历史博物馆：冷战与德国分裂相关展陈"]
   },
+  {
     id: "geography-himalaya-orogeny", subject: "地理",
     title: "喜马拉雅山脉：板块碰撞与地壳抬升",
     body: "印度板块持续向北运动并与欧亚板块汇聚碰撞，造成地壳缩短、褶皱和逆冲推覆，形成喜马拉雅山脉，并使青藏高原持续隆升。这里展示的是山系的大致延伸方向，不是单一断层线。",
