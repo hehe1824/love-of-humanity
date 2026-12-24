@@ -144,9 +144,9 @@ export class MapLayerRenderer {
         else if(d.id==="settlements"){
           for(const p of points.filter(valid)){
             const pos=geoPosition(p,.018);const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
-            dot.position.set(...pos);dot.userData.geo=p;root.add(dot);
+            dot.position.set(pos[0],pos[1],pos[2]);dot.userData.geo=p;root.add(dot);
             const name=labelText(feature.properties);
-            if(name){const sprite=makeLabel(name,d.color);sprite.position.set(...geoPosition(p,.025));const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
+            if(name){const sprite=makeLabel(name,d.color);const labelPos=geoPosition(p,.025);sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
           }
         } else geometry=lineGeometry(lines);
         if(geometry){
