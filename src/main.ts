@@ -139,7 +139,8 @@ function focusSearchedPlace() {
   const candidates=exactLabel.length?exactLabel:exactName.length?exactName:prefix.length?prefix:partial;
   if(!candidates.length){placeSearchStatus.textContent="没有找到该地点；可尝试中文名、英文名或别名";return;}
   const unique=candidates.filter((place,index,array)=>array.findIndex(other=>
-    Math.abs(other.latitude-place.latitude)<0.00001&&Math.abs(other.longitude-place.longitude)<0.00001
+    other.kind===place.kind && other.name===place.name && other.country===place.country &&
+    other.latitude===place.latitude && other.longitude===place.longitude
   )===index);
   if(unique.length>1){
     updatePlaceSuggestions();
