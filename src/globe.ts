@@ -67,7 +67,11 @@ float globalDemMeters(vec2 uv) {
 float regionalMask(float longitudeDegrees,float latitudeDegrees) {
   float inside = step(uRegionalBounds.x,longitudeDegrees) * step(longitudeDegrees,uRegionalBounds.y)
                * step(uRegionalBounds.z,latitudeDegrees) * step(latitudeDegrees,uRegionalBounds.w);
-  return inside * uHasRegionalElevation;
+  float edgeDistance=min(min(longitudeDegrees-uRegionalBounds.x,uRegionalBounds.y-longitudeDegrees),
+                         min(latitudeDegrees-uRegionalBounds.z,uRegionalBounds.w-latitudeDegrees));
+  float feather=max(max((uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x*4.0,
+                        (uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y*4.0),0.000001);
+  return smoothstep(0.0,feather,edgeDistance)*inside*uHasRegionalElevation;
 }
 float demMeters(float longitudeDegrees,float latitudeDegrees) {
   vec2 globalUv=vec2(
