@@ -140,7 +140,7 @@ function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  private camera = new THREE.PerspectiveCamera(34, 1, 0.005, 100);
   private globe = new THREE.Group();
   private mapEngine = new MapEngine();
   private vectorLayers!: VectorLayerManager;
@@ -203,7 +203,7 @@ export class GlobeView {
     this.globe.add(this.graticuleLines);
     this.scene.add(this.globe);
     this.vectorLayers = new VectorLayerManager(this.globe, this.mapEngine);
-    void this.vectorLayers.setVisible("coastline", true).catch(() => { /* Bundled vector layers are optional in development builds. */ });
+    void this.vectorLayers.setVisible("coastline", true).catch(error => { console.error("[Love of Humanity] Bundled coastline layer failed to load.", error); });
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
@@ -317,7 +317,7 @@ export class GlobeView {
       // toward the surface, never by morphing vertices into a flat projection.
       this.zoom = THREE.MathUtils.clamp(this.zoom - Math.sign(e.deltaY) * 0.075, 0, 1);
       this.material.uniforms.uZoom.value = this.zoom;
-      const minDistance = 1.34;
+      const minDistance = 1.30;
       this.camera.position.z = 4.65 * Math.pow(minDistance / 4.65, this.zoom);
       if (this.zoom > 0.78) this.loadDetailedBoundaries();
       this.camera.updateProjectionMatrix();
