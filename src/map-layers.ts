@@ -166,8 +166,9 @@ export class MapLayerRenderer {
       const data=await response.json() as Collection;
       if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
       const root=new THREE.Group();
-      const labels:{sprite:THREE.Sprite;priority:number;point:Position;minZoom:number}[]=[];
+      const labels:{text:string;priority:number;point:Position;minZoom:number}[]=[];
       const lineBuckets:Position[][][]=[[],[],[]];
+      const settlementBuckets:Position[][]=[[],[],[]];
       for(const feature of data.features){
         if(!feature?.geometry)continue;
         const lines:Position[][]=[],polygons:Position[][][]=[],points:Position[]=[];
@@ -177,17 +178,11 @@ export class MapLayerRenderer {
           const geometry=polygonGeometry(polygons);
           if(geometry){const mesh=new THREE.Mesh(geometry,this.materials.get(d.id)!);mesh.renderOrder=1;mesh.userData.minZoom=minZoom;root.add(mesh);}
         } else if(d.id==="settlements"){
+          const tier=minZoom>=.7?2:minZoom>=.35?1:0;
           for(const p of points.filter(valid)){
-            const position=geoPosition(p,.018);
-            const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
-            dot.position.set(position[0],position[1],position[2]);dot.userData.geo=p;dot.userData.kind="symbol";dot.userData.lift=.018;dot.userData.minZoom=minZoom;
-            const normal=new THREE.Vector3(position[0],position[1],position[2]).normalize();dot.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);root.add(dot);
+            settlementBuckets[tier].push(p);
             const name=labelText(feature.properties);
-            if(name){
-              const sprite=makeLabel(name,d.color),labelPos=geoPosition(p,.025);
-              sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=p;sprite.userData.lift=.025;sprite.userData.minZoom=minZoom;
-              labels.push({sprite,priority:100-minZoom*100,point:p,minZoom});
-            }
+            if(name)labels.push({text:name,priority:100-minZoom*100,point:p,minZoom});
           }
         } else if(lines.length){
           const tier=minZoom>=.7?2:minZoom>=.35?1:0;lineBuckets[tier].push(...lines);
@@ -203,12 +198,42 @@ export class MapLayerRenderer {
           root.add(object);
         }
       }
+      if(d.id==="settlements"){
+        const symbolGeometry=new THREE.CircleGeometry(.006,8);
+        const symbolMaterial=new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false});
+        const thresholds=[.04,.38,.72];
+        const dummy=new THREE.Object3D();
+        for(let tier=0;tier<settlementBuckets.length;tier++){
+          const bucket=settlementBuckets[tier];if(!bucket.length)continue;
+          const instances=new THREE.InstancedMesh(symbolGeometry,symbolMaterial,bucket.length);
+          for(let index=0;index<bucket.length;index++){
+            const p=bucket[index],position=geoPosition(p,.018);
+            dummy.position.set(position[0],position[1],position[2]);
+            dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(position[0],position[1],position[2]).normalize());
+            dummy.updateMatrix();instances.setMatrixAt(index,dummy.matrix);
+          }
+          instances.instanceMatrix.needsUpdate=true;
+          instances.userData.geoPoints=bucket;instances.userData.kind="instancedSymbols";instances.userData.minZoom=thresholds[tier];
+          root.add(instances);
+        }
+        symbolGeometry.dispose();
+        symbolMaterial.dispose();
+      }
       labels.sort((a,b)=>b.priority-a.priority);
-      const accepted:typeof labels=[];
+      const occupied=new Map<string,Position[]>();
       for(const item of labels){
-        const [lon,lat]=item.point;
-        if(accepted.some(a=>Math.abs(a.point[0]-lon)<5&&Math.abs(a.point[1]-lat)<3))continue;
-        accepted.push(item);root.add(item.sprite);
+        const [lon,lat]=item.point,gx=Math.floor((lon+180)/5),gy=Math.floor((lat+90)/3);
+        let collision=false;
+        for(let dx=-1;dx<=1&&!collision;dx++)for(let dy=-1;dy<=1&&!collision;dy++){
+          for(const p of occupied.get(`${gx+dx}:${gy+dy}`)??[]){
+            if(Math.abs(p[0]-lon)<5&&Math.abs(p[1]-lat)<3){collision=true;break;}
+          }
+        }
+        if(collision)continue;
+        const key=`${gx}:${gy}`,bucket=occupied.get(key)??[];bucket.push(item.point);occupied.set(key,bucket);
+        const sprite=makeLabel(item.text,d.color),labelPos=geoPosition(item.point,.025);
+        sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=item.point;sprite.userData.lift=.025;sprite.userData.minZoom=item.minZoom;
+        root.add(sprite);
       }
       if(root.children.length){
         this.objects.set(d.id,root);this.group.add(root);this.loaded.add(d.id);this.applyZoom();
@@ -219,14 +244,20 @@ export class MapLayerRenderer {
     const blend=THREE.MathUtils.clamp(value,0,1);
     for(const material of this.materials.values())material.uniforms.uMapBlend.value=blend;
     for(const root of this.objects.values())root.traverse(child=>{
+      const points=child.userData.geoPoints as Position[]|undefined;
+      if(points&&child instanceof THREE.InstancedMesh){
+        const dummy=new THREE.Object3D(),flatRotation=new THREE.Quaternion();
+        for(let index=0;index<points.length;index++){
+          const geo=points[index],sphere=geoPosition(geo,.018),flat=[(-geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
+          dummy.position.set(THREE.MathUtils.lerp(sphere[0],flat[0],blend),THREE.MathUtils.lerp(sphere[1],flat[1],blend),THREE.MathUtils.lerp(sphere[2],flat[2],blend));
+          dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(sphere[0],sphere[1],sphere[2]).normalize());
+          dummy.quaternion.slerp(flatRotation,blend);dummy.updateMatrix();child.setMatrixAt(index,dummy.matrix);
+        }
+        child.instanceMatrix.needsUpdate=true;return;
+      }
       const geo=child.userData.geo as Position|undefined;if(!geo)return;
       const sphere=geoPosition(geo,Number(child.userData.lift??.025)),flat=[(-geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
-      child.position.set(
-        THREE.MathUtils.lerp(sphere[0],flat[0],blend),
-        THREE.MathUtils.lerp(sphere[1],flat[1],blend),
-        THREE.MathUtils.lerp(sphere[2],flat[2],blend)
-      );
-      if(child.userData.kind==="symbol")child.quaternion.slerp(new THREE.Quaternion(),blend);
+      child.position.set(THREE.MathUtils.lerp(sphere[0],flat[0],blend),THREE.MathUtils.lerp(sphere[1],flat[1],blend),THREE.MathUtils.lerp(sphere[2],flat[2],blend));
     });
   }
   setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
