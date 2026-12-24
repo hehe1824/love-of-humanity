@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Validate the generated offline map pack before it is bundled."""
+import gzip
 import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "public" / "data" / "map"
@@ -101,6 +103,75 @@ def validate_regional_dem():
     print(f"Regional DEM packs valid: {len(region_names)} region(s), {total_tiles} tile(s)")
 
 
+def geonames_shard_for_initial(initial):
+    return ((ord(initial[0]) * 2654435761) & 0xFFFFFFFF) >> 24
+
+
+def validate_geonames_shards():
+    folder = ROOT / "geonames"
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise SystemExit("Missing on-demand GeoNames shard manifest")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (manifest.get("dataset") != "GeoNames offline gazetteer"
+            or manifest.get("shard_count") != 256
+            or manifest.get("shard_algorithm") != "multiplicative-hash-v1"
+            or not isinstance(manifest.get("generated_records"), int)
+            or not isinstance(manifest.get("shards"), list)
+            or len(manifest["shards"]) != 256):
+        raise SystemExit("GeoNames shard manifest metadata is invalid")
+    seen_ids = set()
+    total_memberships = 0
+    for shard in manifest["shards"]:
+        shard_id = shard.get("id")
+        filename = shard.get("file")
+        if type(shard_id) is not int or not 0 <= shard_id < 256 or shard_id in seen_ids:
+            raise SystemExit(f"Invalid or duplicate GeoNames shard id: {shard_id}")
+        seen_ids.add(shard_id)
+        if not isinstance(filename, str) or re.fullmatch(r"shard-[0-9a-f]{2}\\.json\\.gz", filename) is None:
+            raise SystemExit(f"Invalid GeoNames shard filename: {filename}")
+        path = folder / filename
+        if not path.is_file() or type(shard.get("bytes")) is not int or path.stat().st_size != shard["bytes"]:
+            raise SystemExit(f"Missing or size-mismatched GeoNames shard: {path}")
+        if type(shard.get("records")) is not int or shard["records"] < 0:
+            raise SystemExit(f"Invalid record count in GeoNames shard: {filename}")
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as stream:
+                data = json.load(stream)
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            raise SystemExit(f"GeoNames shard cannot be decoded: {filename}: {error}") from error
+        features = data.get("features") if isinstance(data, dict) else None
+        if not isinstance(features, list) or len(features) != shard["records"]:
+            raise SystemExit(f"GeoNames shard record count mismatch: {filename}")
+        ids = set()
+        for item in features:
+            if not isinstance(item, dict) or type(item.get("id")) is not int or not isinstance(item.get("n"), str) or not item["n"]:
+                raise SystemExit(f"Malformed GeoNames record in {filename}")
+            if item["id"] in ids:
+                raise SystemExit(f"Duplicate GeoNames record id in {filename}: {item['id']}")
+            ids.add(item["id"])
+            lat, lon = item.get("lat"), item.get("lon")
+            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise SystemExit(f"Invalid GeoNames coordinates in {filename}")
+            terms = [item["n"], *(item.get("a") or []), item.get("c", "")]
+            initials = set()
+            for term in terms:
+                if not isinstance(term, str):
+                    continue
+                normalized = unicodedata.normalize("NFKC", term).casefold().strip()
+                if normalized:
+                    initials.add(normalized[0])
+                    initials.update(token[0] for token in re.split(r"[^\\w]+", normalized) if token)
+            if shard_id not in {geonames_shard_for_initial(initial) for initial in initials}:
+                raise SystemExit(f"GeoNames record is stored in the wrong search shard: {filename}/{item['id']}")
+        total_memberships += len(features)
+    if seen_ids != set(range(256)):
+        raise SystemExit("GeoNames shard manifest does not cover all 256 shard ids")
+    if total_memberships < manifest["generated_records"]:
+        raise SystemExit("GeoNames shards contain fewer memberships than source records")
+    print(f"GeoNames shards valid: {manifest['generated_records']:,} source places across {total_memberships:,} searchable shard entries")
+
+
 def main():
     folder = ROOT / "layers"
     counts = {}
@@ -167,6 +238,7 @@ def main():
     if attractions.stat().st_size > 2 * 1024 * 1024:
         raise SystemExit("Global curated attraction index exceeds the 2 MiB bundle budget")
     print(f"Offline attraction index valid: {len(poi['features'])} attractions")
+    validate_geonames_shards()
     manifest_path = ROOT / "manifest.json"
     if not manifest_path.is_file():
         raise SystemExit("Missing map data provenance manifest")
