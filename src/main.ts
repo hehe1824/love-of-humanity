@@ -13,7 +13,7 @@ import type { MapLayerId } from "./map-layers";
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
-interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; category?:string; kind:"city"|"attraction"; }
+interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; category?:string; kind:"city"|"attraction"|"geonames"; searchText?:string; }
 let searchablePlaces:SearchPlace[]=[];
 const placeInput=byId<HTMLInputElement>("place-query");
 const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
@@ -34,9 +34,18 @@ async function loadPlaceIndex() {
     return response.json();
   };
   try {
-    const [settlementResult,attractionResult]=await Promise.allSettled([
+    const loadGeoNames=async()=>{
+      const response=await fetch("/data/map/geonames-index.json.gz");
+      if(!response.ok)throw new Error("GeoNames index unavailable: "+response.status);
+      if(typeof DecompressionStream==="undefined")throw new Error("This WebView does not support gzip decompression");
+      const stream=response.body?.pipeThrough(new DecompressionStream("gzip"));
+      if(!stream)throw new Error("GeoNames index stream unavailable");
+      return await new Response(stream).json() as {features?:Array<{id:number;n:string;a?:string[];c?:string;lat:number;lon:number;fc:string;ft:string}>};
+    };
+    const [settlementResult,attractionResult,geoNamesResult]=await Promise.allSettled([
       loadJson("/data/map/layers/settlements.geojson"),
-      loadJson("/data/map/attractions.json")
+      loadJson("/data/map/attractions.json"),
+      loadGeoNames()
     ]);
     const places:SearchPlace[]=[];
     if(settlementResult.status==="fulfilled"){
@@ -68,10 +77,23 @@ async function loadPlaceIndex() {
         places.push({name:english||name,country,latitude,longitude,label:`景点 · ${name}${country?` — ${country}`:""}`,aliases:[name,...(english?[english]:[]),...aliases,...contextualAliases],category,kind:"attraction"});
       }
     }
+    if(geoNamesResult.status==="fulfilled"){
+      for(const item of geoNamesResult.value.features??[]){
+        if(!item.n||!Number.isFinite(item.lat)||!Number.isFinite(item.lon))continue;
+        const aliases=Array.isArray(item.a)?item.a:[];
+        const country=item.c??"";
+        const label=item.n+(country?" — "+country:"");
+        places.push({name:item.n,country,latitude:item.lat,longitude:item.lon,label,aliases,category:item.fc+"."+item.ft,kind:"geonames"});
+      }
+    }
+    for(const place of places){
+      place.searchText=normalizePlaceQuery([place.label,place.name,...place.aliases].join("\u0000"));
+    }
     searchablePlaces=places;
     const attractionCount=places.filter(place=>place.kind==="attraction").length;
-    placeSearchStatus.textContent=`离线索引：${places.length.toLocaleString()} 个地点（含 ${attractionCount} 个景点）`;
-    if(settlementResult.status==="rejected"&&attractionResult.status==="rejected")throw settlementResult.reason;
+    const geoNamesCount=places.filter(place=>place.kind==="geonames").length;
+    placeSearchStatus.textContent="离线索引："+places.length.toLocaleString()+" 个地点（GeoNames "+geoNamesCount.toLocaleString()+"，精选景点 "+attractionCount+"）";
+    if(settlementResult.status==="rejected"&&attractionResult.status==="rejected"&&geoNamesResult.status==="rejected")throw settlementResult.reason;
   } catch(error) {
     placeSearchStatus.textContent="离线地点索引暂不可用";
     console.warn("Place search index failed to load",error);
@@ -86,11 +108,7 @@ function updatePlaceSuggestions() {
   const query=normalizePlaceQuery(placeInput.value);
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
-  const matches=searchablePlaces.filter(place=>
-    normalizePlaceQuery(place.label).includes(query)||
-    normalizePlaceQuery(place.name).includes(query)||
-    place.aliases.some(alias=>normalizePlaceQuery(alias).includes(query))
-  ).slice(0,24);
+  const matches=searchablePlaces.filter(place=>place.searchText?.includes(query)).slice(0,24);
   for(const place of matches){
     const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
   }
@@ -103,8 +121,8 @@ function focusSearchedPlace() {
   const matches=(predicate:(place:SearchPlace)=>boolean)=>searchablePlaces.filter(predicate);
   const exactLabel=matches(item=>normalizePlaceQuery(item.label)===query);
   const exactName=matches(item=>normalizePlaceQuery(item.name)===query||item.aliases.some(alias=>normalizePlaceQuery(alias)===query));
-  const prefix=matches(item=>normalizePlaceQuery(item.name).startsWith(query)||item.aliases.some(alias=>normalizePlaceQuery(alias).startsWith(query)));
-  const partial=matches(item=>normalizePlaceQuery(item.label).includes(query)||normalizePlaceQuery(item.name).includes(query)||item.aliases.some(alias=>normalizePlaceQuery(alias).includes(query)));
+  const prefix=matches(item=>item.searchText?.split("\u0000").some(term=>term.startsWith(query))??false);
+  const partial=matches(item=>item.searchText?.includes(query)??false);
   const candidates=exactLabel.length?exactLabel:exactName.length?exactName:prefix.length?prefix:partial;
   if(!candidates.length){placeSearchStatus.textContent="没有找到该地点；可尝试中文名、英文名或别名";return;}
   const unique=candidates.filter((place,index,array)=>array.findIndex(other=>
