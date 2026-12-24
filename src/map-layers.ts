@@ -99,8 +99,8 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
   if(id==="railways")return .42;
   if(id==="boundaries")return /(admin-1|province|state)/.test(cls)? .48 : 0;
   if(id==="settlements") {
-    const rank=Number(props?.scalerank??props?.rank??props?.labelrank??99);
-    const pop=Number(props?.pop_max??props?.population??0);
+    const rank=Number(property(props,"scalerank","rank","labelrank")??99);
+    const pop=Number(property(props,"pop_max","population")??0);
     if(rank<=4||pop>=500000||/capital/.test(cls))return .04;
     if(rank<=7||pop>=100000)return .38;
     return .72;
@@ -113,7 +113,7 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
 
 }
 function labelText(props:Record<string,string|number|boolean|null>|undefined):string {
-  const raw=props?.name_en??props?.name??props?.nameascii??props?.NAME;
+  const raw=property(props,"name_en","name","nameascii","NAME");
   return typeof raw==="string"?raw.trim():"";
 }
 function makeLabel(text:string,color:number):THREE.Sprite {
