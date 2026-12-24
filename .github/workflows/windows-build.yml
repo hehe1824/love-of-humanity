@@ -16,6 +16,9 @@ permissions:
 
 jobs:
   build:
+    # Performance-only PRs use the lightweight code-validation workflow;
+    # do not regenerate offline map assets or DEMs for those changes.
+    if: ${{ !startsWith(github.head_ref, 'perf/') }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
