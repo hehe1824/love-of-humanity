@@ -613,14 +613,17 @@ mod win {
             explorer_pid,
             layout_flags,
         } = view_metadata_allow_arrangement(&view, hwnd)?;
-        if explorer_pid != journal.explorer_pid
-            || view_mode != journal.view_mode
+        if view_mode != journal.view_mode
             || spacing != journal.spacing
             || view_size != journal.view_size
             || layout_flags != journal.layout_flags
         {
-            return Err("Explorer restarted or the desktop view/grid changed. Automatic restoration was stopped to avoid overwriting a newer layout. The undo journal was preserved.".into());
+            return Err("The desktop view or icon grid changed. Automatic restoration was stopped to avoid overwriting a newer layout; the undo journal was preserved.".into());
         }
+        // Explorer PID changes are expected after a shell restart. The stable
+        // PIDL plus exact applied-position checks below are the actual safety
+        // gate, so a same-layout Explorer restart can recover the transaction.
+        let explorer_restarted = explorer_pid != journal.explorer_pid;
         let position_is_valid = |position: &[i32; 2]| {
             position[0] >= 0
                 && position[1] >= 0
@@ -640,6 +643,7 @@ mod win {
 
         let current = enumerate(&view)?;
         let mut eligible = Vec::new();
+        let mut remaining_entries = Vec::new();
         let mut skipped = 0usize;
 
         for entry in &journal.entries {
@@ -657,8 +661,11 @@ mod win {
                             x: entry.original[0],
                             y: entry.original[1],
                         },
+                        entry.clone(),
                     ));
                 }
+                // A renamed, deleted or manually moved item is no longer
+                // eligible for automatic restoration; never overwrite it.
                 _ => skipped += 1,
             }
         }
@@ -672,7 +679,7 @@ mod win {
             .collect();
         let mut selected = Vec::new();
         let mut destinations = Vec::new();
-        for (index, destination) in eligible {
+        for (index, destination, entry) in eligible {
             let current_point = (current[index].point.x, current[index].point.y);
             if let Some(slot) = occupied.iter().position(|point| *point == current_point) {
                 occupied.remove(slot);
@@ -685,6 +692,7 @@ mod win {
             });
             if collides {
                 skipped += 1;
+                remaining_entries.push(entry);
                 occupied.push(current_point);
             } else {
                 selected.push(&current[index]);
@@ -709,14 +717,33 @@ mod win {
             return Err("Explorer did not confirm every restoration. The undo journal was preserved so the operation can be retried safely.".into());
         }
 
-        fs::remove_file(&path).map_err(|e| {
-            format!("Icons were restored, but the undo journal could not be removed: {e}")
-        })?;
+        if remaining_entries.is_empty() {
+            fs::remove_file(&path).map_err(|e| {
+                format!("Icons were restored, but the undo journal could not be removed: {e}")
+            })?;
+        } else {
+            let mut updated_journal = journal.clone();
+            updated_journal.entries = remaining_entries;
+            let serialized = serde_json::to_vec_pretty(&updated_journal)
+                .map_err(|e| format!("Cannot update remaining icon-layout undo entries: {e}"))?;
+            fs::write(&path, serialized)
+                .map_err(|e| format!("Icons were partly restored, but remaining undo entries could not be saved: {e}"))?;
+        }
+        let restart_note = if explorer_restarted {
+            "Explorer restarted; matching items were checked by stable ID and exact applied position. "
+        } else {
+            ""
+        };
+        let deferred = if remaining_entries.is_empty() {
+            String::new()
+        } else {
+            format!(" {} still-blocked icon(s) remain in the undo journal for a later retry.", remaining_entries.len())
+        };
         Ok(IconLayoutReport {
             moved: 0,
             restored: selected.len(),
             skipped,
-            message: format!("Restored {} icon(s); skipped {} changed, renamed, missing, or newly blocked icon(s).", selected.len(), skipped),
+            message: format!("{restart_note}Restored {} icon(s); skipped {} changed, renamed, missing or blocked icon(s).{deferred}", selected.len(), skipped),
         })
     }
 
@@ -742,6 +769,11 @@ mod win {
                 .map_err(|e| format!("Cannot read desktop view bounds: {e}"))?;
             let mut process_id = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut process_id));
+            if spacing.x <= 0 || spacing.y <= 0 || spacing.x > 1024 || spacing.y > 1024
+                || process_id == 0 || client.right <= client.left || client.bottom <= client.top
+            {
+                return Err("Explorer returned invalid desktop grid, bounds or process metadata.".into());
+            }
             Ok(ViewMetadata {
                 view_mode,
                 spacing: [spacing.x, spacing.y],
