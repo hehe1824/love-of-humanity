@@ -79,7 +79,7 @@ export class RegionalDemLoader {
     return this.manifestPromise;
   }
 
-  async loadForLocation(latitude:number,longitude:number):Promise<LoadedRegionalDem|null> {
+  async loadForLocation(latitude:number,longitude:number,maxTextureSize=MAX_TEXTURE_EDGE):Promise<LoadedRegionalDem|null> {
     const manifest=await this.loadManifest();
     if(!manifest)return null;
     const longitudeCandidates=longitude===-180?[-180,180]:[longitude];
@@ -88,6 +88,10 @@ export class RegionalDemLoader {
       return longitudeCandidates.some(lon=>lon>=b.west&&lon<=b.east)&&latitude>=b.south&&latitude<=b.north;
     });
     if(!region)return null;
+    const [regionWidth,regionHeight]=region.dimensions;
+    if(regionWidth>maxTextureSize||regionHeight>maxTextureSize){
+      throw new Error("Regional DEM exceeds this GPU's maximum texture size: "+region.name);
+    }
     const pending=this.pending.get(region.name);
     if(pending)return pending;
     const task=this.loadRegion(region);
