@@ -169,7 +169,9 @@ export class MapLayerRenderer {
   private occupiedLabels=new Map<string,Position[]>();
   private settlementLabelCount=0;
   private labelBuildTimer:number|undefined;
-  private zoom=0;
+  // Start below the valid zoom range so the first setZoom(0) performs
+  // initial threshold loading instead of being treated as a redundant update.
+  private zoom=-1;
   private disposed=false;
   constructor(private globe:THREE.Group) {
     this.group.name="geographic-overlays";this.globe.add(this.group);
