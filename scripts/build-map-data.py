@@ -15,8 +15,8 @@ OUT = ROOT / "public" / "data" / "map" / "layers"
 TAG = "v5.1.2"
 BASE = f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{TAG}/geojson/"
 SOURCES = {
-    "water": ["ne_110m_lakes.geojson"],
-    "rivers": ["ne_110m_rivers_lake_centerlines.geojson"],
+    "water": ["ne_110m_lakes.geojson", "ne_110m_rivers_lake_centerlines.geojson"],
+    "coastlines": ["ne_10m_coastline.geojson"],
     "boundaries": ["ne_110m_admin_0_boundary_lines_land.geojson",
                    "ne_110m_admin_1_states_provinces_lines.geojson"],
     "roads": ["ne_10m_roads.geojson"],
@@ -80,7 +80,7 @@ def main() -> None:
         "layers": {},
         "notes": [
             "Global base is generalized for offline overview use.",
-            "Global roads retain major classes only; local streets and local waterways require optional regional OSM packs.",
+            "Global roads retain major classes only; small waterways are intentionally omitted.",
             "Administrative boundaries preserve source feature properties; disputed boundaries are not independently adjudicated."
         ]
     }
