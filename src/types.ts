@@ -9,6 +9,10 @@ export interface KnowledgeItem {
   subject: Subject;
   title: string;
   body: string;
+  /** Short, curriculum-safe quotation or famous line shown as the card's lead. */
+  excerpt?: string;
+  /** Explains why this work is linked to the selected map place. */
+  placeRelation?: "描写对象" | "创作地" | "传统关联地" | "叙事场景" | "行旅路线";
   /** Human-readable geographic context; omitted for concepts without a meaningful place. */
   location?: { latitude: number; longitude: number; label: string };
   /** Search phrase resolved against the offline map feature index. */
