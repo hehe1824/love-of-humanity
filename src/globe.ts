@@ -354,12 +354,13 @@ export class GlobeView {
     const latitude=THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(this.targetRotation.y),-90,90);
     const longitude=((THREE.MathUtils.radToDeg(this.targetRotation.x)+180)%360+360)%360-180;
     const contains=(bounds:RegionalDemBounds,lat:number,lon:number)=>
-      lon>=bounds.west&&lon<=bounds.east&&lat>=bounds.south&&lat<=bounds.north;
+      (lon>=bounds.west&&lon<=bounds.east||(lon===-180&&bounds.east===180))&&
+      lat>=bounds.south&&lat<=bounds.north;
     if(this.regionalBounds&&contains(this.regionalBounds,latitude,longitude))return;
     if(this.regionalBounds)this.clearRegionalDem();
     if(this.regionalCheckPending)return;
-    if(this.lastRegionalCheck&&Math.abs(latitude-this.lastRegionalCheck.latitude)<0.25&&
-       Math.abs(longitude-this.lastRegionalCheck.longitude)<0.25)return;
+    if(this.lastRegionalCheck&&Math.abs(latitude-this.lastRegionalCheck.latitude)<0.05&&
+       Math.abs(longitude-this.lastRegionalCheck.longitude)<0.05)return;
     this.lastRegionalCheck={latitude,longitude};
     const request=++this.regionalRequestId;
     this.regionalPendingId=request;
