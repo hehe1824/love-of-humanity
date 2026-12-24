@@ -29,9 +29,14 @@ function showKnowledge() {
   const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
   if (mapResult) {
     globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
+    const primaryFeature=mapResult.features[0];
+    if(primaryFeature?.geometry.type==="Point") globe.setMarker(mapResult.focus[1],mapResult.focus[0]);
+    else globe.clearMarker();
   } else if (item.location) {
     globe.setTarget(item.location.latitude,item.location.longitude);
+    globe.setMarker(item.location.latitude,item.location.longitude);
   } else {
+    globe.clearMarker();
     globe.setTarget(0,0);
   }
 
