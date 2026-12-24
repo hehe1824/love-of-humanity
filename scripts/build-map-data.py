@@ -21,7 +21,7 @@ SOURCES = {
                    "ne_110m_admin_1_states_provinces_lines.geojson"],
     "roads": ["ne_10m_roads.geojson"],
     "railways": ["ne_10m_railroads.geojson"],
-    "settlements": ["ne_50m_populated_places.geojson"],
+    "settlements": ["ne_10m_populated_places_simple.geojson"],
 }
 MAJOR_ROADS = {"Major Highway", "Secondary Highway", "Road", "Beltway", "Major Road"}
 def fetch(name: str) -> dict:
