@@ -717,7 +717,8 @@ mod win {
             return Err("Explorer did not confirm every restoration. The undo journal was preserved so the operation can be retried safely.".into());
         }
 
-        if remaining_entries.is_empty() {
+        let deferred_count = remaining_entries.len();
+        if deferred_count == 0 {
             fs::remove_file(&path).map_err(|e| {
                 format!("Icons were restored, but the undo journal could not be removed: {e}")
             })?;
@@ -734,10 +735,10 @@ mod win {
         } else {
             ""
         };
-        let deferred = if remaining_entries.is_empty() {
+        let deferred = if deferred_count == 0 {
             String::new()
         } else {
-            format!(" {} still-blocked icon(s) remain in the undo journal for a later retry.", remaining_entries.len())
+            format!(" {deferred_count} still-blocked icon(s) remain in the undo journal for a later retry.")
         };
         Ok(IconLayoutReport {
             moved: 0,
