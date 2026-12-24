@@ -6,6 +6,8 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 
 ## Subject priorities
 
+The first content release is literature-only. Its primary display unit is a short poem excerpt or famous literary line, followed by concise context and a direct map jump to a strongly associated place. Geography and history records remain future content phases; they should not dilute the literature-first rotation.
+
 1. Chinese literature and poetry: classical/modern works, author and era, imagery, structure, rhetoric, emotional development, historical-literary context, and exam-style reading skills.
 2. Geography: distinctive landforms, ocean currents, climate regions, ecosystems, resources, and representative locations.
 3. History: events, people, routes, battle regions, capitals, and changes in political geography.
@@ -21,6 +23,15 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 - `sourceNotes`: sources used to verify curriculum framing or factual claims.
 - `mapQuery`: optional lookup phrase for the offline gazetteer.
 - `location`: optional human-readable fallback. Do not force a coordinate onto abstract concepts.
+
+## Literary place-link rules
+
+- Each literature card should show a short quotation/excerpt first, then a concise explanation.
+- Every mapped literary record must state the relationship: depicted place, composition place, narrative setting, traditional association, or journey/route.
+- Prefer a strongly evidenced real place over a loose symbolic association. Do not force-map a line whose location is generic or uncertain.
+- Distinguish the author's writing location from the place depicted in the work.
+- Mark traditional identifications and disputed sites as such; do not present them as proven exact locations.
+- When the map record is a point, move the globe to it and show a surface marker. Routes and regions must retain their actual geometry and must not be described as visible until the renderer draws them.
 
 ## Geospatial rules
 
