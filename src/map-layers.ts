@@ -168,6 +168,7 @@ export class MapLayerRenderer {
   private settlementLabelCursor=0;
   private occupiedLabels=new Map<string,Position[]>();
   private settlementLabelCount=0;
+  private labelBuildTimer:number|undefined;
   private zoom=0;
   private disposed=false;
   constructor(private globe:THREE.Group) {
@@ -275,16 +276,18 @@ export class MapLayerRenderer {
     }
     finally{
       this.loading.delete(d.id);
-      releaseMapLayerData(d.file);
-    }
-  }
-  private buildSettlementLabelsForZoom():void {
+   private buildSettlementLabelsForZoom():void {
     if(this.disposed||this.visible.get("settlements")===false||!this.settlementRoot)return;
     const maxLabels=1200;
-    while(this.settlementLabelCursor<this.settlementLabels.length&&this.settlementLabelCount<maxLabels){
+    // Canvas texture creation is relatively expensive. Build a small batch per
+    // task instead of creating hundreds of sprites in one animation frame.
+    let processed=0;
+    const batchSize=24;
+    while(this.settlementLabelCursor<this.settlementLabels.length&&this.settlementLabelCount<maxLabels&&processed<batchSize){
       const item=this.settlementLabels[this.settlementLabelCursor];
       if(item.minZoom>this.zoom)break;
       this.settlementLabelCursor++;
+      processed++;
       const [lon,lat]=item.point,gx=Math.floor((lon+180)/5),gy=Math.floor((lat+90)/3);
       let collision=false;
       for(let dx=-1;dx<=1&&!collision;dx++)for(let dy=-1;dy<=1&&!collision;dy++){
@@ -302,6 +305,14 @@ export class MapLayerRenderer {
       sprite.userData.geo=item.point;sprite.userData.lift=.004;sprite.userData.minZoom=item.minZoom;
       this.settlementRoot.add(sprite);
       this.settlementLabelCount++;
+    }
+    const hasEligibleLabels=this.settlementLabelCursor<this.settlementLabels.length&&
+      this.settlementLabelCount<maxLabels&&this.settlementLabels[this.settlementLabelCursor].minZoom<=this.zoom;
+    if(hasEligibleLabels&&this.labelBuildTimer===undefined){
+      this.labelBuildTimer=window.setTimeout(()=>{
+        this.labelBuildTimer=undefined;
+        this.buildSettlementLabelsForZoom();
+      },16);
     }
   }
 
@@ -344,6 +355,7 @@ export class MapLayerRenderer {
   isLayerLoaded(id:MapLayerId):boolean{return this.loaded.has(id);}
   dispose():void{
     if(this.disposed)return;this.disposed=true;
+    if(this.labelBuildTimer!==undefined){window.clearTimeout(this.labelBuildTimer);this.labelBuildTimer=undefined;}
     this.group.traverse(child=>{
       const renderable=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};
       renderable.geometry?.dispose();
