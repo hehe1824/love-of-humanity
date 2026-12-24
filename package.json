@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "prepare:map-data": "python -m pip install numpy netCDF4 && python scripts/build-attractions.py && python scripts/build-geonames.py && python scripts/build-map-data.py && python scripts/build-dem.py && python scripts/validate-map-data.py",
-    "prepare:geonames": "python scripts/build-geonames.py"
+    "prepare:geonames": "python scripts/build-geonames.py",
+    "prepare:dem-regions": "python scripts/build-dem-regions.py --regions scripts/dem-regions.example.json",
+    "test:dem-regions": "python scripts/test-dem-regions.py"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
