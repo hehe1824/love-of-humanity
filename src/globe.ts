@@ -39,26 +39,21 @@ uniform float uZoom;
 uniform sampler2D uElevationMap;
 uniform float uHasElevation;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
-float noise(vec3 p) {
-  vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
-}
 void main() {
-  vec3 sphereCoord = normalize(vPosition);
-  vec3 mapCoord = vec3(vUv.x * 5.8, vUv.y * 2.9, 0.0);
-  vec3 coord = mix(sphereCoord * 5.0, mapCoord, smoothstep(0.28, 0.82, uZoom));
-  float broad = noise(coord * vec3(1.0, 1.25, 1.0));
-  float detail = noise(coord * 4.7 + vec3(3.1, 1.7, 0.0));
-  float proceduralHeight = broad * 0.72 + detail * 0.28;
   vec2 measuredSample = texture2D(uElevationMap, vUv).rg;
-  float measuredHeight = measuredSample.r;
-  float height = mix(proceduralHeight, measuredHeight, uHasElevation * measuredSample.g);
-  float contourA = abs(fract(height * 12.0) - 0.5);
-  float contourB = abs(fract(height * 34.0) - 0.5);
-  float contour = 1.0 - smoothstep(0.025, 0.075, contourA);
-  float fineContour = 1.0 - smoothstep(0.012, 0.035, contourB);
+  float hasMeasuredElevation = step(0.5, uHasElevation) * step(0.5, measuredSample.g);
+
+  // ETOPO R stores elevation normalized from -11,000 m to +9,000 m.
+  // Never synthesize contours from procedural noise: no data means no contours.
+  float elevationMeters = measuredSample.r * 20000.0 - 11000.0;
+  float height = mix(0.5, measuredSample.r, hasMeasuredElevation);
+
+  float majorDistance = abs(fract(elevationMeters / 1000.0 + 0.5) - 0.5);
+  float minorDistance = abs(fract(elevationMeters / 200.0 + 0.5) - 0.5);
+  float majorWidth = max(fwidth(elevationMeters) / 1000.0 * 0.8, 0.012);
+  float minorWidth = max(fwidth(elevationMeters) / 200.0 * 0.65, 0.009);
+  float contour = (1.0 - smoothstep(majorWidth, majorWidth * 2.0, majorDistance)) * hasMeasuredElevation;
+  float fineContour = (1.0 - smoothstep(minorWidth, minorWidth * 2.0, minorDistance)) * hasMeasuredElevation;
 
   vec3 snow = vec3(0.965, 0.978, 0.985);
   vec3 ice = vec3(0.790, 0.855, 0.910);
@@ -70,8 +65,9 @@ void main() {
   vec3 color = mix(deepBlue, paleBlue, elevation);
   color = mix(color, ice, smoothstep(0.48, 0.88, height));
   color = mix(color, snow, smoothstep(0.76, 0.98, height));
-  color = mix(color, snow, contour * 0.52);
-  color = mix(color, vec3(0.92, 0.96, 0.985), fineContour * 0.20);
+  color = mix(color, snow, contour * 0.42);
+  color = mix(color, vec3(0.92, 0.96, 0.985), fineContour * 0.16);
+  color = mix(vec3(0.78, 0.85, 0.92), color, hasMeasuredElevation);
 
   vec3 normal = normalize(vNormal);
   float diffuse = 0.78 + 0.22 * max(dot(normal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
