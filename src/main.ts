@@ -37,12 +37,13 @@ function showKnowledge() {
 
   byId("card-subject").textContent=item.subject;
   byId("card-title").textContent=item.title;
-  byId("card-body").textContent=item.body;
+  byId("card-body").textContent=item.excerpt ? `“${item.excerpt}”\\n\\n${item.body}` : item.body;
   byId("card-meta").textContent=item.context;
   byId("scene-title").textContent=mapResult?.label ?? item.location?.label ?? "A concept without a fixed location";
   byId("scene-subtitle").textContent=[
+    ...(item.placeRelation ? [item.placeRelation] : []),
     ...item.tags,
-    ...(mapResult ? [`Map index · ${mapResult.features.length} matched feature(s)`] : [])
+    ...(mapResult ? [`文学地点 · ${mapResult.label}`] : [])
   ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
   const card=byId("knowledge-card");
