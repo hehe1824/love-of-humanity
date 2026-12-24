@@ -225,7 +225,7 @@ export class GlobeView {
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
-      this.zoom=THREE.MathUtils.clamp(this.zoom+Math.sign(e.deltaY)*0.075,0,1);
+      this.zoom=THREE.MathUtils.clamp(this.zoom-Math.sign(e.deltaY)*0.075,0,1);
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
