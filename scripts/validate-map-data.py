@@ -71,7 +71,11 @@ def main():
     if "胡夫金字塔" in by_name["吉萨金字塔群"]["aliases"]:
         raise SystemExit("Khufu Pyramid must not be an alias of the entire Giza complex")
     black_beach = by_name["雷尼斯黑沙滩"]
-    if black_beach.get("wikidata_id") != "Q115641739" or not {"冰岛黑沙滩", "Reynisfjara"}.issubset(set(black_beach["aliases"])):
+    black_beach_aliases = {alias.casefold() for alias in black_beach["aliases"]}
+    black_beach_english = str(black_beach.get("name_en", "")).casefold()
+    if (black_beach.get("wikidata_id") != "Q115641739"
+            or "冰岛黑沙滩" not in black_beach["aliases"]
+            or ("reynisfjara" not in black_beach_aliases and black_beach_english != "reynisfjara")):
         raise SystemExit("Reynisfjara must support Chinese descriptive and English-name search")
     great_barrier = by_name["大堡礁"]
     if great_barrier.get("wikidata_id") != "Q7343" or great_barrier.get("category") != "reef" or not {"Great Barrier Reef", "澳大利亚珊瑚礁"}.issubset(set(great_barrier["aliases"])):
