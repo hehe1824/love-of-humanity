@@ -12,6 +12,21 @@ type Geometry =
   | { type: "GeometryCollection"; geometries: Geometry[] };
 interface Feature { type: "Feature"; geometry: Geometry | null; properties?: Record<string, string | number | boolean | null> }
 interface Collection { type: "FeatureCollection"; features: Feature[] }
+
+const geoJsonCache=new Map<string,Promise<Collection>>();
+export function loadMapLayerData(file:string):Promise<Collection> {
+  const existing=geoJsonCache.get(file);
+  if(existing)return existing;
+  const pending=fetch(`/data/map/layers/${encodeURIComponent(file)}`).then(async response=>{
+    if(!response.ok)throw new Error("Map layer HTTP "+response.status+": "+file);
+    return await response.json() as Collection;
+  }).catch(error=>{
+    geoJsonCache.delete(file);
+    throw error;
+  });
+  geoJsonCache.set(file,pending);
+  return pending;
+}
 interface Definition { id: MapLayerId; file: string; color: number; opacity: number; minZoom: number; maxZoom: number; }
 const DEFINITIONS: Definition[] = [
   { id: "water", file: "water.geojson", color: 0x3f91c8, opacity: .94, minZoom: 0, maxZoom: 1 },
@@ -172,13 +187,13 @@ export class MapLayerRenderer {
     if(this.disposed||this.loaded.has(d.id)||this.loading.has(d.id)||this.failed.has(d.id))return;
     this.loading.add(d.id);
     try{
-      const response=await fetch(`/data/map/layers/${d.file}`);
-      if(!response.ok){
+      let data:Collection;
+      try{data=await loadMapLayerData(d.file);}
+      catch(error){
         this.failed.add(d.id);
-        console.warn(`Map layer ${d.id} unavailable: HTTP ${response.status}`);
+        console.warn(`Map layer ${d.id} unavailable`,error);
         return;
       }
-      const data=await response.json() as Collection;
       if(this.disposed)return;
       if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
       const root=new THREE.Group();
