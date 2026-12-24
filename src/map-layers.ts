@@ -167,8 +167,8 @@ export class MapLayerRenderer {
           for(const p of points.filter(valid)){
             const position=geoPosition(p,.018);
             const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
-            dot.position.set(position[0],position[1],position[2]);dot.userData.geo=p;dot.userData.minZoom=minZoom;
-            const normal=new THREE.Vector3(...position).normalize();dot.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);root.add(dot);
+            dot.position.set(position[0],position[1],position[2]);dot.userData.geo=p;dot.userData.kind="symbol";dot.userData.minZoom=minZoom;
+            const normal=new THREE.Vector3(position[0],position[1],position[2]).normalize();dot.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);root.add(dot);
             const name=labelText(feature.properties);
             if(name){
               const sprite=makeLabel(name,d.color),labelPos=geoPosition(p,.025);
