@@ -59,13 +59,18 @@ float fbm(vec3 p) {
   return sum / total;
 }
 float demMeters(vec2 uv) {
-  return texture2D(uElevation, vec2(fract(1.0 - uv.x), clamp(1.0 - uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
+  // DEM is stored west-to-east, north-to-south in geographic order.
+  return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
 }
 void main() {
   vec3 sphereCoord = normalize(vSphereCoord);
   vec3 proceduralCoord = sphereCoord * 5.0;
   float procedural = fbm(proceduralCoord) * 0.68 + fbm(proceduralCoord * 2.6 + 7.3) * 0.32;
-  float meters = demMeters(vUv);
+  float longitude = atan(-sphereCoord.x, sphereCoord.z);
+  float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
+  vec2 demUv = vec2((longitude + 3.14159265359) / 6.28318530718,
+                    (1.57079632679 - latitude) / 3.14159265359);
+  float meters = demMeters(demUv);
   float hasDem = uHasElevation;
   float terrain01 = mix(procedural, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
 
@@ -96,15 +101,14 @@ void main() {
   vec3 eastCandidate = vec3(-up.z, 0.0, up.x);
   vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
   vec3 north = normalize(cross(up, east));
-  float leftH = demMeters(vUv - vec2(uDemTexel.x, 0.0));
-  float rightH = demMeters(vUv + vec2(uDemTexel.x, 0.0));
-  // Sphere UV grows south-to-north; the north-first DEM texture uses
-  // increasing texture V from north to south, so the sample direction flips.
-  float upH = demMeters(vUv + vec2(0.0, uDemTexel.y));
-  float downH = demMeters(vUv - vec2(0.0, uDemTexel.y));
+  float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0));
+  float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0));
+  // DEM V increases southward: north is a smaller V coordinate.
+  float upH = demMeters(demUv - vec2(0.0, uDemTexel.y));
+  float downH = demMeters(demUv + vec2(0.0, uDemTexel.y));
   float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
   float latAngle = 3.14159265359 * uDemTexel.y;
-  float slopeEast = ((leftH - rightH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
+  float slopeEast = ((rightH - leftH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
   float slopeNorth = ((upH - downH) / 6371000.0) / max(2.0 * latAngle, 0.000001) * uReliefExaggeration;
   vec3 terrainNormal = normalize(vNormal - (normalize(normalMatrix * east) * slopeEast + normalize(normalMatrix * north) * slopeNorth) * hasDem);
 
