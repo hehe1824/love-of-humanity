@@ -20,6 +20,12 @@
         <section class="scene">
           <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
           <div id="globe-host" aria-label="Interactive Earth"></div>
+          <div class="place-search" role="search">
+            <input id="place-query" type="search" list="place-suggestions" placeholder="搜索城市、城镇或国家…" autocomplete="off" aria-label="搜索地点" />
+            <datalist id="place-suggestions"></datalist>
+            <button id="place-search-button" type="button">定位</button>
+            <span id="place-search-status" aria-live="polite"></span>
+          </div>
           <div class="scene-caption"><span class="eyebrow">THE WORLD, IN CONTEXT</span><h1 id="scene-title">A world of knowledge</h1><p id="scene-subtitle">Explore the connections between places, nature and human history.</p></div>
           <div class="knowledge-card" id="knowledge-card" aria-live="polite">
             <span class="card-kicker" id="card-subject">DISCOVER</span>
