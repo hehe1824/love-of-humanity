@@ -547,13 +547,18 @@ void (async () => {
       // Explorer/WorkerW can be rebuilt while the process remains alive. Try
       // to recover the previous transaction before creating a new one. If the
       // desktop view or grid changed, fail closed and leave the journal intact.
-      if (settings.desktopIconExclusion && iconRecoveryInitialized) {
+      if (iconRecoveryInitialized) {
+        // A previous disable attempt may have left blocked entries in the
+        // journal. Retry recovery after every Explorer rebuild even when the
+        // preference is now off; only reapply exclusion when it remains on.
         void restoreIconLayout()
           .then(() => settings.desktopIconExclusion ? applyIconExclusion() : undefined)
           .catch(error => {
-            settings = saveSettings({ ...settings, desktopIconExclusion: false });
-            byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
-            byId("status").textContent = `Desktop restored; icon exclusion paused for safety: ${String(error)}`;
+            if(settings.desktopIconExclusion){
+              settings = saveSettings({ ...settings, desktopIconExclusion: false });
+              byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
+            }
+            byId("status").textContent = `Desktop icon recovery remains pending: ${String(error)}`;
           });
       }
     });
