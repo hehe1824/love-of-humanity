@@ -25,17 +25,26 @@ def download() -> None:
     partial = DOWNLOAD.with_suffix(".nc.part")
     request = urllib.request.Request(SOURCE, headers={"User-Agent": "LoveOfHumanity-DEM/1.0"})
     try:
-        with urllib.request.urlopen(request, timeout=180) as response, partial.open("wb") as out:
-            total = int(response.headers.get("Content-Length", "0"))
-            received = 0
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                received += len(chunk)
-                if total and received % (32 * 1024 * 1024) < len(chunk):
-                    print(f"ETOPO download: {received:,}/{total:,} bytes")
+        for attempt in range(8):
+            try:
+                with urllib.request.urlopen(request, timeout=300) as response, partial.open("wb") as out:
+                    total = int(response.headers.get("Content-Length", "0"))
+                    received = 0
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        received += len(chunk)
+                        if total and received % (32 * 1024 * 1024) < len(chunk):
+                            print(f"ETOPO download: {received:,}/{total:,} bytes")
+                break
+            except urllib.error.HTTPError as error:
+                if error.code not in (429, 500, 502, 503, 504) or attempt == 7:
+                    raise
+                delay = min(15 * (2 ** attempt), 180)
+                print(f"ETOPO server returned HTTP {error.code}; retrying in {delay}s")
+                time.sleep(delay)
         if partial.stat().st_size < 100_000_000:
             raise RuntimeError("ETOPO source download is unexpectedly small")
         partial.replace(DOWNLOAD)
