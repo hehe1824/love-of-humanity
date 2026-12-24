@@ -173,7 +173,7 @@ export class MapLayerRenderer {
   // initial threshold loading instead of being treated as a redundant update.
   private zoom=-1;
   private disposed=false;
-  constructor(private globe:THREE.Group) {
+  constructor(private globe:THREE.Group,private onInvalidate:()=>void=()=>{}) {
     this.group.name="geographic-overlays";this.globe.add(this.group);
     for(const d of DEFINITIONS){
       this.materials.set(d.id,new THREE.ShaderMaterial({
@@ -269,7 +269,7 @@ export class MapLayerRenderer {
       if(this.disposed){root.traverse(child=>{const item=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};item.geometry?.dispose();const material=item.material;if(material)for(const entry of Array.isArray(material)?material:[material])entry.dispose();});return;}
       this.loaded.add(d.id);
       if(root.children.length){
-        this.objects.set(d.id,root);this.group.add(root);this.applyZoom();
+        this.objects.set(d.id,root);this.group.add(root);this.applyZoom();this.onInvalidate();
         if(d.id==="settlements")this.buildSettlementLabelsForZoom();
       }
     }catch(error){
@@ -311,6 +311,7 @@ export class MapLayerRenderer {
       this.settlementRoot.add(sprite);
       this.settlementLabelCount++;
     }
+    if(processed>0)this.onInvalidate();
     const hasEligibleLabels=this.settlementLabelCursor<this.settlementLabels.length&&
       this.settlementLabelCount<maxLabels&&this.settlementLabels[this.settlementLabelCursor].minZoom<=this.zoom;
     if(hasEligibleLabels&&this.labelBuildTimer===undefined){
