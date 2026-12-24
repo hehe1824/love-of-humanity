@@ -219,7 +219,7 @@ export class GlobeView {
     const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
-    this.mapLayers = new MapLayerRenderer(this.globe);
+    this.mapLayers = new MapLayerRenderer(this.globe,()=>this.wake());
     // Main applies persisted layer visibility after construction; disabled
     // layers must not trigger unnecessary local asset reads here.
     this.observer = new ResizeObserver(() => this.resize());
@@ -406,26 +406,34 @@ export class GlobeView {
     void this.setLayerVisible(id, visible);
   }
 
+  private isIdleSpinActive():boolean {
+    return !this.reduced&&this.running&&!this.dragging&&this.zoom<0.25;
+  }
+
   private needsContinuousFrames():boolean {
     const yawDelta=Math.atan2(Math.sin(this.targetRotation.x-this.globe.rotation.y),Math.cos(this.targetRotation.x-this.globe.rotation.y));
     const pitchDelta=this.targetRotation.y-this.globe.rotation.x;
     const zoomDelta=this.targetZoom-this.zoom;
-    const idleSpin=!this.reduced&&this.running&&!this.dragging&&this.zoom<0.25;
-    return this.dragging||idleSpin||Math.abs(yawDelta)>0.0005||Math.abs(pitchDelta)>0.0005||Math.abs(zoomDelta)>0.0005;
+    // Only user-driven movement and active transitions need full refresh rate.
+    return this.dragging||Math.abs(yawDelta)>0.0005||Math.abs(pitchDelta)>0.0005||Math.abs(zoomDelta)>0.0005;
   }
 
   private scheduleNextFrame():void {
     if(this.disposed||document.hidden)return;
     if(this.needsContinuousFrames()){
       this.frame=requestAnimationFrame(this.animate);
-    }else{
-      // Static wallpaper scenes need only occasional repainting; wake() restores
-      // full-rate frames immediately for user input, focus, resize or state changes.
+      return;
+    }
+    if(this.isIdleSpinActive()){
+      // Decorative wallpaper rotation is capped at ~30 FPS. It is intentionally
+      // lower priority than direct interaction to reduce idle GPU wakeups.
       this.idleTimer=window.setTimeout(()=>{
         this.idleTimer=undefined;
         if(!this.disposed&&!document.hidden)this.frame=requestAnimationFrame(this.animate);
-      },400);
+      },33);
     }
+    // True standby: render the settled frame once, then schedule nothing.
+    // Input, resize, visibility changes and external state updates call wake().
   }
 
   private wake():void {

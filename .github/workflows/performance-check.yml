@@ -1,0 +1,64 @@
+name: Performance code validation
+
+on:
+  pull_request:
+    branches:
+      - integration/unified-map-desktop
+    paths:
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig*.json"
+      - "vite.config.*"
+      - "src-tauri/**"
+      - ".github/workflows/performance-check.yml"
+      - ".github/workflows/windows-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify frozen DEM and offline data are unchanged
+        shell: pwsh
+        run: |
+          git fetch origin ${{ github.base_ref }} --depth=1
+          git diff --exit-code "origin/${{ github.base_ref }}...HEAD" -- public/data scripts/build-dem.py scripts/build-dem-regions.py scripts/build-map-data.py
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Performance-only changes must not modify DEM or offline map data generation."
+            exit $LASTEXITCODE
+          }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate dependency lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck, unit tests and production frontend build
+        run: npm run check
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Run Rust Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings

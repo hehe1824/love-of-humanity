@@ -168,9 +168,12 @@ export class MapLayerRenderer {
   private settlementLabelCursor=0;
   private occupiedLabels=new Map<string,Position[]>();
   private settlementLabelCount=0;
-  private zoom=0;
+  private labelBuildTimer:number|undefined;
+  // Start below the valid zoom range so the first setZoom(0) performs
+  // initial threshold loading instead of being treated as a redundant update.
+  private zoom=-1;
   private disposed=false;
-  constructor(private globe:THREE.Group) {
+  constructor(private globe:THREE.Group,private onInvalidate:()=>void=()=>{}) {
     this.group.name="geographic-overlays";this.globe.add(this.group);
     for(const d of DEFINITIONS){
       this.materials.set(d.id,new THREE.ShaderMaterial({
@@ -266,7 +269,7 @@ export class MapLayerRenderer {
       if(this.disposed){root.traverse(child=>{const item=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};item.geometry?.dispose();const material=item.material;if(material)for(const entry of Array.isArray(material)?material:[material])entry.dispose();});return;}
       this.loaded.add(d.id);
       if(root.children.length){
-        this.objects.set(d.id,root);this.group.add(root);this.applyZoom();
+        this.objects.set(d.id,root);this.group.add(root);this.applyZoom();this.onInvalidate();
         if(d.id==="settlements")this.buildSettlementLabelsForZoom();
       }
     }catch(error){
@@ -281,10 +284,15 @@ export class MapLayerRenderer {
   private buildSettlementLabelsForZoom():void {
     if(this.disposed||this.visible.get("settlements")===false||!this.settlementRoot)return;
     const maxLabels=1200;
-    while(this.settlementLabelCursor<this.settlementLabels.length&&this.settlementLabelCount<maxLabels){
+    // Canvas texture creation is relatively expensive. Build a small batch per
+    // task instead of creating hundreds of sprites in one animation frame.
+    let processed=0;
+    const batchSize=24;
+    while(this.settlementLabelCursor<this.settlementLabels.length&&this.settlementLabelCount<maxLabels&&processed<batchSize){
       const item=this.settlementLabels[this.settlementLabelCursor];
       if(item.minZoom>this.zoom)break;
       this.settlementLabelCursor++;
+      processed++;
       const [lon,lat]=item.point,gx=Math.floor((lon+180)/5),gy=Math.floor((lat+90)/3);
       let collision=false;
       for(let dx=-1;dx<=1&&!collision;dx++)for(let dy=-1;dy<=1&&!collision;dy++){
@@ -303,10 +311,24 @@ export class MapLayerRenderer {
       this.settlementRoot.add(sprite);
       this.settlementLabelCount++;
     }
+    if(processed>0)this.onInvalidate();
+    const hasEligibleLabels=this.settlementLabelCursor<this.settlementLabels.length&&
+      this.settlementLabelCount<maxLabels&&this.settlementLabels[this.settlementLabelCursor].minZoom<=this.zoom;
+    if(hasEligibleLabels&&this.labelBuildTimer===undefined){
+      this.labelBuildTimer=window.setTimeout(()=>{
+        this.labelBuildTimer=undefined;
+        this.buildSettlementLabelsForZoom();
+      },16);
+    }
   }
 
   setZoom(value:number):void{
-    this.zoom=THREE.MathUtils.clamp(value,0,1);
+    const nextZoom=THREE.MathUtils.clamp(value,0,1);
+    // GlobeView calls this during animation frames. Layer visibility and label
+    // work are discrete zoom-dependent operations, so avoid repeating them
+    // when the zoom has not moved enough to change a meaningful threshold.
+    if(Math.abs(nextZoom-this.zoom)<0.001)return;
+    this.zoom=nextZoom;
     this.buildSettlementLabelsForZoom();
     for(const d of DEFINITIONS){
       if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)&&!this.failed.has(d.id)){
@@ -339,6 +361,7 @@ export class MapLayerRenderer {
   isLayerLoaded(id:MapLayerId):boolean{return this.loaded.has(id);}
   dispose():void{
     if(this.disposed)return;this.disposed=true;
+    if(this.labelBuildTimer!==undefined){window.clearTimeout(this.labelBuildTimer);this.labelBuildTimer=undefined;}
     this.group.traverse(child=>{
       const renderable=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};
       renderable.geometry?.dispose();
