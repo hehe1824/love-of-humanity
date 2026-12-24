@@ -527,8 +527,17 @@ void listen("tray://settings", openSettings);
 
 void (async () => {
   try {
-    await onReattached(({ windowLabel }) => {
+    await onReattached(async ({ windowLabel }) => {
       if (windowLabel !== "main") return;
+      // Explorer recovery can race a manual attach/detach transaction. Wait
+      // for that transaction to settle, then trust the plugin's actual state
+      // instead of allowing a stale event to resurrect a hidden wallpaper.
+      for(let attempt=0;wallpaperToggleInFlight&&attempt<40;attempt++){
+        await new Promise<void>(resolve=>window.setTimeout(resolve,25));
+      }
+      if(wallpaperToggleInFlight)return;
+      const attached=await isAttached("main").catch(()=>false);
+      if(!attached)return;
       wallpaperAttached = true;
       integrationReady = true;
       userActiveUntil = Date.now() + 45_000;
