@@ -1,24 +1,25 @@
 # Phase completion matrix
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
-This document distinguishes code landed from evidence required for release. A phase is not complete merely because a component exists.
+This matrix separates implemented code from evidence required for release. A phase is not complete merely because a component exists or a pull request has been created.
 
-| Phase | Current state | Landed in this implementation branch | Remaining acceptance gate |
+| Phase | Current state | Implemented foundation | Remaining acceptance gate |
 |---|---|---|---|
-| 0 — Repository baseline and CI | IMPLEMENTED / CI PENDING | Windows workflow generates npm/Cargo lockfiles, runs typecheck + unit tests + production build, builds NSIS/MSI, uploads installers and lockfiles | Successful current-head Windows run; commit generated lockfiles; verify installers on Windows |
-| 1 — Windows desktop layer and tray | PARTIAL | Tauri wallpaper-layer integration, tray actions, primary-monitor attach/re-attach, occlusion handling, serialized visibility switch, hide/detach cleanup | Opt-in transactional icon exclusion implemented in code; Auto Arrange must be OFF; multi-monitor, DPI, Explorer restart, sleep/wake and file operations need real Windows verification |
-| 2 — Visual baseline | PARTIAL | Blue-white relief shader, contour wallpaper, soft contact shadow, low-chrome presentation, settings surface | Compare against the user's final reference image; test multiple aspect ratios and GPU tiers; refine sculptural terrain geometry |
-| 3 — Global terrain and map data | PARTIAL | world-atlas 50m country boundaries with lazy 10m detail; build-generated Natural Earth 10m coastline/admin-0/admin-1/rivers/lakes/populated-place vectors; NOAA ETOPO 2022 optional 4096×2048 height texture generated during Windows CI and copied into the installer build | Land/water polygon fill, terrain/vector tile LOD, map label placement, cartographic validation, asset checksums and installer-size/performance review |
-| 4 — Globe-to-map transition | PROTOTYPE | Shader morph from spherical UV surface to a selected d3-geo projection; country boundaries and vector layers share the same projection coordinates | Cartographic validation, stable camera framing, polar/dateline handling, progressive map detail and local map interaction |
-| 5 — Knowledge and scheduling | PARTIAL | 20 starter records across nine subjects, subject-balanced cooldown scheduler, catalogue validation, configurable interval/duration, visible provenance/verification status on cards | Verify each item against current Shanghai curriculum/textbooks; add source URLs/edition/page, review workflow and substantially larger catalogue |
-| 6 — Settings, installation and maintenance | PARTIAL | Persistent v4 settings with v1–v3 migration, auto moments, interval, card duration, reduced motion, map projection/layers, autostart and opt-in icon exclusion; NSIS/MSI build workflow | Complete settings, migration/versioning, signed release, update/uninstall and recovery tests |
-| 7 — Final verification | NOT COMPLETE | Unit tests for catalogue validation and scheduler; CI check command | Current-head CI success, Windows install/runtime matrix, multi-display/DPI/GPU/performance tests, shell safety and release checklist |
+| 0 — Repository baseline and CI | IMPLEMENTED / CURRENT-HEAD CI PENDING | Windows workflow generates npm/Cargo lockfiles, performs blocking npm audit, runs offline-data builders and validators, frontend tests/build, Rust formatting/Clippy, NSIS/MSI packaging and artifact upload | Green workflow for the latest integration head; commit/review generated lockfiles; verify installers on Windows |
+| 1 — Windows desktop layer and tray | PARTIAL | Tauri wallpaper-layer attachment, tray actions, visibility lifecycle, occlusion handling, serialized toggle, cleanup and opt-in transactional Explorer icon exclusion with undo journal | Real Windows tests for Auto Arrange, mixed DPI, multi-monitor, Explorer restart, sleep/wake, forced exit, drag/drop, selection, context menus and file operations |
+| 2 — Visual baseline | PARTIAL | Blue-white sculptural relief globe, contour shading, contact shadow, low-chrome UI, search and settings surfaces | Compare against final user reference images; verify multiple aspect ratios, GPU tiers, label density, lighting and close-zoom appearance |
+| 3 — Global terrain and map data | PARTIAL | NOAA ETOPO 2022 global 5-arc-minute DEM texture; optional 1-arc-minute regional tile builder with shared borders and checksums; Natural Earth coastline, boundaries, water, major roads, railways and settlement layers; 256-shard offline GeoNames index with query-driven loading and an eight-shard LRU cache; zoom/visibility-triggered vector loading | Runtime regional DEM tile streaming into the GPU, true geographic DEM/vector tile LOD, optional regional pack installation, cartographic checks at poles/date line, label collision and package-size/performance review |
+| 4 — Spherical zoom and local focus | PROTOTYPE | Globe remains spherical at every scale; exponential globe/camera scaling, drag/focus navigation and no sphere-to-flat projection morph | Verify close-zoom camera stability, polar/dateline behavior, focus accuracy and visual continuity on target Windows hardware |
+| 5 — Knowledge and scheduling | PARTIAL | Subject-balanced scheduler, cooldown, temporary presentation cleanup, validation and visible provenance/verification status | Verify each item against current Shanghai curriculum/textbooks; add source URLs/edition/page, review workflow and a substantially larger catalogue |
+| 6 — Settings, installation and maintenance | PARTIAL | Persistent settings with migrations, auto moments, interval/duration, reduced motion, unified map-layer visibility, autostart and opt-in icon exclusion; NSIS/MSI workflow | Complete migration/recovery tests, signed release, update/uninstall behavior and clean-machine install verification |
+| 7 — Final verification | NOT COMPLETE | Unit tests for catalogue, scheduler, regional DEM selection and data validation; strict CI workflow | Latest-head CI success, Windows install/runtime matrix, multi-display/DPI/GPU profiling, Explorer safety and release checklist |
 
 ## Non-negotiable release gates
 
-1. Do not label desktop icon exclusion release-ready until Windows tests prove it does not damage Explorer drag/drop, selection, context menus, icon layout persistence, or recovery.
+1. Do not label desktop icon exclusion release-ready until Windows tests prove it does not damage Explorer drag/drop, selection, context menus, icon layout persistence or recovery.
 2. Do not call procedural shader noise "real elevation".
-3. Do not call world-atlas 50m or Natural Earth 10m data cadastral, survey-grade, or building-level detail.
-4. Do not call starter curriculum records verified merely because a curriculum standard is named in the source field.
-5. Do not call CI success a substitute for a Windows device test.
+3. Do not call Natural Earth 10m or global 5-arc-minute DEM data survey-grade, cadastral, building-level or street-navigation detail.
+4. Do not call starter curriculum records verified merely because a curriculum standard is named in a source field.
+5. Do not claim runtime regional LOD until regional DEM tiles are actually selected, loaded and sampled by the GPU renderer.
+6. Do not claim CI success is a substitute for real Windows device testing.
