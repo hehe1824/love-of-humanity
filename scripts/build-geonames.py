@@ -118,7 +118,6 @@ def main() -> None:
 
     # AlternateNamesV2 schema: alternateNameId, geonameid, isolanguage,
     # alternate name, isPreferredName, isShortName, isColloquial, isHistoric...
-    aliases_by_id: dict[int, list[str]] = defaultdict(list)
     with zipfile.ZipFile(alt_zip) as archive:
         member = next(name for name in archive.namelist() if name.endswith(".txt"))
         with archive.open(member) as raw:
@@ -136,29 +135,32 @@ def main() -> None:
                 alias = cols[3].strip()
                 if not alias or alias == record["n"] or alias in record["a"]:
                     continue
-                current = aliases_by_id[geoid]
+                current = record["a"]
                 if len(current) < MAX_ALIASES:
                     current.append(alias)
                 if line_no % 5000000 == 0:
                     print(f"Scanned {line_no:,} alternate names")
 
-    for geoid, aliases in aliases_by_id.items():
-        record = records[geoid]
-        record["a"] = (record["a"] + aliases)[:MAX_ALIASES]
-
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     temp = OUTPUT.with_suffix(OUTPUT.suffix + ".part")
-    metadata = {
+    header = {
         "dataset": "GeoNames offline gazetteer",
         "source": "https://www.geonames.org/",
         "source_license": "Creative Commons Attribution 4.0 (CC BY 4.0)",
         "attribution": "GeoNames (https://www.geonames.org/), data modified and filtered for Love of Humanity.",
         "generated_records": len(records),
-        "features": list(records.values()),
     }
     with temp.open("wb") as file:
-        with gzip.GzipFile(fileobj=file, mode="wb", compresslevel=9, mtime=0) as zipped:
-            zipped.write(json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        with gzip.GzipFile(fileobj=file, mode="wb", compresslevel=6, mtime=0) as zipped:
+            prefix = json.dumps(header, ensure_ascii=False, separators=(",", ":"))[:-1]
+            zipped.write((prefix + ',"features":[').encode("utf-8"))
+            first = True
+            for record in records.values():
+                if not first:
+                    zipped.write(b",")
+                zipped.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+                first = False
+            zipped.write(b"]}".encode("utf-8"))
     temp.replace(OUTPUT)
     print(f"GeoNames index: {len(records):,} places; {OUTPUT.stat().st_size / 1024 / 1024:.1f} MiB gzip")
 
