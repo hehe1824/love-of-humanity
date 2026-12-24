@@ -1,0 +1,667 @@
+{
+  "dataset": "Curated offline landmark and attraction index",
+  "version": 1,
+  "attribution": "Coordinates and names curated from public geographic references; verify locally before navigation.",
+  "license": "CC0-style project-curated metadata; see repository documentation",
+  "features": [
+    {
+      "name": "岳阳楼",
+      "name_en": "Yueyang Tower",
+      "aliases": [
+        "岳阳楼景区",
+        "岳阳楼历史文化景区",
+        "Yueyanglou"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.3847,
+      "longitude": 113.0883,
+      "category": "attraction"
+    },
+    {
+      "name": "洞庭湖",
+      "name_en": "Dongting Lake",
+      "aliases": [
+        "洞庭湖风景区"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.3,
+      "longitude": 112.9,
+      "category": "attraction"
+    },
+    {
+      "name": "君山岛",
+      "name_en": "Junshan Island",
+      "aliases": [
+        "君山",
+        "君山公园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.438,
+      "longitude": 112.99,
+      "category": "attraction"
+    },
+    {
+      "name": "橘子洲",
+      "name_en": "Orange Isle",
+      "aliases": [
+        "橘子洲头"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 28.188,
+      "longitude": 112.96,
+      "category": "attraction"
+    },
+    {
+      "name": "岳麓山",
+      "name_en": "Mount Yuelu",
+      "aliases": [
+        "岳麓山风景名胜区"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 28.185,
+      "longitude": 112.934,
+      "category": "attraction"
+    },
+    {
+      "name": "张家界国家森林公园",
+      "name_en": "Zhangjiajie National Forest Park",
+      "aliases": [
+        "张家界森林公园",
+        "武陵源"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.325,
+      "longitude": 110.434,
+      "category": "attraction"
+    },
+    {
+      "name": "天门山",
+      "name_en": "Tianmen Mountain",
+      "aliases": [
+        "天门山国家森林公园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.052,
+      "longitude": 110.479,
+      "category": "attraction"
+    },
+    {
+      "name": "凤凰古城",
+      "name_en": "Fenghuang Ancient Town",
+      "aliases": [
+        "凤凰县古城"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 27.948,
+      "longitude": 109.599,
+      "category": "attraction"
+    },
+    {
+      "name": "故宫博物院",
+      "name_en": "The Palace Museum",
+      "aliases": [
+        "北京故宫",
+        "紫禁城"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 39.9163,
+      "longitude": 116.3972,
+      "category": "attraction"
+    },
+    {
+      "name": "长城八达岭",
+      "name_en": "Badaling Great Wall",
+      "aliases": [
+        "八达岭长城",
+        "长城"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 40.359,
+      "longitude": 116.02,
+      "category": "attraction"
+    },
+    {
+      "name": "天坛",
+      "name_en": "Temple of Heaven",
+      "aliases": [
+        "天坛公园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 39.8822,
+      "longitude": 116.4066,
+      "category": "attraction"
+    },
+    {
+      "name": "颐和园",
+      "name_en": "Summer Palace",
+      "aliases": [
+        "清漪园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 39.9999,
+      "longitude": 116.2755,
+      "category": "attraction"
+    },
+    {
+      "name": "秦始皇兵马俑博物馆",
+      "name_en": "Emperor Qinshihuang's Mausoleum Site Museum",
+      "aliases": [
+        "兵马俑",
+        "秦始皇兵马俑"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 34.3841,
+      "longitude": 109.2734,
+      "category": "attraction"
+    },
+    {
+      "name": "西湖",
+      "name_en": "West Lake",
+      "aliases": [
+        "杭州西湖"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 30.2431,
+      "longitude": 120.15,
+      "category": "attraction"
+    },
+    {
+      "name": "灵隐寺",
+      "name_en": "Lingyin Temple",
+      "aliases": [
+        "云林寺"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 30.2458,
+      "longitude": 120.1014,
+      "category": "attraction"
+    },
+    {
+      "name": "黄山风景区",
+      "name_en": "Mount Huangshan",
+      "aliases": [
+        "黄山"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 30.1349,
+      "longitude": 118.1654,
+      "category": "attraction"
+    },
+    {
+      "name": "泰山风景区",
+      "name_en": "Mount Tai Scenic Area",
+      "aliases": [
+        "泰山",
+        "岱宗"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 36.256,
+      "longitude": 117.101,
+      "category": "attraction"
+    },
+    {
+      "name": "布达拉宫",
+      "name_en": "Potala Palace",
+      "aliases": [
+        "布达拉"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.6578,
+      "longitude": 91.1172,
+      "category": "attraction"
+    },
+    {
+      "name": "九寨沟风景名胜区",
+      "name_en": "Jiuzhaigou Valley",
+      "aliases": [
+        "九寨沟"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 33.26,
+      "longitude": 103.918,
+      "category": "attraction"
+    },
+    {
+      "name": "乐山大佛",
+      "name_en": "Leshan Giant Buddha",
+      "aliases": [
+        "凌云大佛"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 29.545,
+      "longitude": 103.773,
+      "category": "attraction"
+    },
+    {
+      "name": "都江堰景区",
+      "name_en": "Dujiangyan Scenic Area",
+      "aliases": [
+        "都江堰水利工程"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 31.001,
+      "longitude": 103.612,
+      "category": "attraction"
+    },
+    {
+      "name": "兵马俑",
+      "name_en": "Terracotta Army",
+      "aliases": [
+        "秦始皇兵马俑"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 34.3841,
+      "longitude": 109.2734,
+      "category": "attraction"
+    },
+    {
+      "name": "苏州园林",
+      "name_en": "Classical Gardens of Suzhou",
+      "aliases": [
+        "拙政园",
+        "留园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 31.324,
+      "longitude": 120.63,
+      "category": "attraction"
+    },
+    {
+      "name": "外滩",
+      "name_en": "The Bund",
+      "aliases": [
+        "上海外滩"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 31.24,
+      "longitude": 121.49,
+      "category": "attraction"
+    },
+    {
+      "name": "东方明珠",
+      "name_en": "Oriental Pearl Tower",
+      "aliases": [
+        "东方明珠广播电视塔"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 31.2397,
+      "longitude": 121.4998,
+      "category": "attraction"
+    },
+    {
+      "name": "西安城墙",
+      "name_en": "Xi'an City Wall",
+      "aliases": [
+        "西安古城墙"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 34.261,
+      "longitude": 108.947,
+      "category": "attraction"
+    },
+    {
+      "name": "莫高窟",
+      "name_en": "Mogao Caves",
+      "aliases": [
+        "敦煌莫高窟"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 40.037,
+      "longitude": 94.803,
+      "category": "attraction"
+    },
+    {
+      "name": "鸣沙山月牙泉",
+      "name_en": "Mingsha Mountain and Crescent Spring",
+      "aliases": [
+        "月牙泉"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 40.087,
+      "longitude": 94.668,
+      "category": "attraction"
+    },
+    {
+      "name": "桂林漓江",
+      "name_en": "Li River, Guilin",
+      "aliases": [
+        "漓江风景区"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 25.274,
+      "longitude": 110.293,
+      "category": "attraction"
+    },
+    {
+      "name": "鼓浪屿",
+      "name_en": "Gulangyu",
+      "aliases": [
+        "厦门鼓浪屿"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 24.447,
+      "longitude": 118.065,
+      "category": "attraction"
+    },
+    {
+      "name": "中山陵",
+      "name_en": "Sun Yat-sen Mausoleum",
+      "aliases": [
+        "中山陵园"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 32.058,
+      "longitude": 118.851,
+      "category": "attraction"
+    },
+    {
+      "name": "明孝陵",
+      "name_en": "Ming Xiaoling Mausoleum",
+      "aliases": [
+        "明孝陵景区"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 32.058,
+      "longitude": 118.846,
+      "category": "attraction"
+    },
+    {
+      "name": "黄鹤楼",
+      "name_en": "Yellow Crane Tower",
+      "aliases": [
+        "武汉黄鹤楼"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 30.544,
+      "longitude": 114.305,
+      "category": "attraction"
+    },
+    {
+      "name": "滕王阁",
+      "name_en": "Tengwang Pavilion",
+      "aliases": [
+        "滕王阁景区"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 28.682,
+      "longitude": 115.887,
+      "category": "attraction"
+    },
+    {
+      "name": "三峡大坝",
+      "name_en": "Three Gorges Dam",
+      "aliases": [
+        "长江三峡大坝"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 30.823,
+      "longitude": 111.003,
+      "category": "attraction"
+    },
+    {
+      "name": "香港维多利亚港",
+      "name_en": "Victoria Harbour",
+      "aliases": [
+        "维港"
+      ],
+      "country": "中国香港",
+      "country_en": "Hong Kong",
+      "latitude": 22.293,
+      "longitude": 114.168,
+      "category": "attraction"
+    },
+    {
+      "name": "澳门大三巴牌坊",
+      "name_en": "Ruins of St. Paul's",
+      "aliases": [
+        "大三巴"
+      ],
+      "country": "中国澳门",
+      "country_en": "Macau",
+      "latitude": 22.197,
+      "longitude": 113.541,
+      "category": "attraction"
+    },
+    {
+      "name": "富士山",
+      "name_en": "Mount Fuji",
+      "aliases": [
+        "富士山五合目"
+      ],
+      "country": "日本",
+      "country_en": "Japan",
+      "latitude": 35.3606,
+      "longitude": 138.7274,
+      "category": "attraction"
+    },
+    {
+      "name": "东京塔",
+      "name_en": "Tokyo Tower",
+      "aliases": [
+        "日本东京塔"
+      ],
+      "country": "日本",
+      "country_en": "Japan",
+      "latitude": 35.6586,
+      "longitude": 139.7454,
+      "category": "attraction"
+    },
+    {
+      "name": "京都清水寺",
+      "name_en": "Kiyomizu-dera",
+      "aliases": [
+        "清水寺"
+      ],
+      "country": "日本",
+      "country_en": "Japan",
+      "latitude": 34.9949,
+      "longitude": 135.785,
+      "category": "attraction"
+    },
+    {
+      "name": "泰姬陵",
+      "name_en": "Taj Mahal",
+      "aliases": [
+        "Taj Mahal"
+      ],
+      "country": "印度",
+      "country_en": "India",
+      "latitude": 27.1751,
+      "longitude": 78.0421,
+      "category": "attraction"
+    },
+    {
+      "name": "吴哥窟",
+      "name_en": "Angkor Wat",
+      "aliases": [
+        "Angkor"
+      ],
+      "country": "柬埔寨",
+      "country_en": "Cambodia",
+      "latitude": 13.4125,
+      "longitude": 103.867,
+      "category": "attraction"
+    },
+    {
+      "name": "新加坡滨海湾金沙",
+      "name_en": "Marina Bay Sands",
+      "aliases": [
+        "滨海湾金沙"
+      ],
+      "country": "新加坡",
+      "country_en": "Singapore",
+      "latitude": 1.2834,
+      "longitude": 103.8607,
+      "category": "attraction"
+    },
+    {
+      "name": "新加坡鱼尾狮公园",
+      "name_en": "Merlion Park",
+      "aliases": [
+        "鱼尾狮"
+      ],
+      "country": "新加坡",
+      "country_en": "Singapore",
+      "latitude": 1.2868,
+      "longitude": 103.8545,
+      "category": "attraction"
+    },
+    {
+      "name": "埃菲尔铁塔",
+      "name_en": "Eiffel Tower",
+      "aliases": [
+        "Tour Eiffel"
+      ],
+      "country": "法国",
+      "country_en": "France",
+      "latitude": 48.8584,
+      "longitude": 2.2945,
+      "category": "attraction"
+    },
+    {
+      "name": "卢浮宫",
+      "name_en": "Louvre Museum",
+      "aliases": [
+        "Musée du Louvre"
+      ],
+      "country": "法国",
+      "country_en": "France",
+      "latitude": 48.8606,
+      "longitude": 2.3376,
+      "category": "attraction"
+    },
+    {
+      "name": "罗马斗兽场",
+      "name_en": "Colosseum",
+      "aliases": [
+        "Flavian Amphitheatre"
+      ],
+      "country": "意大利",
+      "country_en": "Italy",
+      "latitude": 41.8902,
+      "longitude": 12.4922,
+      "category": "attraction"
+    },
+    {
+      "name": "大本钟",
+      "name_en": "Big Ben",
+      "aliases": [
+        "伊丽莎白塔",
+        "Elizabeth Tower"
+      ],
+      "country": "英国",
+      "country_en": "United Kingdom",
+      "latitude": 51.5007,
+      "longitude": -0.1246,
+      "category": "attraction"
+    },
+    {
+      "name": "自由女神像",
+      "name_en": "Statue of Liberty",
+      "aliases": [
+        "自由女神"
+      ],
+      "country": "美国",
+      "country_en": "United States",
+      "latitude": 40.6892,
+      "longitude": -74.0445,
+      "category": "attraction"
+    },
+    {
+      "name": "大峡谷国家公园",
+      "name_en": "Grand Canyon National Park",
+      "aliases": [
+        "Grand Canyon"
+      ],
+      "country": "美国",
+      "country_en": "United States",
+      "latitude": 36.1069,
+      "longitude": -112.1129,
+      "category": "attraction"
+    },
+    {
+      "name": "马丘比丘",
+      "name_en": "Machu Picchu",
+      "aliases": [
+        "Machu Picchu Historic Sanctuary"
+      ],
+      "country": "秘鲁",
+      "country_en": "Peru",
+      "latitude": -13.1631,
+      "longitude": -72.545,
+      "category": "attraction"
+    },
+    {
+      "name": "悉尼歌剧院",
+      "name_en": "Sydney Opera House",
+      "aliases": [
+        "Sydney Opera House"
+      ],
+      "country": "澳大利亚",
+      "country_en": "Australia",
+      "latitude": -33.8568,
+      "longitude": 151.2153,
+      "category": "attraction"
+    },
+    {
+      "name": "基督像",
+      "name_en": "Christ the Redeemer",
+      "aliases": [
+        "里约热内卢基督像"
+      ],
+      "country": "巴西",
+      "country_en": "Brazil",
+      "latitude": -22.9519,
+      "longitude": -43.2105,
+      "category": "attraction"
+    },
+    {
+      "name": "吉萨金字塔",
+      "name_en": "Giza Pyramid Complex",
+      "aliases": [
+        "胡夫金字塔",
+        "金字塔"
+      ],
+      "country": "埃及",
+      "country_en": "Egypt",
+      "latitude": 29.9792,
+      "longitude": 31.1342,
+      "category": "attraction"
+    }
+  ]
+}
