@@ -64,7 +64,11 @@ function polygonGeometry(polygons: Position[][][]): THREE.BufferGeometry | null 
   const positions:number[]=[], coords:Position[]=[];
   for(const rings of polygons) {
     if(!rings.length)continue;
-    const clean=rings.map(r=>r.filter(valid).filter((p,i,a)=>i===0||Math.abs(p[0]-a[i-1][0])<=180));
+    const clean=rings.map(r=>{
+      const points=r.filter(valid).filter((p,i,a)=>i===0||Math.abs(p[0]-a[i-1][0])<=180);
+      if(points.length>2&&points[0][0]===points[points.length-1][0]&&points[0][1]===points[points.length-1][1])points.pop();
+      return points;
+    });
     const outer=clean[0]; if(outer.length<3)continue;
     // Avoid triangulating polygons that cross the date line; the data-preparation step
     // must split those features into antimeridian-safe pieces.
