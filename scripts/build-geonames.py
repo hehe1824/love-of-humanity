@@ -80,7 +80,7 @@ def shard_for_initial(initial: str) -> int:
 
 def record_search_initials(record: dict) -> set[str]:
     initials: set[str] = set()
-    for value in [record["n"], *record["a"], record.get("c", "")]:
+    for value in [record["n"], *record["a"]]:
         normalized = unicodedata.normalize("NFKC", value).casefold().strip()
         if not normalized:
             continue
