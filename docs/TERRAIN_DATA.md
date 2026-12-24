@@ -48,7 +48,7 @@ Tiles are at the source 1-arc-minute sample spacing, 256 × 256 maximum, with a 
 
 The regional builder reads one source row at a time for each tile row and extracts only selected columns. It does not allocate a full regional raster or the full global source in RAM. Region bounds need not align to the source grid. The builder selects source sample centers inside the requested bounds and records the actual sample bounds in the manifest, avoiding silent coordinate shifts.
 
-**Important:** this stage establishes the offline regional data-pack format and build/validation pipeline. It does not yet stream regional tiles into the GPU. Until runtime LOD is implemented, the renderer continues to use only the global 5' texture.
+**Runtime behavior:** when an optional regional manifest is present, close zoom selects the pack containing the current spherical focus, loads its tiles in bounded batches, verifies tile lengths and SHA-256 checksums, verifies shared borders while stitching, and uploads one region texture within the GPU size budget. The shader samples regional elevations inside the pack and feathers the boundary into the global 5' texture. If no pack is installed or loading fails, the global texture remains active. No regional pack is bundled by default; GPU seam and camera testing remain required.
 
 ## Validation
 
