@@ -91,9 +91,10 @@ async function loadPlaceIndex() {
     for(const place of places){
       const terms=[place.label,place.name,...place.aliases].map(normalizePlaceQuery).filter(Boolean);
       place.searchText=terms.join("\u0000");
-      for(const term of terms){
-        const first=Array.from(term)[0];
-        if(!first)continue;
+      // A place belongs once in each initial-character bucket, even when
+      // several aliases begin with the same character.
+      const initials=new Set(terms.map(term=>Array.from(term)[0]).filter(Boolean));
+      for(const first of initials){
         const bucket=searchBuckets.get(first)??[];
         bucket.push(place);
         searchBuckets.set(first,bucket);
