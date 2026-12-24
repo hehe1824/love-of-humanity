@@ -6,7 +6,7 @@ A Windows desktop knowledge companion: a quietly rotating blue-white relief glob
 
 - The globe is an independent 3D object visually placed on the desktop wallpaper plane, with a soft ambient contact shadow.
 - Blue and white dominate the visual language. Terrain relief and decorative contour lines share one material language.
-- Zooming should evolve into a flat, stylized local map rather than simply magnifying the globe.
+- Close zoom stays on the 3D spherical globe, approaching a selected region continuously instead of morphing into a flat map.
 - Knowledge moments are temporary and restore the clean globe state when finished.
 - The app is managed from the Windows notification area. It does not replace Explorer or take over file operations.
 - Rust is used where native Windows integration, scheduling, or measured performance needs justify it. Ordinary UI/content remains TypeScript.
@@ -44,16 +44,16 @@ Implemented foundations:
 - Tauri 2 shell with notification-area menu.
 - Desktop wallpaper-layer attach/detach integration.
 - Basic occlusion-aware rendering suspension.
-- Blue-white procedural relief globe and contour wallpaper.
+- Blue-white globe material with contours derived only from measured NOAA ETOPO elevation; missing elevation data disables contours rather than drawing synthetic ones.
 - Bundled Natural Earth country boundaries, rendered on the globe and morphed with the map surface.
 - Persisted preferences for automatic knowledge, display interval, card duration, reduced motion, Windows launch-at-sign-in, map projection/layers, and opt-in desktop icon exclusion.
 - Runtime validation of the knowledge catalogue and unit tests for validation/scheduler behavior.
 - Idle/reduced-motion render throttling.
-- Initial sphere-to-flat-mesh morph prototype.
+- Experimental sphere-to-flat-map morph remains legacy prototype code and is not the target zoom interaction.
 - Subject-balanced sample knowledge scheduler.
 
 Not yet production-complete:
-- Measured ETOPO elevation/bathymetry is an optional build-generated texture path; local builds without the generated asset use procedural relief. Multiresolution terrain tiles and high-detail LOD remain unimplemented.
+- Windows CI generates and verifies the NOAA ETOPO texture and Natural Earth 1:10m vector layers before packaging. Local builds must generate these assets first. Multiresolution terrain tiles, close-zoom LOD and the Google Earth-style spherical camera approach remain unimplemented.
 - Higher-resolution coastline and administrative boundary layers.
 - Real coastline and land/water geometry.
 - Real administrative boundaries and scale-dependent label placement.
