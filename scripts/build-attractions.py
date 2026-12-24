@@ -19,12 +19,17 @@ ENDPOINT = "https://query.wikidata.org/sparql"
 MAX_RECORDS = 10000
 MAX_BYTES = 2 * 1024 * 1024
 CLASSES = {
-    "Q8502": "mountain", "Q40080": "beach", "Q34038": "waterfall",
+    "Q8502": "mountain", "Q46831": "mountain_range", "Q40080": "beach", "Q34038": "waterfall",
+    "Q8072": "volcano", "Q35657": "glacier", "Q8514": "desert", "Q11303": "canyon",
+    "Q45776": "fjord", "Q39594": "bay", "Q93242": "reef", "Q4022": "river",
     "Q23397": "lake", "Q23442": "island", "Q35509": "cave",
-    "Q46169": "national_park", "Q473972": "protected_area",
-    "Q33506": "museum", "Q839954": "historic_site",
+    "Q46169": "national_park", "Q473972": "protected_area", "Q179049": "nature_reserve",
+    "Q22698": "park", "Q177380": "hot_spring", "Q83471": "geyser",
+    "Q33506": "museum", "Q839954": "historic_site", "Q39715": "zoo",
+    "Q167346": "botanical_garden", "Q194195": "amusement_park", "Q483110": "stadium",
     "Q23413": "castle", "Q1370598": "place_of_worship",
-    "Q4989906": "monument", "Q174782": "architectural_structure",
+    "Q4989906": "monument", "Q174782": "architectural_structure", "Q12280": "bridge",
+    "Q12518": "tower", "Q16560": "lighthouse", "Q33837": "archipelago",
     "Q17350442": "tourist_attraction", "Q9259": "world_heritage_site",
 }
 
