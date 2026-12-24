@@ -8,7 +8,8 @@ on:
 # Serialize each branch's expensive global-data build; never cancel an active run.
 concurrency:
   group: windows-build-${{ github.ref }}
-  cancel-in-progress: false
+  # New commits supersede stale PR runs; keep only the latest head building.
+  cancel-in-progress: true
 
 permissions:
   contents: read
