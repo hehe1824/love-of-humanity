@@ -300,9 +300,7 @@ export const knowledge: KnowledgeItem[] = [
     durationSeconds: 30,
     tags: ["世界文学", "日本文学", "松尾芭蕉", "俳句", "平泉"],
     examTags: ["短诗意境", "观察视角", "纪行文学"]
-  }
-,
-{
+  },
   {
     id: "history-qin-unification", subject: "历史",
     title: "秦统一六国：从诸侯并立到中央集权国家",
