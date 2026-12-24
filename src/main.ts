@@ -546,7 +546,7 @@ void (async () => {
 
       // Explorer/WorkerW can be rebuilt while the process remains alive. Try
       // to recover the previous transaction before creating a new one. If the
-      // shell identity or grid changed, fail closed and leave the journal intact.
+      // desktop view or grid changed, fail closed and leave the journal intact.
       if (settings.desktopIconExclusion && iconRecoveryInitialized) {
         void restoreIconLayout()
           .then(() => settings.desktopIconExclusion ? applyIconExclusion() : undefined)
