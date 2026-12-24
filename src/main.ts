@@ -13,7 +13,7 @@ import type { MapLayerId } from "./map-layers";
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
-interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; kind:"city"|"attraction"; }
+interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; category?:string; kind:"city"|"attraction"; }
 let searchablePlaces:SearchPlace[]=[];
 const placeInput=byId<HTMLInputElement>("place-query");
 const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
@@ -61,7 +61,11 @@ async function loadPlaceIndex() {
         const english=typeof item.name_en==="string"?item.name_en.trim():"";
         const country=typeof item.country==="string"?item.country:typeof item.country_en==="string"?item.country_en:"";
         const aliases=Array.isArray(item.aliases)?item.aliases.filter((value):value is string=>typeof value==="string"&&value.trim().length>0):[];
-        places.push({name:english||name,country,latitude,longitude,label:`景点 · ${name}${country?` — ${country}`:""}`,aliases:[name,...(english?[english]:[]),...aliases],kind:"attraction"});
+        const category=typeof item.category==="string"?item.category:"";
+        const categoryNames:Record<string,string>={beach:"海滩",mountain:"山峰",waterfall:"瀑布",lake:"湖泊",island:"岛屿",cave:"洞穴",national_park:"国家公园",protected_area:"自然保护区",museum:"博物馆",historic_site:"历史遗址",castle:"城堡",place_of_worship:"宗教建筑",monument:"纪念碑",architectural_structure:"建筑",tourist_attraction:"景点",world_heritage_site:"世界遗产"};
+        const categoryZh=categoryNames[category]||"景点";
+        const contextualAliases=country?[country+categoryZh,country+" "+categoryZh]:[];
+        places.push({name:english||name,country,latitude,longitude,label:`景点 · ${name}${country?` — ${country}`:""}`,aliases:[name,...(english?[english]:[]),...aliases,...contextualAliases],category,kind:"attraction"});
       }
     }
     searchablePlaces=places;
