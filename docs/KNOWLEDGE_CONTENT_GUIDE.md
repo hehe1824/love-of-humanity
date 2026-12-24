@@ -6,7 +6,7 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 
 ## Subject priorities
 
-The first content release is literature-only. Its primary display unit is a short poem excerpt or famous literary line, followed by concise context and a direct map jump to a strongly associated place. Geography and history records remain future content phases; they should not dilute the literature-first rotation.
+The first content release is literature-only. Its primary display unit is a short excerpt or famous passage from any literary form, followed by concise context and a direct map jump to a strongly associated place. Geography and history records remain future content phases; they should not dilute the literature-first rotation.
 
 1. World literature across languages and eras: Chinese and translated literature, poetry, novels, drama, essays, letters, diaries, travel writing, and other literary forms. Do not restrict quotations to poetry or to Chinese-language works. Preserve the original language where useful and provide a concise, clearly identified translation when needed.
 2. Geography: distinctive landforms, ocean currents, climate regions, ecosystems, resources, and representative locations.
@@ -31,7 +31,7 @@ The first content release is literature-only. Its primary display unit is a shor
 - Prefer a strongly evidenced real place over a loose symbolic association. Do not force-map a line whose location is generic or uncertain. Fictional settings must be labelled as fictional; real-world inspirations, memorial sites, author residences, and composition locations must not be conflated.
 - Distinguish the author's writing location from the place depicted in the work.
 - Mark traditional identifications and disputed sites as such; do not present them as proven exact locations. For translated works, retain the original wording and identify the translation/source when known; avoid silently presenting a modern translation as the author's original text.
-- When the map record is a point, move the globe to it and show a surface marker. Routes and regions must retain their actual geometry and must not be described as visible until the renderer draws them.
+- Render Point/MultiPoint markers, LineString/MultiLineString routes, and Polygon/MultiPolygon regions directly on the globe; do not reduce a route or region to a point marker.
 
 ## Geospatial rules
 
@@ -56,7 +56,7 @@ The first content release is literature-only. Its primary display unit is a shor
 
 ## Current implementation boundary
 
-The offline search index resolves aliases to one or more GeoJSON-compatible features and supplies a representative camera focus. The current globe integration moves the camera to that focus. It does not yet render returned lines or polygons as visible overlays, nor does it provide a general natural-language gazetteer. Those are separate implementation tasks.
+The offline search index resolves aliases to one or more GeoJSON-compatible features and supplies a representative camera focus. The globe renders point markers, great-circle route tubes with endpoints, and subdivided translucent region fills with boundaries. These overlays share the sphere-to-flat transition. The gazetteer remains alias-based rather than a general natural-language search engine.
 
 
 ## Visible route and region overlays
