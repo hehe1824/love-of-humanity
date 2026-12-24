@@ -19,8 +19,8 @@ SOURCES = {
     "rivers": ["ne_110m_rivers_lake_centerlines.geojson"],
     "boundaries": ["ne_110m_admin_0_boundary_lines_land.geojson",
                    "ne_110m_admin_1_states_provinces_lines.geojson"],
-    "roads": ["ne_50m_roads.geojson"],
-    "railways": ["ne_50m_railroads.geojson"],
+    "roads": ["ne_10m_roads.geojson"],
+    "railways": ["ne_10m_railroads.geojson"],
     "settlements": ["ne_50m_populated_places.geojson"],
 }
 MAJOR_ROADS = {"Major Highway", "Secondary Highway", "Road", "Beltway", "Major Road"}
