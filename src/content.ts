@@ -161,6 +161,48 @@ export const knowledge: KnowledgeItem[] = [
     examTags: ["景物特点", "情感基调", "散文结构"]
   },
   {
+    id: "ti-xi-lin-bi",
+    subject: "语文",
+    title: "《题西林壁》· 苏轼",
+    excerpt: "不识庐山真面目，只缘身在此山中。",
+    body: "诗人身处庐山，借横看成岭、侧成峰的观察差异，说明认识受观察位置与视角限制。地图定位庐山西林寺一带，强调诗题所指的真实地理背景。",
+    location: { latitude: 29.57, longitude: 115.96, label: "江西 · 庐山 · 西林寺" },
+    mapQuery: "题西林壁",
+    placeRelation: "创作地",
+    context: "北宋 · 苏轼｜哲理诗 · 观察视角",
+    durationSeconds: 25,
+    tags: ["宋诗", "苏轼", "庐山", "观察视角"],
+    examTags: ["哲理表达", "视角转换", "借景说理"]
+  },
+  {
+    id: "drinking-lake-sunshine-rain",
+    subject: "语文",
+    title: "《饮湖上初晴后雨》· 苏轼",
+    excerpt: "欲把西湖比西子，淡妆浓抹总相宜。",
+    body: "诗歌以西湖晴雨变化为基础，将湖山之美比作西施，运用比喻表现景物在不同天气下各具风韵。地图直接定位杭州西湖景区。",
+    location: { latitude: 30.24, longitude: 120.15, label: "浙江 · 杭州 · 西湖" },
+    mapQuery: "饮湖上初晴后雨",
+    placeRelation: "描写对象",
+    context: "北宋 · 苏轼｜写景诗 · 比喻",
+    durationSeconds: 25,
+    tags: ["宋诗", "苏轼", "西湖", "比喻"],
+    examTags: ["比喻鉴赏", "景物特点", "语言表达"]
+  },
+  {
+    id: "望天门山",
+    subject: "语文",
+    title: "《望天门山》· 李白",
+    excerpt: "两岸青山相对出，孤帆一片日边来。",
+    body: "诗歌从行舟视角描写长江穿过天门山的开阔景象。地图定位安徽马鞍山与芜湖交界附近的天门山及长江河段，呈现山与江的空间关系。",
+    location: { latitude: 31.58, longitude: 118.36, label: "安徽 · 天门山 · 长江" },
+    mapQuery: "望天门山",
+    placeRelation: "描写对象",
+    context: "唐代 · 李白｜山水诗 · 动态视角",
+    durationSeconds: 25,
+    tags: ["唐诗", "李白", "天门山", "长江"],
+    examTags: ["视角变化", "动静结合", "空间关系"]
+  },
+  {
     id: "蜀道难",
     subject: "语文",
     title: "《蜀道难》· 李白",
