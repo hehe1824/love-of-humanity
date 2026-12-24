@@ -402,7 +402,6 @@ async function persistSettings() {
     reducedMotion: byId<HTMLInputElement>("setting-motion").checked,
     launchAtLogin: byId<HTMLInputElement>("setting-autostart").checked,
     desktopIconExclusion: byId<HTMLInputElement>("setting-icon-exclusion").checked,
-    mapProjection: settings.mapProjection,
     mapLayers: {
       water: byId<HTMLInputElement>("layer-water").checked,
       coastlines: byId<HTMLInputElement>("layer-coastlines").checked,
