@@ -1,5 +1,5 @@
 import type { MapProjectionName } from "./map-engine";
-import type { MapLayerVisibility } from "./vector-layers";
+import type { MapLayerId } from "./map-layers";
 
 export interface AppSettings {
   automaticKnowledge: boolean;
@@ -9,7 +9,7 @@ export interface AppSettings {
   launchAtLogin: boolean;
   desktopIconExclusion: boolean;
   mapProjection: MapProjectionName;
-  mapLayers: MapLayerVisibility;
+  mapLayers: Record<MapLayerId, boolean>;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -21,19 +21,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   desktopIconExclusion: false,
   mapProjection: "natural-earth",
   mapLayers: {
-    coastline: true,
-    "admin0-boundaries": false,
-    "admin1-boundaries": false,
-    rivers: false,
-    lakes: false,
-    "populated-places": false
+    water: true,
+    coastlines: true,
+    boundaries: true,
+    roads: false,
+    railways: false,
+    settlements: true
   }
 };
 
 export const SETTINGS_STORAGE_KEY = "love-of-humanity.settings.v4";
 const LEGACY_STORAGE_KEYS = ["love-of-humanity.settings.v3", "love-of-humanity.settings.v2", "love-of-humanity.settings.v1"] as const;
 const projections: MapProjectionName[] = ["natural-earth", "equal-earth", "equirectangular", "mercator"];
-const layerNames = ["coastline", "admin0-boundaries", "admin1-boundaries", "rivers", "lakes", "populated-places"] as const;
+const layerNames: MapLayerId[] = ["water", "coastlines", "boundaries", "roads", "railways", "settlements"];
 
 function clampInteger(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -47,6 +47,22 @@ export function normalizeSettings(input: unknown): AppSettings {
   const mapLayers = { ...DEFAULT_SETTINGS.mapLayers };
   for (const name of layerNames) {
     if (typeof rawLayers[name] === "boolean") mapLayers[name] = rawLayers[name] as boolean;
+  }
+  // Migrate the previous split water/boundary controls into the unified
+  // water and boundaries layers without discarding other saved preferences.
+  if (typeof rawLayers.water !== "boolean" &&
+      (typeof rawLayers.rivers === "boolean" || typeof rawLayers.lakes === "boolean")) {
+    mapLayers.water = rawLayers.rivers === true || rawLayers.lakes === true;
+  }
+  if (typeof rawLayers.coastlines !== "boolean" && typeof rawLayers.coastline === "boolean") {
+    mapLayers.coastlines = rawLayers.coastline;
+  }
+  if (typeof rawLayers.boundaries !== "boolean" &&
+      (typeof rawLayers["admin0-boundaries"] === "boolean" || typeof rawLayers["admin1-boundaries"] === "boolean")) {
+    mapLayers.boundaries = rawLayers["admin0-boundaries"] === true || rawLayers["admin1-boundaries"] === true;
+  }
+  if (typeof rawLayers.settlements !== "boolean" && typeof rawLayers["populated-places"] === "boolean") {
+    mapLayers.settlements = rawLayers["populated-places"];
   }
   return {
     automaticKnowledge: typeof value.automaticKnowledge === "boolean" ? value.automaticKnowledge : DEFAULT_SETTINGS.automaticKnowledge,
