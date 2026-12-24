@@ -173,6 +173,16 @@ export class GlobeView {
   private dragging = false;
   private lastPointer = new THREE.Vector2();
   private elevationTexture: THREE.DataTexture | null = null;
+  private emptyRegionalTexture:THREE.DataTexture;
+  private regionalDemLoader=new RegionalDemLoader();
+  private regionalDemTexture:THREE.DataTexture|null=null;
+  private regionalDemName:string|null=null;
+  private regionalBounds:RegionalDemBounds|null=null;
+  private regionalCheckPending=false;
+  private regionalPendingId=0;
+  private regionalRequestId=0;
+  private lastRegionalCheck:{latitude:number;longitude:number}|null=null;
+  private regionalZoomActive=false;
   private mapLayers: MapLayerRenderer;
   private disposed = false;
 
@@ -184,6 +194,8 @@ export class GlobeView {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(this.renderer.domElement);
     this.camera.position.set(0, 0, 4.65);
+    this.emptyRegionalTexture=new THREE.DataTexture(new Uint16Array([32768]),1,1,THREE.RedFormat,THREE.UnsignedShortType);
+    this.emptyRegionalTexture.needsUpdate=true;
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
       uniforms: {
@@ -191,6 +203,10 @@ export class GlobeView {
         uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
         uHasElevation: { value: 0 },
         uWaterVisible: { value: 1 },
+        uRegionalElevation: { value: this.emptyRegionalTexture },
+        uHasRegionalElevation: { value: 0 },
+        uRegionalBounds: { value: new THREE.Vector4(0,0,0,0) },
+        uRegionalTexel: { value: new THREE.Vector2(1,1) },
         uDemTexel: { value: new THREE.Vector2(1 / DEM_WIDTH, 1 / DEM_HEIGHT) },
         uReliefExaggeration: { value: 7.0 }
       }
