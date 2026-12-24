@@ -268,8 +268,11 @@ export class GlobeView {
     if (!this.reduced && this.running && !this.dragging && this.zoom < 0.25) {
       this.globe.rotation.y += delta*0.028;
     }
-    if(this.zoom < 0.72) {
-      this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
+    if(!this.dragging) {
+      // Always complete a requested focus animation, including close-up searches.
+      // Use the shortest angular path across the +/-180 degree longitude seam.
+      const yawDelta = Math.atan2(Math.sin(this.targetRotation.x-this.globe.rotation.y), Math.cos(this.targetRotation.x-this.globe.rotation.y));
+      this.globe.rotation.y += yawDelta*Math.min(1,delta*1.35);
       this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
     }
     this.renderer.render(this.scene,this.camera);
