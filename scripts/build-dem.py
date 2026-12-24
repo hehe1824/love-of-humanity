@@ -7,6 +7,8 @@ window is averaged into the 4320x2160 runtime texture (about 17.8 MiB).
 from __future__ import annotations
 import json
 import pathlib
+import time
+import urllib.error
 import urllib.request
 import numpy as np
 from netCDF4 import Dataset
