@@ -165,3 +165,30 @@ Offline-first acceptance:
 - Atmospheric rendering does not depend on the elevation data being present.
 - Satellite imagery stays legible under the atmosphere at all zoom levels; close-up camera views do not show a giant translucent sphere or unexpected clipping.
 - GPU cost remains small on integrated graphics; pause/reduced-motion behavior remains unchanged.
+
+## Lightweight offline map budget (supersedes any global high-resolution bundle assumption)
+
+Product constraint (2026-12-24): Love of Humanity is a lightweight desktop idle/wallpaper application, not a GIS workstation. Offline data must be small and carefully selected. Do NOT bundle a global 10 m Sentinel-2 mosaic or require hundreds of GB. A technically impressive dataset that makes the app huge is a product failure.
+
+### Proposed storage budgets (engineering targets; validate by prototype)
+- **Base installer map-data increment: target <= 20 MB, hard review threshold 30 MB.** Include one compressed global natural-colour globe image at a resolution appropriate to space view, a tiny coverage/land mask if needed, attribution and manifest. The exact Blue Marble source resolution and encoding must be selected by measured visual quality/bytes; do not preserve a 500 m source at full raw resolution if a smaller image looks indistinguishable at the app's normal globe size.
+- **Optional first regional pack: target 50-150 MB; hard review threshold 250 MB.** One small, user-selected region only, with imagery detail sufficient for a meaningful closer view. Use 10 m Sentinel-2 only where it adds visible value; aggressively crop to region, use efficient WebP/AVIF or JPEG tiles where supported, and retain native source-resolution metadata.
+- **No mandatory global high-resolution pack.** A full global Sentinel-2 package is not part of the product plan. It may be documented as an external advanced dataset only, not a normal download prompt.
+- **Runtime memory:** bounded decoded tile cache; do not decode a whole global raster into GPU memory. Load visible tiles plus a small prefetch ring and evict least-recently-used tiles.
+- **Idle footprint:** when the globe is hidden/occluded or the app is idle, rendering and tile work should suspend/reduce; no background map downloading.
+
+### Revised data-source choice
+- Use NASA Blue Marble or an equivalent openly licensed low-resolution global natural-colour composite only as the tiny always-available overview layer. Generate and measure a compact equirectangular texture suitable for the sphere; retain enough resolution for the actual on-screen globe, not for hypothetical extreme zoom.
+- Use Sentinel-2 10 m data only for small optional regional packs. Prefer one compact demonstration region for the first prototype; do not start a global acquisition job.
+- Do not add Landsat global gap-fill by default; use the global overview layer in cloudy/no-data regions. If a regional pack has gaps, preserve no-data rather than silently inventing detail.
+- Defer global DEM. Add a small optional regional DEM only if the relief improvement is visually meaningful and within the same regional-pack budget.
+- Defer 3D buildings and photogrammetry until the imagery and interaction pipeline is stable. They must be optional packs and must never inflate the base install.
+
+### Visual and packaging rules
+- At far zoom, show the compact global image and subtle atmosphere.
+- At closer zoom without a regional pack, keep the globe/imagery honest; do not imply unavailable detail with sharpening, synthetic texture, or stretched pixels. Show a subtle "detail pack not installed" affordance only if it does not disrupt the wallpaper presentation.
+- With a regional pack installed, progressively refine only the tiles intersecting the camera view; preserve parent imagery while child tiles load.
+- Build reports must list installer size, base imagery bytes, each optional pack size, peak decoded tile memory, and GPU texture memory. Reject unexplained growth.
+- The app must remain responsive and visually stable on ordinary integrated-GPU Windows hardware.
+
+This lightweight budget supersedes the earlier suggestion to treat a global 10 m imagery pack as a normal deliverable. The product target is a compact offline globe with selective high-detail regions, not a global offline Google Earth clone.
