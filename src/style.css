@@ -60,3 +60,4 @@ button {font:inherit;cursor:pointer;}
 .layer-panel label { display:flex; align-items:center; gap:8px; padding:5px 1px; cursor:pointer; color:#526982; }
 .layer-panel input { accent-color:#718aa8; }
 @media (max-width:760px) { .layer-panel { top:62px; left:12px; width:190px; font-size:10px; } }
+.layer-attribution { margin:8px 0 0; padding-top:7px; border-top:1px solid rgba(90,115,140,.16); color:#8192a4; font-size:9px; letter-spacing:.02em; }
