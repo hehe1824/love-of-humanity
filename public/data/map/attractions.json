@@ -1,8 +1,8 @@
 {
   "dataset": "Curated offline landmark and attraction index",
   "version": 1,
-  "attribution": "Coordinates and names curated from public geographic references; verify locally before navigation.",
-  "license": "CC0-style project-curated metadata; see repository documentation",
+  "attribution": "Mixed-source curated index. OpenStreetMap-derived records require © OpenStreetMap contributors attribution; see per-record source and license metadata.",
+  "license": "Mixed; per-record source metadata applies",
   "features": [
     {
       "name": "岳阳楼",
@@ -662,6 +662,43 @@
       "latitude": 29.9792,
       "longitude": 31.1342,
       "category": "attraction"
+    },
+    {
+      "name": "天安门城楼",
+      "name_en": "Tiananmen Gate",
+      "aliases": [
+        "天安门",
+        "天安門",
+        "Tian'anmen",
+        "Tiananmen"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 39.907354,
+      "longitude": 116.39122,
+      "category": "historic",
+      "source": "Wikimedia/Wikipedia geographic reference",
+      "source_url": "https://zh.wikipedia.org/wiki/天安门",
+      "source_license": "Reference coordinates; verify against OSM before navigation"
+    },
+    {
+      "name": "天安门广场",
+      "name_en": "Tiananmen Square",
+      "aliases": [
+        "天安门广场",
+        "天安門廣場",
+        "Tian'anmen Square"
+      ],
+      "country": "中国",
+      "country_en": "China",
+      "latitude": 39.9058,
+      "longitude": 116.3913,
+      "category": "square",
+      "source": "OpenStreetMap relation 941596 (via Mapcarta)",
+      "source_url": "https://www.openstreetmap.org/relation/941596",
+      "source_license": "ODbL-1.0",
+      "osm_type": "relation",
+      "osm_id": 941596
     }
   ]
 }
