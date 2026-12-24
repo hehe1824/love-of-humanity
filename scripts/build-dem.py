@@ -94,27 +94,27 @@ def main() -> None:
         # Stream each reduced output row directly to disk. This avoids both
         # the ~37 MB float32 output raster and a second full encoded copy.
         with partial_output.open("wb") as output:
-          for out_y in range(HEIGHT):
-            if lat_descending:
-                row_start = out_y * 5
-            else:
-                row_start = lat.size - (out_y + 1) * 5
-            stripe = np.ma.asarray(elevation_var[row_start:row_start + 5, :], dtype=np.float32)
-            if np.ma.getmaskarray(stripe).any():
-                raise RuntimeError(f"ETOPO source contains masked cells in output row {out_y}")
-            stripe = np.asarray(stripe.filled(np.nan), dtype=np.float32)
-            if not np.isfinite(stripe).all():
-                raise RuntimeError(f"ETOPO source contains non-finite cells in output row {out_y}")
-            if wrap_longitude:
-                stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
-            if stripe.shape[1] < WIDTH * 5:
-                raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
-            reduced_row = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
-            encoded_row = np.rint((np.clip(reduced_row, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
-                                  / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
-            output.write(encoded_row.tobytes())
-            if (out_y + 1) % 360 == 0:
-                print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
+            for out_y in range(HEIGHT):
+              if lat_descending:
+                  row_start = out_y * 5
+              else:
+                  row_start = lat.size - (out_y + 1) * 5
+              stripe = np.ma.asarray(elevation_var[row_start:row_start + 5, :], dtype=np.float32)
+              if np.ma.getmaskarray(stripe).any():
+                  raise RuntimeError(f"ETOPO source contains masked cells in output row {out_y}")
+              stripe = np.asarray(stripe.filled(np.nan), dtype=np.float32)
+              if not np.isfinite(stripe).all():
+                  raise RuntimeError(f"ETOPO source contains non-finite cells in output row {out_y}")
+              if wrap_longitude:
+                  stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
+              if stripe.shape[1] < WIDTH * 5:
+                  raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
+              reduced_row = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
+              encoded_row = np.rint((np.clip(reduced_row, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
+                                    / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
+              output.write(encoded_row.tobytes())
+              if (out_y + 1) % 360 == 0:
+                  print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
     expected_bytes = WIDTH * HEIGHT * 2
     if partial_output.stat().st_size != expected_bytes:
         partial_output.unlink(missing_ok=True)
