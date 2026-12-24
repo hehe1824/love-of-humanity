@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Build optional, offline-ready 1-arc-minute regional DEM tiles from NOAA ETOPO 2022.
+"""Build opt-in offline regional DEM tiles from NOAA ETOPO 2022 60s data.
 
-The global 5' texture remains the always-available fallback. Regional packs are
-opt-in and are never downloaded by the running application. Tile edges overlap
-by one sample so neighboring tiles share an identical border.
+The global 5' texture remains the fallback. Region bounds are geographic
+selection bounds, not grid-alignment requirements: output coordinates snap
+inward to actual source sample centers. Tiles share one sample at each seam.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import math
 import pathlib
 import re
-from netCDF4 import Dataset
+
 import numpy as np
+from netCDF4 import Dataset
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_netcdf/ETOPO_2022_v1_60s_N90W180_surface.nc"
@@ -50,20 +50,6 @@ def load_regions(path: pathlib.Path) -> list[dict]:
     return result
 
 
-def nearest_indices(axis: np.ndarray, targets: np.ndarray, label: str) -> np.ndarray:
-    ascending = axis[0] < axis[-1]
-    ordered = axis if ascending else axis[::-1]
-    pos = np.searchsorted(ordered, targets)
-    pos = np.clip(pos, 1, len(ordered) - 1)
-    left, right = pos - 1, pos
-    choose_right = np.abs(ordered[right] - targets) < np.abs(ordered[left] - targets)
-    idx = np.where(choose_right, right, left)
-    error = np.max(np.abs(ordered[idx] - targets))
-    if error > 0.0002:
-        raise RuntimeError(f"{label} coordinates do not align with ETOPO 1-arc-minute grid (max error {error})")
-    return idx if ascending else (len(axis) - 1 - idx)
-
-
 def encode(values: np.ndarray) -> bytes:
     if not np.isfinite(values).all():
         raise RuntimeError("ETOPO region contains masked or non-finite elevation samples")
@@ -71,55 +57,80 @@ def encode(values: np.ndarray) -> bytes:
                    / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2").tobytes()
 
 
+def select_region_grid(lat: np.ndarray, lon: np.ndarray, region: dict):
+    """Return source row/column indices ordered north-to-south, west-to-east."""
+    if lat.ndim != 1 or lon.ndim != 1 or lat.size < 2 or lon.size < 2:
+        raise ValueError("ETOPO latitude/longitude axes must be one-dimensional grids")
+    lat_step = float(np.median(np.abs(np.diff(lat))))
+    lon_step = float(np.median(np.abs(np.diff(lon))))
+    if abs(lat_step - 1 / 60) > 0.0002 or abs(lon_step - 1 / 60) > 0.0002:
+        raise RuntimeError(f"Regional tiles require 1-arc-minute source data; got {lat_step}, {lon_step}")
+    if np.any(np.diff(lat) == 0) or np.any(np.diff(lon) == 0):
+        raise RuntimeError("ETOPO coordinate axes contain duplicate samples")
+    lat_idx = np.flatnonzero((lat >= region["south"] - 1e-9) & (lat <= region["north"] + 1e-9))
+    lat_idx = lat_idx[np.argsort(lat[lat_idx])[::-1]]
+    lon_normalized = np.mod(lon, 360.0)
+    lon_idx = np.flatnonzero((lon_normalized >= region["west"] % 360.0 - 1e-9) &
+                             (lon_normalized <= region["east"] % 360.0 + 1e-9))
+    # The configured region cannot cross the antimeridian, so normalized
+    # longitude selection is a single increasing interval.
+    lon_idx = lon_idx[np.argsort(lon_normalized[lon_idx])]
+    if lat_idx.size < 2 or lon_idx.size < 2:
+        raise ValueError(f"{region['name']}: bounds contain fewer than two source samples on an axis")
+    selected_lat = lat[lat_idx]
+    selected_lon = lon_normalized[lon_idx]
+    if np.any(np.diff(selected_lat) >= 0) or np.any(np.diff(selected_lon) <= 0):
+        raise RuntimeError(f"{region['name']}: selected source coordinates are not monotonic")
+    return lat_idx, lon_idx, selected_lat, selected_lon, lat_step, lon_step
+
+
 def build_region(ds: Dataset, zvar, lat: np.ndarray, lon: np.ndarray, region: dict) -> dict:
-    step_lat = float(np.median(np.abs(np.diff(lat))))
-    step_lon = float(np.median(np.abs(np.diff(lon))))
-    if abs(step_lat - 1 / 60) > 0.0002 or abs(step_lon - 1 / 60) > 0.0002:
-        raise RuntimeError(f"Regional tiles require 1-arc-minute source data; got {step_lat}, {step_lon}")
-    width = int(round((region["east"] - region["west"]) / step_lon)) + 1
-    height = int(round((region["north"] - region["south"]) / step_lat)) + 1
-    if width < 2 or height < 2:
-        raise ValueError(f"{region['name']}: region is smaller than two DEM samples")
-    target_lon = region["west"] + np.arange(width, dtype=np.float64) * step_lon
-    target_lat = region["north"] - np.arange(height, dtype=np.float64) * step_lat
-    # ETOPO's longitude axis may be 0..360 or -180..180. Normalize targets
-    # into the same convention before finding their source columns.
-    source_lon = np.mod(lon, 360.0)
-    target_lon_source = np.mod(target_lon, 360.0)
-    lon_order = np.argsort(source_lon)
-    sorted_lon = source_lon[lon_order]
-    lon_idx_sorted = nearest_indices(sorted_lon, target_lon_source, "longitude")
-    col_indices = lon_order[lon_idx_sorted]
-    row_indices = nearest_indices(lat, target_lat, "latitude")
+    row_indices, col_indices, target_lat, target_lon, step_lat, step_lon = select_region_grid(lat, lon, region)
+    height, width = int(row_indices.size), int(col_indices.size)
     out_dir = OUT_ROOT / region["name"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    tiles = []
     stride = TILE_SIZE - 1
-    for y0 in range(0, height - 1, stride):
-        th = min(TILE_SIZE, height - y0)
-        for x0 in range(0, width - 1, stride):
-            tw = min(TILE_SIZE, width - x0)
-            rows = row_indices[y0:y0 + th]
-            cols = col_indices[x0:x0 + tw]
-            block = np.empty((th, tw), dtype=np.float32)
-            for local_y, source_y in enumerate(rows):
-                source_row = np.ma.asarray(zvar[int(source_y), :], dtype=np.float32)
-                if np.ma.getmaskarray(source_row).any():
-                    raise RuntimeError(f"Masked ETOPO sample in {region['name']} at source row {source_y}")
-                block[local_y, :] = np.asarray(source_row.filled(np.nan), dtype=np.float32)[cols]
+    x_starts = list(range(0, width - 1, stride))
+    y_starts = list(range(0, height - 1, stride))
+    tiles = []
+
+    # Process one tile-row band at a time. Each source row is read only once
+    # per band, then split into all x tiles; this avoids rereading a full
+    # 21,600-column global row for every tile across a wide region.
+    for tile_y, y0 in enumerate(y_starts):
+        tile_height = min(TILE_SIZE, height - y0)
+        tile_blocks = [np.empty((tile_height, min(TILE_SIZE, width - x0)), dtype=np.float32)
+                       for x0 in x_starts]
+        for local_y in range(tile_height):
+            source_y = int(row_indices[y0 + local_y])
+            source_row = np.ma.asarray(zvar[source_y, :], dtype=np.float32)
+            selected_row = np.asarray(source_row.filled(np.nan), dtype=np.float32)[col_indices]
+            if not np.isfinite(selected_row).all():
+                raise RuntimeError(f"Masked/non-finite ETOPO sample in {region['name']} at source row {source_y}")
+            for block, x0 in zip(tile_blocks, x_starts):
+                block[local_y, :] = selected_row[x0:x0 + block.shape[1]]
+        for tile_x, (x0, block) in enumerate(zip(x_starts, tile_blocks)):
             payload = encode(block)
-            tile_name = f"y{y0 // stride:04d}-x{x0 // stride:04d}.u16"
-            tile_path = out_dir / tile_name
-            tile_path.write_bytes(payload)
+            tile_name = f"y{tile_y:04d}-x{tile_x:04d}.u16"
+            (out_dir / tile_name).write_bytes(payload)
             tiles.append({
-                "file": tile_name, "x": x0, "y": y0, "width": tw, "height": th,
-                "west": float(target_lon[x0]), "east": float(target_lon[x0 + tw - 1]),
-                "north": float(target_lat[y0]), "south": float(target_lat[y0 + th - 1]),
+                "file": tile_name, "x": x0, "y": y0,
+                "width": int(block.shape[1]), "height": int(block.shape[0]),
+                "west": float(target_lon[x0]), "east": float(target_lon[x0 + block.shape[1] - 1]),
+                "north": float(target_lat[y0]), "south": float(target_lat[y0 + block.shape[0] - 1]),
                 "bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()
             })
     return {
-        **region, "resolution": "1 arc-minute", "sample_spacing_degrees": [step_lon, step_lat],
-        "dimensions": [width, height], "tile_size": TILE_SIZE, "tile_overlap_samples": 1,
+        **region,
+        "sample_bounds": {
+            "west": float(target_lon[0]), "east": float(target_lon[-1]),
+            "south": float(target_lat[-1]), "north": float(target_lat[0])
+        },
+        "resolution": "1 arc-minute",
+        "sample_spacing_degrees": [step_lon, step_lat],
+        "dimensions": [width, height],
+        "tile_size": TILE_SIZE,
+        "tile_overlap_samples": 1,
         "encoding": "little-endian uint16; -11000m to +9000m",
         "tiles": tiles
     }
@@ -148,7 +159,7 @@ def main() -> None:
             z_name = candidates[0]
         zvar = ds.variables[z_name]
         if tuple(zvar.shape) != (lat.size, lon.size):
-            raise RuntimeError(f"Unexpected ETOPO elevation dimensions: {zvar.shape}")
+            raise RuntimeError(f"Unexpected ETOPO dimensions: {zvar.shape}, coordinates {(lat.size, lon.size)}")
         manifests = [build_region(ds, zvar, lat, lon, region) for region in regions]
     OUT_ROOT.mkdir(parents=True, exist_ok=True)
     manifest = {
