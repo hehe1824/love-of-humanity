@@ -194,7 +194,11 @@ async function updatePlaceSuggestions() {
   catch(error){console.warn("GeoNames search shard failed to load",error);}
   if(request!==placeSearchSequence||query!==normalizePlaceQuery(placeInput.value))return;
   const first=Array.from(query)[0];
-  const matches=(searchBuckets.get(first)??[]).filter(place=>place.searchText?.includes(query)).slice(0,24);
+  const rawMatches=(searchBuckets.get(first)??[]).filter(place=>place.searchText?.includes(query));
+  const matches=rawMatches.filter((place,index,array)=>array.findIndex(other=>
+    other.kind===place.kind&&other.name===place.name&&other.country===place.country&&
+    other.latitude===place.latitude&&other.longitude===place.longitude
+  )===index).slice(0,24);
   for(const place of matches){
     const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
   }
