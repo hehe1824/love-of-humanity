@@ -64,6 +64,30 @@ void main() {
 }`;
 
 
+
+const atmosphereVertexShader = `
+varying vec3 vAtmosphereNormal;
+varying vec3 vAtmosphereView;
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vAtmosphereNormal = normalize(normalMatrix * normal);
+  vAtmosphereView = normalize(-mvPosition.xyz);
+  gl_Position = projectionMatrix * mvPosition;
+}`;
+
+const atmosphereFragmentShader = `
+precision highp float;
+varying vec3 vAtmosphereNormal;
+varying vec3 vAtmosphereView;
+void main() {
+  float viewCosine = max(dot(normalize(vAtmosphereNormal), normalize(vAtmosphereView)), 0.0);
+  float limb = pow(1.0 - viewCosine, 3.2);
+  float softHaze = pow(1.0 - viewCosine, 7.0) * 0.18;
+  vec3 scattering = mix(vec3(0.24, 0.55, 0.82), vec3(0.68, 0.84, 0.98), smoothstep(0.15, 0.95, viewCosine));
+  float alpha = clamp(limb * 0.34 + softHaze, 0.0, 0.38);
+  gl_FragColor = vec4(scattering, alpha);
+}`;
+
 const fallbackElevationTexture = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat);
 fallbackElevationTexture.needsUpdate = true;
 
@@ -192,6 +216,19 @@ export class GlobeView {
     this.graticuleLines = new THREE.LineSegments(createGraticuleGeometry(this.mapEngine), this.graticuleMaterial);
     this.graticuleLines.renderOrder = 1;
     this.globe.add(this.graticuleLines);
+    const atmosphereMaterial = new THREE.ShaderMaterial({
+      vertexShader: atmosphereVertexShader,
+      fragmentShader: atmosphereFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      toneMapped: false
+    });
+    const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(1.315, 192, 128), atmosphereMaterial);
+    atmosphere.renderOrder = 3;
+    this.globe.add(atmosphere);
     this.scene.add(this.globe);
     this.vectorLayers = new VectorLayerManager(this.globe, this.mapEngine);
     void this.vectorLayers.setVisible("coastline", true).catch(error => { console.error("[Love of Humanity] Bundled coastline layer failed to load.", error); });
