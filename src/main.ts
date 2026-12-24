@@ -15,6 +15,7 @@ const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
 interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; category?:string; kind:"city"|"attraction"|"geonames"; searchText?:string; }
 let searchablePlaces:SearchPlace[]=[];
+let searchBuckets=new Map<string,SearchPlace[]>();
 const placeInput=byId<HTMLInputElement>("place-query");
 const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
 const placeSearchStatus=byId<HTMLSpanElement>("place-search-status");
@@ -86,8 +87,17 @@ async function loadPlaceIndex() {
         places.push({name:item.n,country,latitude:item.lat,longitude:item.lon,label,aliases,category:item.fc+"."+item.ft,kind:"geonames"});
       }
     }
+    searchBuckets=new Map<string,SearchPlace[]>();
     for(const place of places){
-      place.searchText=normalizePlaceQuery([place.label,place.name,...place.aliases].join("\u0000"));
+      const terms=[place.label,place.name,...place.aliases].map(normalizePlaceQuery).filter(Boolean);
+      place.searchText=terms.join("\u0000");
+      for(const term of terms){
+        const first=Array.from(term)[0];
+        if(!first)continue;
+        const bucket=searchBuckets.get(first)??[];
+        bucket.push(place);
+        searchBuckets.set(first,bucket);
+      }
     }
     searchablePlaces=places;
     const attractionCount=places.filter(place=>place.kind==="attraction").length;
@@ -108,7 +118,8 @@ function updatePlaceSuggestions() {
   const query=normalizePlaceQuery(placeInput.value);
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
-  const matches=searchablePlaces.filter(place=>place.searchText?.includes(query)).slice(0,24);
+  const first=Array.from(query)[0];
+  const matches=(searchBuckets.get(first)??[]).filter(place=>place.searchText?.includes(query)).slice(0,24);
   for(const place of matches){
     const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
   }
@@ -118,7 +129,9 @@ function updatePlaceSuggestions() {
 function focusSearchedPlace() {
   const query=normalizePlaceQuery(placeInput.value);
   if(!query)return;
-  const matches=(predicate:(place:SearchPlace)=>boolean)=>searchablePlaces.filter(predicate);
+  const first=Array.from(query)[0];
+  const candidatesInBucket=searchBuckets.get(first)??searchablePlaces;
+  const matches=(predicate:(place:SearchPlace)=>boolean)=>candidatesInBucket.filter(predicate);
   const exactLabel=matches(item=>normalizePlaceQuery(item.label)===query);
   const exactName=matches(item=>normalizePlaceQuery(item.name)===query||item.aliases.some(alias=>normalizePlaceQuery(alias)===query));
   const prefix=matches(item=>item.searchText?.split("\u0000").some(term=>term.startsWith(query))??false);
