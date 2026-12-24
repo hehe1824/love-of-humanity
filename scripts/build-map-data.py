@@ -156,6 +156,7 @@ def main() -> None:
             "build_source": attraction_data.get("build_source", "checked-in curated dataset"),
             "features": len(attraction_data.get("features", [])),
             "bytes": attraction_index.stat().st_size,
+            "sha256": hashlib.sha256(attraction_index.read_bytes()).hexdigest(),
             "note": "Curated landmark focus coordinates; not turn-by-turn navigation coordinates."
         }
     (OUT.parent / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
