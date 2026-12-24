@@ -260,7 +260,63 @@ export function searchMap(query: MapSearchQuery): MapSearchResult | null {
   const grouped = needle.includes("安史之乱")
     ? features.filter(feature => feature.id.startsWith("an-lushan-"))
     : matches;
-  const primary = grouped[0];
+  const primary = grouped[0,
+{
+    id: "himalaya-range", name: "喜马拉雅山脉", aliases: ["喜马拉雅山脉", "喜马拉雅", "Himalayas"],
+    geometry: { type: "LineString", coordinates: [[73.0,35.0],[78.0,34.5],[83.0,31.5],[88.0,28.5],[93.0,27.5],[97.0,28.0]] },
+    focus: [86.0, 29.5], description: "喜马拉雅山系概略走向示意，不代表单一地质边界或精确山脊线。"
+  },
+  {
+    id: "tibetan-plateau", name: "青藏高原", aliases: ["青藏高原", "Tibetan Plateau"],
+    geometry: { type: "Polygon", coordinates: [[[73.0,35.0],[78.0,40.0],[90.0,40.5],[100.0,35.0],[98.0,28.0],[90.0,27.0],[82.0,28.0],[75.0,31.0],[73.0,35.0]]] },
+    focus: [88.0, 33.0], description: "青藏高原教学示意范围，边界为概略表达，不是统一的行政或地质界线。"
+  },
+  {
+    id: "amazon-basin", name: "亚马孙流域", aliases: ["亚马孙流域", "亚马逊流域", "Amazon Basin"],
+    geometry: { type: "Polygon", coordinates: [[[-79.0,0.0],[-73.0,5.0],[-63.0,5.0],[-50.0,2.0],[-48.0,-5.0],[-55.0,-12.0],[-68.0,-10.0],[-75.0,-5.0],[-79.0,0.0]]] },
+    focus: [-62.0,-3.0], description: "亚马孙流域概略范围示意；实际分水岭边界复杂，非测绘边界。"
+  },
+  {
+    id: "sahara-desert", name: "撒哈拉沙漠", aliases: ["撒哈拉沙漠", "撒哈拉", "Sahara Desert"],
+    geometry: { type: "Polygon", coordinates: [[[-17.0,20.0],[-15.0,30.0],[5.0,34.0],[25.0,32.0],[35.0,22.0],[30.0,15.0],[10.0,15.0],[-5.0,16.0],[-17.0,20.0]]] },
+    focus: [13.0,23.0], description: "撒哈拉沙漠教学概略范围，沙漠边缘随降水与植被条件变化。"
+  },
+  {
+    id: "atacama-desert", name: "阿塔卡马沙漠", aliases: ["阿塔卡马沙漠", "阿塔卡马", "Atacama Desert"],
+    geometry: { type: "Polygon", coordinates: [[[-71.5,-17.0],[-69.0,-18.0],[-68.0,-24.0],[-69.0,-29.0],[-71.0,-27.0],[-71.5,-17.0]]] },
+    focus: [-69.2,-24.5], description: "阿塔卡马沙漠核心干旱带概略范围，不代表统一的气候分区边界。"
+  },
+  {
+    id: "gulf-stream", name: "墨西哥湾暖流系统", aliases: ["墨西哥湾暖流", "湾流", "Gulf Stream"],
+    geometry: { type: "LineString", coordinates: [[-83.0,25.0],[-80.0,30.0],[-78.0,35.0],[-74.0,39.0],[-68.0,42.0],[-60.0,45.0],[-50.0,48.0]] },
+    focus: [-65.0,35.0], description: "湾流系统的概略路径示意；海流轴线和强度会随时间变化。"
+  },
+  {
+    id: "kuroshio-current", name: "黑潮", aliases: ["黑潮", "日本暖流", "Kuroshio"],
+    geometry: { type: "LineString", coordinates: [[121.0,22.0],[124.0,25.0],[127.0,27.0],[130.0,30.0],[134.0,32.0],[138.0,34.0],[142.0,36.0]] },
+    focus: [130.0,29.0], description: "黑潮主轴概略路径示意，具体流路会发生季节及年际变化。"
+  },
+  {
+    id: "yangtze-river", name: "长江干流", aliases: ["长江", "长江干流", "Yangtze River"],
+    geometry: { type: "LineString", coordinates: [[91.0,33.0],[97.0,32.5],[102.0,30.5],[106.0,29.5],[110.0,30.0],[114.0,30.5],[118.0,31.5],[121.8,31.4]] },
+    focus: [112.5,30.5], description: "长江干流概略连线，仅用于展示总体流向，不替代河道矢量数据。"
+  },
+  {
+    id: "loess-plateau", name: "黄土高原", aliases: ["黄土高原", "Loess Plateau"],
+    geometry: { type: "Polygon", coordinates: [[[103.0,34.0],[105.0,38.5],[109.0,41.0],[114.0,39.0],[113.0,35.0],[109.0,32.0],[105.0,32.0],[103.0,34.0]]] },
+    focus: [109.0,36.0], description: "黄土高原教学概略范围，实际黄土分布与地貌区边界并不完全重合。"
+  },
+  {
+    id: "great-barrier-reef", name: "大堡礁", aliases: ["大堡礁", "Great Barrier Reef"],
+    geometry: { type: "LineString", coordinates: [[145.5,-10.5],[146.0,-14.0],[147.0,-18.0],[148.0,-21.0],[150.0,-24.0]] },
+    focus: [147.0,-18.5], description: "大堡礁主体分布带概略示意；其由众多珊瑚礁体构成，并非连续单一礁体。"
+  },
+  {
+    id: "south-asian-monsoon", name: "南亚季风区", aliases: ["南亚季风区", "印度季风区", "南亚季风", "Indian Monsoon"],
+    geometry: { type: "Polygon", coordinates: [[[60.0,5.0],[68.0,28.0],[80.0,31.0],[94.0,28.0],[100.0,20.0],[91.0,5.0],[75.0,2.0],[60.0,5.0]]] },
+    focus: [80.0,20.0], description: "南亚季风影响区教学示意范围，季风降水和风场边界随季节变化。"
+  }
+];
   return {
     query,
     label: primary.name,
