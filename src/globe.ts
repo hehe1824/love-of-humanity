@@ -465,6 +465,7 @@ export class GlobeView {
   }
 
   setMapFeatures(features: readonly MapFeature[]) {
+    this.revealSequence++;
     this.clearMarker();
     this.disposeOverlay();
     this.overlayReveal.value = 0;
