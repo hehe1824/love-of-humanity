@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e9f0f4"><title>Love of Humanity · 浮雕地形区块预览</title>
+<style>
+:root{color-scheme:light;--ink:#31495d;--muted:#788d9b;--panel:#f8fbfc;--line:#d6e1e7}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#e9f0f4;color:var(--ink);font-family:Inter,"Noto Sans SC",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{width:min(100%,560px);margin:auto;padding:18px 14px 22px;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.16em;color:#71899a;font-weight:700}
+.tag{letter-spacing:.06em;font-weight:500;color:#91a2ad}
+h1{font:500 25px/1.25 Georgia,"Noto Serif SC",serif;letter-spacing:-.035em;margin:22px 3px 6px}
+.sub{font-size:11px;line-height:1.7;color:var(--muted);margin:0 3px 15px}
+.stage{position:relative;aspect-ratio: .91/1;min-height:340px;max-height:610px;border:1px solid #fff;border-radius:19px;overflow:hidden;background:linear-gradient(155deg,#cbdde5,#e5edf0 52%,#c3d5de);box-shadow:0 16px 40px #506b7d20}
+#view{width:100%;height:100%;display:block;touch-action:pan-y}
+.hud{position:absolute;top:12px;left:12px;padding:7px 9px;border:1px solid #ffffffc9;border-radius:9px;background:#f7fbf4d9;backdrop-filter:blur(8px);font-size:9px;color:#587184;pointer-events:none}
+.north{position:absolute;right:13px;top:12px;width:27px;height:27px;display:grid;place-items:center;border:1px solid #ffffffc9;border-radius:50%;background:#f7fbf4d9;color:#6b8392;font-size:10px;pointer-events:none}
+.hint{position:absolute;bottom:11px;left:12px;padding:6px 8px;border-radius:7px;background:#f7fbf4c9;color:#637d8d;font-size:9px;pointer-events:none}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.layer{display:flex;align-items:center;gap:8px;min-height:41px;padding:8px 10px;border:1px solid white;border-radius:11px;background:var(--panel);font-size:10px;color:#526a7b}
+.layer input{appearance:none;width:29px;height:16px;border-radius:20px;background:#c7d2d9;position:relative;margin:0;flex:none;transition:.18s}
+.layer input:checked{background:#7fb6cc}.layer input:before{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:white;left:2px;top:2px;transition:.18s;box-shadow:0 1px 3px #0002}.layer input:checked:before{left:15px}
+.swatch{width:7px;height:7px;border-radius:50%;flex:none}
+.note{font-size:10px;line-height:1.7;color:#7b8f9b;padding:12px 3px 0}
+footer{margin-top:auto;padding:18px 3px 0;color:#91a2ac;font-size:9px;letter-spacing:.12em}
+@media(max-width:380px){main{padding-left:11px;padding-right:11px}h1{font-size:23px}.stage{min-height:315px}}
+</style>
+</head>
+<body><main>
+<header><span>LOVE OF HUMANITY</span><span class="tag">TERRAIN TILE · PREVIEW</span></header>
+<h1>地形浮雕 · 单区块</h1>
+<p class="sub">使用主程序同类的 Three.js 实时着色渲染思路。程序生成山脊与河谷，通过局部高差、方向光和阴影形成起伏；可独立开关地图信息层。</p>
+<section class="stage"><canvas id="view" aria-label="程序生成的浮雕地形地图"></canvas><div class="hud">程序地形 · 实时着色</div><div class="north">N</div><div class="hint">拖动旋转视角 · 双指/滚轮缩放</div></section>
+<section class="layers" aria-label="地图图层">
+<label class="layer"><input type="checkbox" data-layer="relief" checked><i class="swatch" style="background:#9eafa3"></i>地形浮雕</label>
+<label class="layer"><input type="checkbox" data-layer="contours" checked><i class="swatch" style="background:#829b91"></i>等高线</label>
+<label class="layer"><input type="checkbox" data-layer="water" checked><i class="swatch" style="background:#79bad6"></i>水体填充</label>
+<label class="layer"><input type="checkbox" data-layer="rivers" checked><i class="swatch" style="background:#43a8d1"></i>河流网络</label>
+<label class="layer"><input type="checkbox" data-layer="admin" checked><i class="swatch" style="background:#a48795"></i>行政边界</label>
+<label class="layer"><input type="checkbox" data-layer="roads" checked><i class="swatch" style="background:#d0a88d"></i>道路交通</label>
+<label class="layer"><input type="checkbox" data-layer="settlements" checked><i class="swatch" style="background:#536b7a"></i>城镇标记</label>
+</section>
+<p class="note">说明：这是视觉与交互预览，不使用真实地理数据；地形由连续程序噪声生成。它展示的是浮雕渲染方向，不代表 DEM 或道路、水系等数据已经接入。</p>
+<footer>LOVE OF HUMANITY · OFFLINE-FIRST EARTH DESKTOP</footer>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js';
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(34,1,.1,100);camera.position.set(0,2.15,5.9);camera.lookAt(0,0,0);
+const uniforms={uTime:{value:0},uRelief:{value:1},uContours:{value:1},uWater:{value:1},uRivers:{value:1},uAdmin:{value:1},uRoads:{value:1},uSettlements:{value:1}};
+const vertex=`varying vec2 vUv;varying vec3 vPos;void main(){vUv=uv;vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const fragment=`precision highp float;varying vec2 vUv;varying vec3 vPos;uniform float uTime,uRelief,uContours,uWater,uRivers,uAdmin,uRoads,uSettlements;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.55;for(int i=0;i<5;i++){s+=noise(p)*a;p*=2.03;a*=.48;}return s;}
+float heightAt(vec2 p){vec2 q=p*2.1;float warp=fbm(q*1.4);q+=vec2(warp-.5,fbm(q+8.)-.5)*.72;float broad=fbm(q*1.25);float ridges=1.0-abs(2.0*fbm(q*2.7+3.1)-1.0);float detail=fbm(q*6.0);return broad*.66+ridges*.23+detail*.11;}
+float line(float x,float spacing,float width){float d=abs(fract(x/spacing)-.5);return 1.0-smoothstep(width,width+.018,d);}
+void main(){
+ vec2 p=(vUv-.5)*vec2(1.0,1.13);float h=heightAt(p);
+ float hx=heightAt(p+vec2(.003,0.))-heightAt(p-vec2(.003,0.));float hy=heightAt(p+vec2(0.,.003))-heightAt(p-vec2(0.,.003));
+ vec3 n=normalize(vec3(-hx*34.,-hy*34.,1.));vec3 lightDir=normalize(vec3(-.52,.66,.78));
+ float diffuse=.38+.62*max(dot(n,lightDir),0.);float ambient=.88+.12*n.z;
+ vec3 low=vec3(.37,.49,.48),mid=vec3(.66,.72,.65),high=vec3(.91,.91,.82),rock=vec3(.57,.62,.60);
+ vec3 col=mix(low,mid,smoothstep(.22,.57,h));col=mix(col,high,smoothstep(.58,.82,h));col=mix(col,rock,smoothstep(.78,.96,h)*.36);
+ float basin=smoothstep(.36,.30,h);vec2 w=p-vec2(.18,-.12);float lake=1.0-smoothstep(.055,.072,length(vec2(w.x*1.1,w.y*.72)));
+ float riverPath=abs(p.y-(.19*sin(p.x*5.0)+.04*sin(p.x*13.0)-.08));riverPath=min(riverPath,abs(p.y-(-.27+.11*sin(p.x*7.))));
+ float river=smoothstep(.012,.004,riverPath)*smoothstep(.12,.38,h);
+ float waterMask=max(lake,river* uRivers);col=mix(col,vec3(.40,.68,.80),lake*uWater);col=mix(col,vec3(.25,.59,.75),river*uRivers);
+ float contours=line(h*95.,3.8,.025)*uContours;float minor=line(h*95.,.95,.014)*uContours*.48;col=mix(col,vec3(.36,.48,.43),contours*.46+minor*.20);
+ float boundary=abs(p.x-(.04+.13*sin(p.y*5.2)));boundary=min(boundary,abs(p.y-(.02+.1*sin(p.x*3.8))));float admin=smoothstep(.004,.001,boundary)*uAdmin;col=mix(col,vec3(.55,.39,.48),admin*.68);
+ float road=abs(p.y-(-.36+.17*sin(p.x*3.2)+.035*sin(p.x*12.)));float road2=abs(p.x-(.33+.12*sin(p.y*5.)));float roads=max(smoothstep(.009,.003,road),smoothstep(.007,.002,road2))*uRoads;
+ col=mix(col,vec3(.64,.43,.32),roads*.58);col=mix(col,vec3(.97,.94,.85),roads*.85);
+ vec2 towns[4];towns[0]=vec2(-.28,-.18);towns[1]=vec2(.27,.20);towns[2]=vec2(-.02,.34);towns[3]=vec2(.34,-.31);float town=0.;for(int i=0;i<4;i++){float d=length((p-towns[i])*vec2(1.,1.13));town=max(town,1.-smoothstep(.012,.018,d));}
+ col=mix(col,vec3(.20,.31,.38),town*uSettlements);
+ col*=mix(1.0,diffuse,uRelief);col*=ambient;
+ float vignette=1.0-.13*smoothstep(.35,.78,length(vUv-.5));col*=vignette;
+ gl_FragColor=vec4(col,1.);
+}`;
+const material=new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,uniforms,side:THREE.DoubleSide});
+const geometry=new THREE.PlaneGeometry(3.25,3.65,1,1);const tile=new THREE.Mesh(geometry,material);tile.rotation.x=-.13;scene.add(tile);
+const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};new ResizeObserver(resize).observe(canvas.parentElement);resize();
+let down=false,lastX=0,lastY=0,rotX=0,rotY=0,zoom=0;canvas.addEventListener('pointerdown',e=>{down=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!down)return;rotY+=(e.clientX-lastX)*.004;rotX=Math.max(-.42,Math.min(.42,rotX+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;});const end=()=>down=false;canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(-1.2,Math.min(1.8,zoom+Math.sign(e.deltaY)*.12));camera.position.z=5.9+zoom;camera.updateProjectionMatrix()},{passive:false});
+document.querySelectorAll('[data-layer]').forEach(el=>el.addEventListener('change',()=>uniforms['u'+el.dataset.layer[0].toUpperCase()+el.dataset.layer.slice(1)].value=el.checked?1:0));
+let raf=0;const clock=new THREE.Clock();function animate(){raf=requestAnimationFrame(animate);uniforms.uTime.value=clock.getElapsedTime();tile.rotation.y=rotY;tile.rotation.x=-.13+rotX;renderer.render(scene,camera)}animate();
+window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);geometry.dispose();material.dispose();renderer.dispose()});
+</script></body></html>
