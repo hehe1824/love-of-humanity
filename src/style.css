@@ -36,6 +36,14 @@ button {font:inherit;cursor:pointer;}
 .scene-caption p {font-size:11px;line-height:1.65;color:#5d7188;margin:0;max-width:260px;}
 .knowledge-card {position:absolute;z-index:3;right:30px;top:50%;transform:translateY(-44%) translateX(12px);width:min(290px,28vw);padding:20px 21px 18px;border:1px solid rgba(255,255,255,.72);border-radius:18px;background:rgba(248,251,253,.66);backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(44,65,91,.09);opacity:0;transition:opacity .65s ease,transform .65s cubic-bezier(.2,.7,.2,1);pointer-events:none;}
 .knowledge-card.visible {opacity:1;transform:translateY(-50%) translateX(0);}
+.knowledge-card.scene-geography {transform:translateY(-46%) translateX(18px) scale(.985);transition:opacity .7s ease,transform .82s cubic-bezier(.18,.72,.2,1);}
+.knowledge-card.scene-geography.visible {transform:translateY(-50%) translateX(0) scale(1);}
+.knowledge-card.scene-literature {transform:translateY(-50%) translateX(0) scale(.965);filter:blur(5px);transition:opacity .95s ease,transform .95s cubic-bezier(.2,.65,.2,1),filter .95s ease;}
+.knowledge-card.scene-literature.visible {transform:translateY(-50%) translateX(0) scale(1);filter:blur(0);}
+.knowledge-card.scene-history {transform:translateY(-44%) translateX(0);clip-path:inset(0 0 100% 0);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1),clip-path .8s cubic-bezier(.2,.7,.2,1);}
+.knowledge-card.scene-history.visible {transform:translateY(-50%) translateX(0);clip-path:inset(0 0 0 0);}
+.knowledge-card.scene-concept {transform:translateY(-48%) translateX(0) scale(.98);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1);}
+.knowledge-card.scene-concept.visible {transform:translateY(-50%) translateX(0) scale(1);}
 .knowledge-card h2 {font-family:Georgia,"Microsoft YaHei",serif;font-size:22px;font-weight:500;line-height:1.3;margin:12px 0 9px;color:#2d435d;}
 .knowledge-card p {font-size:12px;line-height:1.85;color:#536981;margin:0;white-space:pre-line;}
 .card-meta {font-size:9px;letter-spacing:.04em;color:#72869c;border-top:1px solid rgba(90,115,140,.18);padding-top:12px;margin-top:16px;}
