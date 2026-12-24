@@ -35,21 +35,26 @@ def validate_regional_dem():
     total_tiles = 0
     for region in manifest["regions"]:
         name = region.get("name")
-        if not isinstance(name, str) or not name or name in region_names:
+        if not isinstance(name, str) or re.fullmatch(r"[a-z0-9_-]{1,64}", name) is None or name in region_names:
             raise SystemExit(f"Invalid or duplicate regional DEM name: {name}")
         region_names.add(name)
         if region.get("resolution") != "1 arc-minute" or region.get("encoding") != "little-endian uint16; -11000m to +9000m":
             raise SystemExit(f"Unsupported regional DEM format for {name}")
-        width, height = region.get("dimensions", [0, 0])
-        if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
+        dimensions = region.get("dimensions")
+        if not isinstance(dimensions, list) or len(dimensions) != 2:
             raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        width, height = dimensions
+        if type(width) is not int or type(height) is not int or width < 2 or height < 2:
+            raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        if region.get("tile_size") != 256 or region.get("tile_overlap_samples") != 1:
+            raise SystemExit(f"Unsupported regional DEM tile layout for {name}")
         spacing = region.get("sample_spacing_degrees")
         bounds = region.get("sample_bounds")
         if not isinstance(spacing, list) or len(spacing) != 2 or any(not isinstance(v, (int, float)) or v <= 0 for v in spacing):
             raise SystemExit(f"Invalid sample spacing for regional DEM {name}")
-        if not isinstance(bounds, dict) or not all(isinstance(bounds.get(k), (int, float)) for k in ("west", "east", "south", "north")):
+        if not isinstance(bounds, dict) or not all(type(bounds.get(k)) in (int, float) for k in ("west", "east", "south", "north")):
             raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
-        if bounds["west"] >= bounds["east"] or bounds["south"] >= bounds["north"]:
+        if not (-180 <= bounds["west"] < bounds["east"] <= 180 and -90 <= bounds["south"] < bounds["north"] <= 90):
             raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
         tiles = region.get("tiles")
         if not isinstance(tiles, list) or not tiles:
@@ -60,14 +65,16 @@ def validate_regional_dem():
         tile_positions = set()
         tile_names = set()
         for tile in tiles:
+            if not isinstance(tile, dict):
+                raise SystemExit(f"Invalid tile entry in region {name}")
             filename = tile.get("file")
-            if not isinstance(filename, str) or Path(filename).name != filename or filename in tile_names:
+            if (not isinstance(filename, str) or re.fullmatch(r"y[0-9]{4}-x[0-9]{4}\.u16", filename) is None or filename in tile_names):
                 raise SystemExit(f"Invalid/duplicate tile filename in region {name}")
             tile_names.add(filename)
             tw, th = tile.get("width"), tile.get("height")
             if not isinstance(tw, int) or not isinstance(th, int) or not (2 <= tw <= 256 and 2 <= th <= 256):
                 raise SystemExit(f"Invalid tile dimensions for {name}/{filename}")
-            if not isinstance(tile.get("x"), int) or not isinstance(tile.get("y"), int) or tile["x"] < 0 or tile["y"] < 0:
+            if type(tile.get("x")) is not int or type(tile.get("y")) is not int or tile["x"] < 0 or tile["y"] < 0:
                 raise SystemExit(f"Invalid tile offsets for {name}/{filename}")
             x0, y0 = tile["x"], tile["y"]
             if x0 not in expected_x or y0 not in expected_y or (x0, y0) in tile_positions:
