@@ -57,6 +57,7 @@ function showKnowledge() {
   window.clearTimeout(timer);
   timer=window.setTimeout(()=>{
     card.classList.remove("visible");
+    globe.clearMarker();
     byId("scene-title").textContent="A world of knowledge";
     byId("scene-subtitle").textContent="Explore the connections between places, nature and human history.";
     byId("status").textContent="Ready to explore";
