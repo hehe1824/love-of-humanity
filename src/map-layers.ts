@@ -146,7 +146,7 @@ export class MapLayerRenderer {
             const pos=geoPosition(p,.018);const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
             dot.position.set(pos[0],pos[1],pos[2]);dot.userData.geo=p;root.add(dot);
             const name=labelText(feature.properties);
-            if(name){const sprite=makeLabel(name,d.color);const labelPos=geoPosition(p,.025);sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
+            if(name){const sprite=makeLabel(name,d.color);const labelPos=geoPosition(p,.025);sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=p;const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
           }
         } else geometry=lineGeometry(lines);
         if(geometry){
@@ -162,7 +162,15 @@ export class MapLayerRenderer {
       this.applyZoom();
     }catch(error){console.warn(`Map layer ${d.id} failed to load`,error);}
   }
-  setProjectionBlend(value:number):void{const blend=THREE.MathUtils.clamp(value,0,1);for(const m of this.materials.values())m.uniforms.uMapBlend.value=blend;}
+  setProjectionBlend(value:number):void{
+    const blend=THREE.MathUtils.clamp(value,0,1);
+    for(const m of this.materials.values())m.uniforms.uMapBlend.value=blend;
+    for(const root of this.objects.values())root.traverse(child=>{
+      const geo=child.userData.geo as Position|undefined;if(!geo)return;
+      const sphere=geoPosition(geo,.025),flat=[(geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
+      child.position.set(THREE.MathUtils.lerp(sphere[0],flat[0],blend),THREE.MathUtils.lerp(sphere[1],flat[1],blend),THREE.MathUtils.lerp(sphere[2],flat[2],blend));
+    });
+  }
   setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
   private applyZoom():void{
     for(const d of DEFINITIONS){const root=this.objects.get(d.id);if(root)root.visible=(this.visible.get(d.id)??true)&&this.zoom>=d.minZoom&&this.zoom<=d.maxZoom;}
