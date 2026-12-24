@@ -149,3 +149,125 @@
 ### Evidence
 - Project source: `src/main.ts` initial state, async initialization catch, and unconditional auto interval.
 - This is a deterministic control-flow finding; runtime confirmation can be added as a focused test.
+
+
+---
+
+## 2026-12-25 — 独立复核与全局集成审查
+
+审查目标：独立集成候选分支 `integration/unified-map-desktop`，对应 [PR #8](https://github.com/hehe1824/love-of-humanity/pull/8)。本轮没有修改 main；所有修复集中在独立集成分支。最新 head 的 Windows CI 尚未完成，以下“已修复”仅代表代码路径已调整，不代表 CI 或 Windows 实机验收通过。
+
+### CR-001 至 CR-004 复核结论
+
+| CR | 复核结论 | 代码证据 |
+|---|---|---|
+| CR-001 主显示器绑定 | PASS IN CODE | 恢复路径通过 `availableMonitors()` 获取主显示器并传入 attach；仍需多屏实机确认 |
+| CR-002 并发切换 | PASS IN CODE | `wallpaperToggleInFlight` 串行化切换，并在失败路径查询真实 `isAttached()` 状态 |
+| CR-003 detach 后清理 | PASS IN CODE | detach 成功后先更新状态并清场；hide/reset 分别捕获异常，不再互相阻断 |
+| CR-004 初始化 fail-closed | PASS IN CODE | 初始 `wallpaperAttached=false`；`integrationReady` 与真实 attach/capability 检查共同阻止未初始化展示 |
+
+以上仍需 PR #8 当前 head CI 和 Windows 设备验收；不把静态代码复核标记为 DEVICE VERIFIED。
+
+### CR-005 — Explorer 重启后图标恢复被 PID 检查永久阻断
+
+- Date: 2026-12-25
+- Severity: HIGH
+- Status: FIXED IN PR #8 / CI PENDING
+- Affected file: `src-tauri/src/desktop_icons.rs`
+
+**Finding:** 旧恢复逻辑把 `explorer_pid` 不一致作为整体拒绝条件。Explorer 重启后 PID 必然变化，导致自动恢复无法执行；即使 PIDL 和应用后坐标都能匹配，也无法恢复。
+
+**Fix in integration branch:** PID 变化不再单独阻断恢复。仍要求视图模式、网格间距、布局标志和桌面视图尺寸一致；随后逐项核对稳定 PIDL 与事务写入的精确位置，只有未被用户改动的图标才恢复。
+
+### CR-006 — 恢复流程会删除仍被新图标阻挡的撤销记录
+
+- Date: 2026-12-25
+- Severity: HIGH
+- Status: FIXED IN PR #8 / CI PENDING
+- Affected file: `src-tauri/src/desktop_icons.rs`
+
+**Finding:** 旧逻辑即使因新图标占位而跳过部分恢复，也会删除整个 journal。被跳过的图标会永久失去原位置记录。
+
+**Fix in integration branch:** 对仍在事务应用位置、但恢复目标被占用的条目，保留在更新后的 journal 中；已被用户移动、改名或删除的条目不覆盖。后续可再次尝试恢复被阻挡条目。
+
+### CR-007 — 区域 DEM 只有构建器，没有运行时 GPU LOD
+
+- Date: 2026-12-25
+- Severity: HIGH
+- Status: IMPLEMENTED IN PR #8 / CI AND GPU TEST PENDING
+- Affected files: `src/regional-dem.ts`, `src/globe.ts`, `scripts/build-dem-regions.py`
+
+**Finding:** 旧实现只生成区域 1-arc-minute DEM 瓦片，没有在运行时加载到渲染器，放大后仍只使用全球 5-arc-minute 纹理。
+
+**Fix in integration branch:** 增加区域 manifest 发现、按当前球面焦点选择区域、按批读取瓦片、检查字节数与 SHA-256、验证共享边、拼接成受 GPU 纹理尺寸限制的单区纹理，并在 close zoom 时切换 shader 采样；区域边缘向全球 DEM 渐变回退。没有安装区域包时仍使用全球 DEM。当前没有默认区域包，真实 GPU 画面与边界仍待验证。
+
+### CR-008 — GeoNames 索引一次性解压并常驻内存
+
+- Date: 2026-12-25
+- Severity: HIGH
+- Status: IMPLEMENTED IN PR #8 / CI PENDING
+- Affected files: `scripts/build-geonames.py`, `scripts/validate-map-data.py`, `src/main.ts`
+
+**Finding:** 旧搜索流程在启动时读取整个 GeoNames 压缩索引并构建全量内存表，不符合离线轻量和按需加载目标。
+
+**Fix in integration branch:** 生成 256 个确定性 gzip 分片；按查询首字符/词元加载对应分片，最多保留 8 个分片的 LRU 缓存；校验分片路由、记录数量、文件大小和 SHA-256。还需根据最新 CI 日志核对实际压缩总量与启动内存。
+
+### CR-009 — 地图矢量图层全量 eager-load，失败时可能逐帧重试
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / CI PENDING
+- Affected file: `src/map-layers.ts`
+
+**Finding:** 旧图层加载入口一次性请求所有图层；某个文件失败后，缩放帧可能不断重复发起加载。
+
+**Fix in integration branch:** 图层按可见性与 zoom threshold 加载；失败图层进入 failed 状态，只有用户显式重新启用时才重试。GeoJSON 在渲染转换后释放缓存，避免道路等大文件的解析对象长期常驻。
+
+### CR-010 — 大量聚落标签在首次加载时全部生成
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / CI PENDING
+- Affected file: `src/map-layers.ts`
+
+**Finding:** 旧逻辑一次性为所有聚落创建 CanvasTexture/Sprite，增加启动 CPU、内存和 GPU 纹理压力。
+
+**Fix in integration branch:** 按 zoom 阈值渐进创建标签，使用碰撞网格去重，并设置 1,200 个标签上限。需要在不同缩放级别和屏幕尺寸下继续验证可读性。
+
+### CR-011 — DEM 法线的北向切线基向量方向反转
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / VISUAL TEST PENDING
+- Affected file: `src/globe.ts`
+
+**Finding:** 在当前球面经纬度基向量约定下，`cross(up, east)` 指向地理南方，导致南北高程梯度的法线方向反转。
+
+**Fix in integration branch:** 改为 `cross(east, up)`，并对全球/区域 DEM 使用一致的经纬度采样坐标。仍需用已知地形坡向对照渲染结果。
+
+### CR-012 — 水图层开关与产品语义不一致，旧平面投影代码残留
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / VISUAL TEST PENDING
+- Affected files: `src/globe.ts`, `src/map-layers.ts`, `src/settings.ts`, `src/main.ts`
+
+**Finding:** 旧 water 开关只控制湖泊/河流矢量，海洋填色仍留在基础 shader；旧投影偏好与平面化代码也继续存在。
+
+**Fix in integration branch:** 海洋填色、湖泊和主要河流中心线统一受 water 开关控制；海岸线单独保留为矢量线；删除平面投影引擎、旧投影依赖和设置字段，设置迁移到 v5。全球基础数据不再包含小型水道。
+
+### 数据构建与验证修复
+
+- 修复区域 DEM 经度轴筛选后重复使用旧索引导致的越界。
+- 修复 Reynisfjara 英文名称/中文描述搜索校验条件。
+- 为全球 DEM、矢量层、景点索引和 GeoNames 分片增加 SHA-256 校验。
+- 增加 GeoJSON 坐标结构与经纬度范围检查。
+- 增加区域瓦片接缝、完整覆盖和 GPU 纹理尺寸预算测试。
+
+### 当前集成验收门槛
+
+1. PR #8 最新 head Windows workflow 必须完整通过；旧 head 的 run 不代表最新代码。
+2. 检查 GeoNames 分片实际总大小、Windows 安装包大小和冷启动内存。
+3. 用真实区域包验证 5'→1' DEM 切换、纹理边界渐变、日期变更线与极区。
+4. 在真实 Windows 设备完成 Explorer 图标避让、重启恢复、多屏/DPI、拖放和文件操作测试。
+5. 在上述门槛通过前，PR #8 保持 DRAFT，不合并 main。
