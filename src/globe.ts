@@ -231,8 +231,7 @@ export class GlobeView {
       this.material.uniforms.uMapBlend.value=blend;
       this.mapLayers.setProjectionBlend(blend);
       this.mapLayers.setZoom(this.zoom);
-      this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
-      this.camera.updateProjectionMatrix();
+      this.globe.scale.setScalar(1+this.zoom*2.5);
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
     },{passive:false});
   }
