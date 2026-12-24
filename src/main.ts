@@ -18,25 +18,39 @@ let wallpaperAttached = true;
 let timer: number | undefined;
 let userActiveUntil = 0;
 let occluded = false;
+let displayGeneration = 0;
 
-function showKnowledge() {
+async function showKnowledge() {
   if (paused || occluded || Date.now() < userActiveUntil) return;
-  const item=scheduler.next();
+  const generation = ++displayGeneration;
+  window.clearTimeout(timer);
+  const card = byId("knowledge-card");
+  card.classList.remove("visible");
 
-  // Resolve offline features and render their complete point/route/area geometry.
+  const item=scheduler.next();
+  // Resolve offline features before beginning the independent camera sequence.
   const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
   if (mapResult) {
-    globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
     globe.setMapFeatures(mapResult.features);
+    if (item.subject === "地理") {
+      await globe.focusTo(mapResult.focus[1], mapResult.focus[0]);
+    } else {
+      globe.releaseFocus();
+      globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
+    }
   } else if (item.location) {
     globe.clearMapFeatures();
+    globe.releaseFocus();
     globe.setTarget(item.location.latitude,item.location.longitude);
     globe.setMarker(item.location.latitude,item.location.longitude);
   } else {
     globe.clearMapFeatures();
     globe.clearMarker();
-    globe.setTarget(0,0);
+    globe.releaseFocus();
   }
+
+  // A newer request may have superseded this camera animation.
+  if (generation !== displayGeneration) return;
 
   byId("card-subject").textContent=item.subject;
   byId("card-title").textContent=item.title;
@@ -57,21 +71,22 @@ function showKnowledge() {
   byId("scene-subtitle").textContent=[
     ...(item.placeRelation ? [item.placeRelation] : []),
     ...item.tags,
-    ...(mapResult ? [`文学地理 · ${mapResult.label}`, ...mapResult.features.map(feature => feature.description)] : [])
+    ...(mapResult ? [`地理关联 · ${mapResult.label}`, ...mapResult.features.map(feature => feature.description)] : [])
   ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
-  const card=byId("knowledge-card");
-  card.classList.remove("visible");
-  requestAnimationFrame(()=>card.classList.add("visible"));
-  window.clearTimeout(timer);
+  requestAnimationFrame(()=>{
+    if (generation === displayGeneration) card.classList.add("visible");
+  });
   timer=window.setTimeout(()=>{
+    if (generation !== displayGeneration) return;
+    displayGeneration++;
     card.classList.remove("visible");
     globe.clearMarker();
     globe.clearMapFeatures();
     byId("scene-title").textContent="A world of knowledge";
     byId("scene-subtitle").textContent="Explore the connections between places, nature and human history.";
     byId("status").textContent="Ready to explore";
-    globe.setTarget(0,0);
+    globe.releaseFocus();
   },item.durationSeconds*1000);
 }
 
