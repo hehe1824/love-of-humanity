@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { MapFeature, MapGeometry, Position } from "./map-search";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -82,6 +83,23 @@ export class GlobeView {
   private dragging = false;
   private lastPointer = new THREE.Vector2();
   private knowledgeMarker?: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  private mapOverlay = new THREE.Group();
+  private readonly overlayVertexShader = `
+    uniform float uMapBlend;
+    void main() {
+      vec3 direction = normalize(position);
+      float latitude = asin(clamp(direction.y, -1.0, 1.0));
+      float longitude = atan(direction.x, direction.z);
+      vec3 mapPosition = vec3((longitude / 6.28318530718 - 0.25) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
+      vec3 p = mix(position, mapPosition, uMapBlend);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+  `;
+  private readonly overlayFragmentShader = `
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    void main() { gl_FragColor = vec4(uColor, uOpacity); }
+  `;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
@@ -96,6 +114,7 @@ export class GlobeView {
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 128, 96), this.material);
     this.globe.add(sphere);
+    this.globe.add(this.mapOverlay);
     this.scene.add(this.globe);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -141,30 +160,154 @@ export class GlobeView {
     this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
+  private toSphere(position: Position, radius = 1.292): THREE.Vector3 {
+    const [longitude, latitude] = position;
+    const lat = THREE.MathUtils.degToRad(latitude);
+    const lon = THREE.MathUtils.degToRad(longitude);
+    return new THREE.Vector3(
+      Math.cos(lat) * Math.sin(lon),
+      Math.sin(lat),
+      Math.cos(lat) * Math.cos(lon)
+    ).multiplyScalar(radius);
+  }
+
+  private overlayMaterial(color: number, opacity: number): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+      vertexShader: this.overlayVertexShader,
+      fragmentShader: this.overlayFragmentShader,
+      uniforms: {
+        uMapBlend: this.material.uniforms.uMapBlend,
+        uColor: { value: new THREE.Color(color) },
+        uOpacity: { value: opacity }
+      },
+      transparent: opacity < 1,
+      depthTest: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+  }
+
+  private disposeOverlay() {
+    this.mapOverlay.traverse(object => {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach(material => material.dispose());
+      }
+    });
+    this.mapOverlay.clear();
+  }
+
+  private addPoint(position: Position, color = 0xe99b61, radius = 0.018) {
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(radius, 12, 10),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.98, depthTest: true })
+    );
+    marker.position.copy(this.toSphere(position, 1.305));
+    marker.renderOrder = 5;
+    this.mapOverlay.add(marker);
+  }
+
+  private addRoute(coordinates: Position[], color = 0xd88b58) {
+    if (coordinates.length < 2) return;
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const start = this.toSphere(coordinates[i], 1.291).normalize();
+      const end = this.toSphere(coordinates[i + 1], 1.291).normalize();
+      const angle = start.angleTo(end);
+      const steps = Math.max(8, Math.ceil(angle * 36));
+      for (let step = 0; step < steps; step++) {
+        const t = step / steps;
+        const point = new THREE.Vector3().copy(start).lerp(end, t);
+        if (angle > 0.0001) {
+          const sinAngle = Math.sin(angle);
+          if (Math.abs(sinAngle) > 0.00001) {
+            point.copy(start).multiplyScalar(Math.sin((1 - t) * angle) / sinAngle)
+              .addScaledVector(end, Math.sin(t * angle) / sinAngle);
+          }
+        }
+        points.push(point.normalize().multiplyScalar(1.291));
+      }
+    }
+    points.push(this.toSphere(coordinates[coordinates.length - 1], 1.291));
+    const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+    const geometry = new THREE.TubeGeometry(curve, Math.max(24, points.length * 2), 0.0032, 5, false);
+    const line = new THREE.Mesh(geometry, this.overlayMaterial(color, 0.96));
+    line.renderOrder = 4;
+    this.mapOverlay.add(line);
+  }
+
+  private addPolygon(rings: Position[][], color = 0x78a6c5) {
+    const cleanRings = rings
+      .map(ring => ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring)
+      .filter(ring => ring.length >= 3);
+    if (!cleanRings.length) return;
+    const contour = cleanRings[0].map(([longitude, latitude]) => new THREE.Vector2(longitude, latitude));
+    const holes = cleanRings.slice(1).map(ring => ring.map(([longitude, latitude]) => new THREE.Vector2(longitude, latitude)));
+    const triangles = THREE.ShapeUtils.triangulateShape(contour, holes);
+    const flat = [...contour, ...holes.flat()];
+    const positions = flat.map(point => this.toSphere([point.x, point.y], 1.286));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setFromPoints(positions);
+    geometry.setIndex(triangles.flat());
+    geometry.computeVertexNormals();
+    const fill = new THREE.Mesh(geometry, this.overlayMaterial(color, 0.22));
+    fill.renderOrder = 2;
+    this.mapOverlay.add(fill);
+    for (const ring of cleanRings) this.addRoute([...ring, ring[0]], 0x6e9dbb);
+  }
+
+  private renderGeometry(geometry: MapGeometry) {
+    switch (geometry.type) {
+      case "Point":
+        this.addPoint(geometry.coordinates);
+        break;
+      case "MultiPoint":
+        geometry.coordinates.forEach(point => this.addPoint(point));
+        break;
+      case "LineString":
+        this.addRoute(geometry.coordinates);
+        break;
+      case "MultiLineString":
+        geometry.coordinates.forEach(line => this.addRoute(line));
+        break;
+      case "Polygon":
+        this.addPolygon(geometry.coordinates);
+        break;
+      case "MultiPolygon":
+        geometry.coordinates.forEach(polygon => this.addPolygon(polygon));
+        break;
+    }
+  }
+
+  setMapFeatures(features: readonly MapFeature[]) {
+    this.clearMarker();
+    this.disposeOverlay();
+    features.forEach(feature => this.renderGeometry(feature.geometry));
+  }
+
+  clearMapFeatures() {
+    this.disposeOverlay();
+  }
+
   setMarker(latitude:number,longitude:number) {
     this.clearMarker();
-    const lat=THREE.MathUtils.degToRad(latitude);
-    const lon=THREE.MathUtils.degToRad(longitude);
-    const direction=new THREE.Vector3(
-      Math.cos(lat)*Math.sin(lon),
-      Math.sin(lat),
-      Math.cos(lat)*Math.cos(lon)
-    ).normalize();
-    const geometry=new THREE.SphereGeometry(0.024,16,12);
-    const material=new THREE.MeshBasicMaterial({color:0xf0a66d,transparent:true,opacity:0.98,depthTest:true});
-    const marker=new THREE.Mesh(geometry,material);
-    marker.position.copy(direction.multiplyScalar(1.305));
-    marker.renderOrder=3;
-    this.knowledgeMarker=marker;
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf0a66d, transparent: true, opacity: 0.98, depthTest: true })
+    );
+    marker.position.copy(this.toSphere([longitude, latitude], 1.305));
+    marker.renderOrder = 5;
+    this.knowledgeMarker = marker;
     this.globe.add(marker);
   }
 
   clearMarker() {
-    if(!this.knowledgeMarker) return;
+    if (!this.knowledgeMarker) return;
     this.globe.remove(this.knowledgeMarker);
     this.knowledgeMarker.geometry.dispose();
     this.knowledgeMarker.material.dispose();
-    this.knowledgeMarker=undefined;
+    this.knowledgeMarker = undefined;
   }
 
   setRunning(value:boolean) { this.running=value; }
@@ -188,7 +331,8 @@ export class GlobeView {
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
-    this.material.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.disposeOverlay();
+    this.material.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(o.material instanceof THREE.Material)o.material.dispose();}});
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
