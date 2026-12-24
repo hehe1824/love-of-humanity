@@ -80,14 +80,17 @@ def cached_layers_are_complete() -> bool:
         for layer in SOURCES:
             info = manifest["layers"].get(layer)
             target = OUT / f"{layer}.geojson"
-            if not isinstance(info, dict) or not target.is_file() or target.stat().st_size != info.get("bytes"):
+            if (not isinstance(info, dict) or not target.is_file()
+                    or target.stat().st_size != info.get("bytes")
+                    or info.get("sha256") != hashlib.sha256(target.read_bytes()).hexdigest()):
                 return False
         attraction_info = manifest.get("attractions", {})
         if not attraction_index.is_file() or attraction_info.get("file") != "attractions.json":
             return False
         attraction_data = json.loads(attraction_index.read_text(encoding="utf-8"))
         return (attraction_info.get("bytes") == attraction_index.stat().st_size
-                and attraction_info.get("features") == len(attraction_data.get("features", [])))
+                and attraction_info.get("features") == len(attraction_data.get("features", []))
+                and attraction_info.get("sha256") == hashlib.sha256(attraction_index.read_bytes()).hexdigest())
     except (OSError, ValueError, TypeError):
         return False
 
