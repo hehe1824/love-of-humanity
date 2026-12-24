@@ -12,13 +12,14 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - Avoid pink/peach as dominant globe colors, strong navy oceans, clouds, satellite textures, neon, HUD framing, dense labels, and excessive UI chrome.
 - Typography is editorial, restrained, and hierarchical. Folia is a reference for typography and motion only, not for copying its brand identity.
 
-## Globe and map transition
-- The globe remains the primary desktop visual and rotates slowly while idle.
-- Zoom is not merely camera magnification: it must transition continuously from a spherical surface to a flat, stylized map.
-- The map uses the same blue-white relief, contour, and typography system as the globe.
-- At closer scales, reveal finer relief and contour detail, then low-contrast administrative boundaries by scale (province clearer, city/county subtler).
-- Topic coordinates orient the globe/map approximately; the product does not claim building-level or survey-grade precision.
-- On completion, reverse the transition, remove all labels and annotations, and return to the clean rotating globe with no persistent trail or marker.
+## Spherical navigation and scale-dependent detail
+- The globe remains spherical at every zoom level. Do not morph it into a plane or switch to a flat projection; zooming closer is the map interaction.
+- Use exponential globe/camera scaling so the camera approaches the surface without passing through it. Dragging and focus navigation remain available at close zoom.
+- The compact global NOAA ETOPO 2022 5-arc-minute DEM is the fallback relief source. Optional 1-arc-minute regional packs provide a higher-resolution data format, but runtime GPU streaming/LOD is still an acceptance gate.
+- Oceans, lakes, and major river centerlines share one blue water visibility layer. Coastlines are a separate vector stroke. Small waterways are deliberately omitted from the global base.
+- Reveal denser vector context only as zoom increases. The current implementation loads dense global overlays by zoom threshold; geographic vector tiling remains future work.
+- Topic coordinates orient the spherical globe approximately; the product does not claim building-level, survey-grade, or turn-by-turn precision.
+- When a knowledge moment ends, remove all labels and annotations and restore the clean globe state without a persistent trail or marker.
 
 ## Knowledge moments
 - Knowledge covers Shanghai high-school subjects, not geography alone.
