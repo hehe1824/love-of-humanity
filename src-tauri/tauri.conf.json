@@ -25,6 +25,22 @@
         "shadow": false,
         "alwaysOnTop": false,
         "visible": true
+      },
+      {
+        "label": "settings",
+        "title": "Love of Humanity · Settings",
+        "url": "settings.html",
+        "width": 1040,
+        "height": 760,
+        "minWidth": 800,
+        "minHeight": 620,
+        "center": true,
+        "resizable": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true,
+        "alwaysOnTop": false,
+        "visible": false
       }
     ],
     "security": {

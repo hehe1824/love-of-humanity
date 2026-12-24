@@ -44,8 +44,10 @@ fn main() {
                             }
                         }
                         "settings" => {
-                            if let Some(window) = app.get_webview_window("main") {
-                                let _ = window.emit("tray://settings", ());
+                            if let Some(window) = app.get_webview_window("settings") {
+                                let _ = window.show();
+                                let _ = window.unminimize();
+                                let _ = window.set_focus();
                             }
                         }
                         "quit" => app.exit(0),

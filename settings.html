@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eaf2f8" />
+    <title>Love of Humanity · 设置</title>
+  </head>
+  <body>
+    <div id="settings-app">
+      <main class="settings-window">
+        <header class="window-bar" data-tauri-drag-region>
+          <div class="window-brand" data-tauri-drag-region>
+            <span class="brand-orbit" data-tauri-drag-region></span>
+            <span data-tauri-drag-region>LOVE OF HUMANITY</span>
+            <span class="window-label" data-tauri-drag-region>偏好设置</span>
+          </div>
+          <div class="window-actions">
+            <button id="minimize" class="window-action" aria-label="最小化">−</button>
+            <button id="close" class="window-action close-action" aria-label="关闭">×</button>
+          </div>
+        </header>
+        <div class="settings-layout">
+          <aside class="sidebar">
+            <div class="sidebar-intro">
+              <span class="eyebrow">PERSONAL SPACE</span>
+              <h1>让世界<br /><em>按你的节奏</em>展开。</h1>
+              <p>调整知识展示与地球体验。</p>
+            </div>
+            <nav class="settings-nav" aria-label="设置分类">
+              <button class="nav-item active" data-panel="display"><span class="nav-icon">◷</span><span><b>展示与节奏</b><small>自动展示、时间安排</small></span><i>›</i></button>
+              <button class="nav-item" data-panel="subjects"><span class="nav-icon">✳</span><span><b>学科与内容</b><small>知识范围与内容偏好</small></span><i>›</i></button>
+              <button class="nav-item" data-panel="desktop"><span class="nav-icon">◎</span><span><b>桌面与地球</b><small>位置、大小与外观</small></span><i>›</i></button>
+              <button class="nav-item" data-panel="system"><span class="nav-icon">⌘</span><span><b>性能与系统</b><small>运行方式、缓存与数据</small></span><i>›</i></button>
+            </nav>
+            <div class="sidebar-foot"><span class="status-dot"></span> A QUIETER WAY TO EXPLORE</div>
+          </aside>
+          <section class="content-area">
+            <div class="content-topline"><span class="eyebrow">PREFERENCES / <span id="section-index">01</span></span><span class="save-state">设置面板预览 · 功能接入中</span></div>
+            <section class="panel active" id="panel-display">
+              <div class="panel-heading"><div><span class="section-kicker">YOUR DAILY RHYTHM</span><h2>展示与节奏</h2><p>让知识在合适的时刻出现，而不是打断你的桌面。</p></div><span class="heading-mark">01</span></div>
+              <article class="setting-card feature-card"><div class="card-symbol">◷</div><div class="card-copy"><h3>自动呈现知识</h3><p>控制地球自动开启一段知识探索的节奏。</p><span class="coming-soon">设置项即将接入</span></div><div class="visual-switch"><span></span></div></article>
+              <div class="setting-grid"><article class="setting-card"><span class="card-overline">INTERVAL</span><h3>展示间隔</h3><p>两次自动探索之间的等待时间。</p><div class="value-preview">90 <small>秒</small></div></article><article class="setting-card"><span class="card-overline">DURATION</span><h3>单次展示时长</h3><p>一条知识在桌面停留的时间。</p><div class="value-preview">30 <small>秒</small></div></article></div>
+              <div class="info-strip"><span class="info-icon">i</span><p>当前页面先建立独立窗口与视觉框架。具体设置控件将在对应功能完成持久化后接入，避免出现看似可用、实际不生效的选项。</p></div>
+            </section>
+            <section class="panel" id="panel-subjects" hidden>
+              <div class="panel-heading"><div><span class="section-kicker">CURIOSITY, WITHOUT BORDERS</span><h2>学科与内容</h2><p>决定哪些知识进入你的日常探索。</p></div><span class="heading-mark">02</span></div>
+              <article class="setting-card feature-card"><div class="card-symbol">✳</div><div class="card-copy"><h3>学科范围与动态权重</h3><p>覆盖上海高中课程相关学科，并控制内容出现频率。</p><span class="coming-soon">设置项即将接入</span></div></article>
+              <div class="setting-card"><span class="card-overline">CONTENT QUALITY</span><h3>来源与内容审校</h3><p>知识条目应保留来源依据，减少重复与低信息量内容。</p></div>
+            </section>
+            <section class="panel" id="panel-desktop" hidden>
+              <div class="panel-heading"><div><span class="section-kicker">A SMALL WORLD ON YOUR DESKTOP</span><h2>桌面与地球</h2><p>让地球自然地融入桌面，而不是覆盖桌面。</p></div><span class="heading-mark">03</span></div>
+              <article class="setting-card feature-card"><div class="card-symbol">◎</div><div class="card-copy"><h3>地球呈现</h3><p>调整球体大小、桌面位置、旋转速度与接触阴影。</p><span class="coming-soon">设置项即将接入</span></div></article>
+              <div class="setting-card"><span class="card-overline">MULTI DISPLAY</span><h3>多显示器策略</h3><p>选择地球出现的显示器，并适配不同缩放比例。</p></div>
+            </section>
+            <section class="panel" id="panel-system" hidden>
+              <div class="panel-heading"><div><span class="section-kicker">LIGHT, QUIET, RELIABLE</span><h2>性能与系统</h2><p>让程序在后台保持克制、稳定和高效。</p></div><span class="heading-mark">04</span></div>
+              <article class="setting-card feature-card"><div class="card-symbol">⌘</div><div class="card-copy"><h3>运行策略</h3><p>管理开机启动、全屏避让、性能档位与托盘行为。</p><span class="coming-soon">设置项即将接入</span></div></article>
+              <div class="setting-card"><span class="card-overline">LOCAL DATA</span><h3>缓存与数据</h3><p>查看离线地理数据、缓存占用与内容更新状态。</p></div>
+            </section>
+            <footer class="content-footer"><span>LOVE OF HUMANITY</span><span>BUILT FOR CURIOSITY <b>✳</b></span></footer>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

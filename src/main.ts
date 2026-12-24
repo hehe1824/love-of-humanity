@@ -76,7 +76,6 @@ byId("globe-host").addEventListener("wheel",()=>{userActiveUntil=Date.now()+45_0
 void listen("tray://toggle-wallpaper",()=>{void toggleWallpaper();});
 void listen("tray://pause",togglePause);
 void listen("tray://next",showKnowledge);
-void listen("tray://settings",()=>{byId("status").textContent="Settings panel is planned";});
 
 void (async()=>{
   try {
