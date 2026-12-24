@@ -43,9 +43,21 @@ def validate_regional_dem():
         width, height = region.get("dimensions", [0, 0])
         if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
             raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        spacing = region.get("sample_spacing_degrees")
+        bounds = region.get("sample_bounds")
+        if not isinstance(spacing, list) or len(spacing) != 2 or any(not isinstance(v, (int, float)) or v <= 0 for v in spacing):
+            raise SystemExit(f"Invalid sample spacing for regional DEM {name}")
+        if not isinstance(bounds, dict) or not all(isinstance(bounds.get(k), (int, float)) for k in ("west", "east", "south", "north")):
+            raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
+        if bounds["west"] >= bounds["east"] or bounds["south"] >= bounds["north"]:
+            raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
         tiles = region.get("tiles")
         if not isinstance(tiles, list) or not tiles:
             raise SystemExit(f"Regional DEM {name} contains no tiles")
+        stride = 255
+        expected_x = set(range(0, width - 1, stride))
+        expected_y = set(range(0, height - 1, stride))
+        tile_positions = set()
         tile_names = set()
         for tile in tiles:
             filename = tile.get("file")
@@ -57,8 +69,12 @@ def validate_regional_dem():
                 raise SystemExit(f"Invalid tile dimensions for {name}/{filename}")
             if not isinstance(tile.get("x"), int) or not isinstance(tile.get("y"), int) or tile["x"] < 0 or tile["y"] < 0:
                 raise SystemExit(f"Invalid tile offsets for {name}/{filename}")
-            if tile["x"] + tw > width or tile["y"] + th > height:
-                raise SystemExit(f"Tile exceeds regional grid bounds: {name}/{filename}")
+            x0, y0 = tile["x"], tile["y"]
+            if x0 not in expected_x or y0 not in expected_y or (x0, y0) in tile_positions:
+                raise SystemExit(f"Unexpected/duplicate tile grid position: {name}/{filename}")
+            tile_positions.add((x0, y0))
+            if tw != min(256, width - x0) or th != min(256, height - y0):
+                raise SystemExit(f"Tile dimensions do not match the regional grid: {name}/{filename}")
             expected = tw * th * 2
             if tile.get("bytes") != expected:
                 raise SystemExit(f"Tile byte metadata mismatch: {name}/{filename}")
@@ -69,6 +85,11 @@ def validate_regional_dem():
             if digest != tile.get("sha256"):
                 raise SystemExit(f"Regional DEM tile checksum mismatch: {path}")
             total_tiles += 1
+        expected_positions = {(x, y) for y in expected_y for x in expected_x}
+        if tile_positions != expected_positions:
+            missing = len(expected_positions - tile_positions)
+            extra = len(tile_positions - expected_positions)
+            raise SystemExit(f"Regional DEM {name} tile coverage is incomplete (missing={missing}, extra={extra})")
     print(f"Regional DEM packs valid: {len(region_names)} region(s), {total_tiles} tile(s)")
 
 
