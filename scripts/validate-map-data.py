@@ -35,6 +35,30 @@ def main():
                 raise SystemExit(f"{path.name} contains a non-Feature item")
             walk_geometry(feature.get("geometry"))
         counts[layer] = len(features)
+    attractions = ROOT / "attractions.json"
+    if not attractions.is_file():
+        raise SystemExit("Missing offline attraction search index")
+    poi = json.loads(attractions.read_text(encoding="utf-8"))
+    if poi.get("dataset") != "Curated offline landmark and attraction search index" or not isinstance(poi.get("features"), list):
+        raise SystemExit("Invalid offline attraction index metadata")
+    if not poi["features"]:
+        raise SystemExit("Offline attraction index is empty")
+    seen = set()
+    for item in poi["features"]:
+        if not isinstance(item.get("name"), str) or not item["name"].strip():
+            raise SystemExit("Attraction is missing a display name")
+        if not isinstance(item.get("name_en"), str) or not item["name_en"].strip():
+            raise SystemExit(f"Attraction {item.get('name')} is missing an English name")
+        if not isinstance(item.get("aliases"), list):
+            raise SystemExit(f"Attraction {item.get('name')} has invalid aliases")
+        lat, lon = item.get("latitude"), item.get("longitude")
+        if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
+            raise SystemExit(f"Attraction {item.get('name')} has invalid coordinates")
+        key = (item["name"], lat, lon)
+        if key in seen:
+            raise SystemExit(f"Duplicate attraction record: {item['name']}")
+        seen.add(key)
+    print(f"Offline attraction index valid: {len(poi['features'])} attractions")
     manifest = ROOT / "manifest.json"
     if not manifest.is_file():
         raise SystemExit("Missing map data provenance manifest")
