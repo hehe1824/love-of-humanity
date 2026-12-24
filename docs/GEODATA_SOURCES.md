@@ -33,7 +33,7 @@ If the measured texture cannot load, the renderer retains its clearly identified
 - Manifest records source bounds, sample bounds, dimensions, tile offsets, byte lengths and SHA-256 checksums.
 - Region bounds are explicit; antimeridian-crossing regions must be split.
 
-These packs currently have a builder, manifest format and synthetic regression tests. They are **not yet streamed into the GPU renderer**. The application still samples only the global 5-arc-minute texture. Do not claim runtime regional LOD until tile selection, loading, texture upload, parent fallback and seam handling are implemented and tested.
+Optional regional packs are supported by the runtime loader: at close zoom it selects the region containing the current spherical focus, reads tiles in bounded batches, verifies byte counts and SHA-256, checks shared sample edges, stitches the region into a GPU-bounded DataTexture, and samples it in the terrain shader. A feathered edge blends back to the global 5-arc-minute texture. No regional pack is bundled by default, and there is not yet a pack installer/manager. Real GPU, seam and camera tests remain required.
 
 ## Global vector context
 
