@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "public" / "data" / "map" / "attractions.json"
-ENDPOINT = "https://query.wikidata.org/sparql"
+ENDPOINT = "https://query-next.wikidata.org/sparql"
 MAX_RECORDS = 10000
 MAX_BYTES = 2 * 1024 * 1024
 CLASSES = {
@@ -42,14 +42,12 @@ def query_wikidata() -> list[dict]:
       {{
         ?item wdt:P31/wdt:P279* ?class .
       }} UNION {{
-        ?item wdt:P1435 wd:Q9259 .
-        BIND("world_heritage_site" AS ?category)
       }}
       ?item wdt:P625 ?coord .
       OPTIONAL {{ ?item rdfs:label ?zh FILTER(LANG(?zh)="zh") }}
       OPTIONAL {{ ?item rdfs:label ?en FILTER(LANG(?en)="en") }}
       OPTIONAL {{ ?item wdt:P17 ?country . OPTIONAL {{ ?country rdfs:label ?countryZh FILTER(LANG(?countryZh)="zh") }} }}
-      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en,zh,mul". ?item rdfs:label ?itemLabel . ?country rdfs:label ?countryLabel . }}
+      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en,zh,mul". }}
     }}
     LIMIT {MAX_RECORDS}
     """
@@ -108,7 +106,8 @@ def main() -> None:
         if key in by_key:
             continue
         by_key.add(key)
-        country_en = row.get("countryLabel", {}).get("value", "").strip()\n        country_zh = row.get("countryZh", {}).get("value", "").strip()
+        country_en = row.get("countryLabel", {}).get("value", "").strip()
+        country_zh = row.get("countryZh", {}).get("value", "").strip()
         additions.append({
             "name": name, "name_en": name_en, "aliases": [],
             "country": country_zh or country_en, "country_en": country_en,
@@ -127,7 +126,7 @@ def main() -> None:
         "version": 3,
         "attribution": "Curated records retain per-record provenance. Wikidata structured data is CC0; see https://www.wikidata.org/wiki/Wikidata:Licensing.",
         "license": "Mixed; per-record source metadata applies",
-        "build_source": "Wikidata Query Service; https://query.wikidata.org/sparql",
+        "build_source": "Wikidata Query Service; https://query-next.wikidata.org/sparql",
         "features": merged[:MAX_RECORDS]
     })
     encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
