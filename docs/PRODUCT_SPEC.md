@@ -31,7 +31,7 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - The everyday application is managed from the Windows notification-area/system-tray icon.
 - The visual globe surface can be shown or hidden independently of the process; closing a settings surface must not terminate the background process.
 - Tray actions should include show/hide, pause/resume, next knowledge, settings, immersive mode, and exit.
-- Preferences persist across restarts: automatic knowledge enablement, interval, presentation duration, reduced-motion preference, map projection/layers, launch-at-sign-in, and optional desktop icon exclusion.
+- Preferences persist across restarts: automatic knowledge enablement, interval, presentation duration, reduced-motion preference, unified map-layer visibility, launch-at-sign-in, and optional desktop icon exclusion.
 - Do not replace Explorer or alter native file operations. The globe's exclusion zone is a separate opt-in Windows-shell integration implemented with a transactional icon-position journal. It remains unaccepted until tests prove that drag/drop, context menus, file operations, Explorer recovery and layout persistence remain safe.
 - Defer automatic knowledge during full-screen presentations/video and during active user interaction.
 - Normal desktop mode remains quiet; immersive mode is optional and explicit.
