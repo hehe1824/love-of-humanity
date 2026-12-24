@@ -1,14 +1,82 @@
 name: Windows build
-concurrency:
-  group: offline-map-build-${{ github.ref }}
-  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      rebuild_data:
+        description: "Force regeneration of global DEM and offline map datasets"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: offline-map-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  prepare-data:
+    name: Prepare and cache offline map data
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore generated offline data
+        id: data-cache
+        if: ${{ inputs.rebuild_data != true }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/ETOPO_2022_v1_60s_surface.nc
+            .cache/ETOPO_2022_v1_60s_surface.nc.part
+            .cache/geonames
+            public/data/earth-dem-5min.u16
+            public/data/dem-regions
+            public/data/map
+          key: offline-map-data-v4-${{ runner.os }}-${{ hashFiles('scripts/build-dem.py', 'scripts/build-attractions.py', 'scripts/build-geonames.py', 'scripts/build-map-data.py', 'scripts/build-dem-regions.py', 'scripts/dem-regions.example.json') }}-${{ inputs.rebuild_data == true && github.run_id || 'stable' }}
+      - name: Install geospatial data tools
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python -m pip install numpy netCDF4
+      - name: Test regional DEM tile builder
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python scripts/test-dem-regions.py
+      - name: Build real global DEM
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python scripts/build-dem.py
+      - name: Expand global attraction index from Wikidata
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python scripts/build-attractions.py
+      - name: Build GeoNames offline gazetteer
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python scripts/build-geonames.py
+      - name: Build offline global map layers
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: python scripts/build-map-data.py
+      - name: Validate generated offline map data
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        run: |
+          python -m pip install numpy netCDF4
+          python scripts/validate-map-data.py
+      - name: Save generated data cache
+        if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            .cache/ETOPO_2022_v1_60s_surface.nc
+            .cache/ETOPO_2022_v1_60s_surface.nc.part
+            .cache/geonames
+            public/data/earth-dem-5min.u16
+            public/data/dem-regions
+            public/data/map
+          key: offline-map-data-v4-${{ runner.os }}-${{ hashFiles('scripts/build-dem.py', 'scripts/build-attractions.py', 'scripts/build-geonames.py', 'scripts/build-map-data.py', 'scripts/build-dem-regions.py', 'scripts/dem-regions.example.json') }}-${{ inputs.rebuild_data == true && github.run_id || 'stable' }}
+
   build:
+    name: Validate package and build Windows app
+    needs: prepare-data
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,34 +87,21 @@ jobs:
         with:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
-      - name: Cache source downloads and generated offline assets
+      - name: Restore generated offline data
         uses: actions/cache@v4
         with:
           path: |
             .cache/ETOPO_2022_v1_60s_surface.nc
-            .cache/ETOPO_2022_v1_60s_surface.nc.part
             .cache/geonames
             public/data/earth-dem-5min.u16
             public/data/dem-regions
             public/data/map
-          key: offline-map-data-etopo2022-ne512-${{ runner.os }}-${{ github.ref }}
-          restore-keys: |
-            offline-map-data-etopo2022-ne512-${{ runner.os }}-
+          key: offline-map-data-v4-${{ runner.os }}-${{ hashFiles('scripts/build-dem.py', 'scripts/build-attractions.py', 'scripts/build-geonames.py', 'scripts/build-map-data.py', 'scripts/build-dem-regions.py', 'scripts/dem-regions.example.json') }}-${{ inputs.rebuild_data == true && github.run_id || 'stable' }}
+          fail-on-cache-miss: true
       - name: Install geospatial data tools
         run: python -m pip install numpy netCDF4
       - name: Test regional DEM tile builder
         run: python scripts/test-dem-regions.py
-      # Fail fast on the largest external source before spending time rebuilding
-      # the gazetteer and vector layers. The downloader preserves verified
-      # partial bytes and the cache action saves them even when a later step fails.
-      - name: Build real global DEM
-        run: python scripts/build-dem.py
-      - name: Expand global attraction index from Wikidata
-        run: python scripts/build-attractions.py
-      - name: Build GeoNames offline gazetteer
-        run: python scripts/build-geonames.py
-      - name: Build offline global map layers
-        run: python scripts/build-map-data.py
       - name: Validate offline map package
         run: python scripts/validate-map-data.py
       - name: Install frontend dependencies
