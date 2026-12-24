@@ -25,11 +25,14 @@ jobs:
           path: |
             .cache/ETOPO_2022_v1_60s_surface.nc
             public/data/earth-dem-5min.u16
+            public/data/dem-regions
             public/data/map/layers
             public/data/map/manifest.json
           key: offline-map-data-etopo2022-ne512-${{ runner.os }}
       - name: Install geospatial data tools
         run: python -m pip install numpy netCDF4
+      - name: Test regional DEM tile builder
+        run: python scripts/test-dem-regions.py
       - name: Expand global attraction index from Wikidata
         run: python scripts/build-attractions.py
       - name: Build GeoNames offline gazetteer
