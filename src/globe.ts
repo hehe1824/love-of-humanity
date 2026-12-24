@@ -39,10 +39,16 @@ float globalDemMeters(vec2 uv) {
   // Global DEM is stored west-to-east, north-to-south in geographic order.
   return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
 }
+float regionLongitude(float longitudeDegrees) {
+  // A pack ending at +180° also covers the equivalent -180° meridian.
+  return uRegionalBounds.y>=179.999 && longitudeDegrees<uRegionalBounds.x
+    ? longitudeDegrees+360.0 : longitudeDegrees;
+}
 float regionalMask(float longitudeDegrees,float latitudeDegrees) {
-  float inside = step(uRegionalBounds.x,longitudeDegrees) * step(longitudeDegrees,uRegionalBounds.y)
+  float regionLon=regionLongitude(longitudeDegrees);
+  float inside = step(uRegionalBounds.x,regionLon) * step(regionLon,uRegionalBounds.y)
                * step(uRegionalBounds.z,latitudeDegrees) * step(latitudeDegrees,uRegionalBounds.w);
-  float edgeDistance=min(min(longitudeDegrees-uRegionalBounds.x,uRegionalBounds.y-longitudeDegrees),
+  float edgeDistance=min(min(regionLon-uRegionalBounds.x,uRegionalBounds.y-regionLon),
                          min(latitudeDegrees-uRegionalBounds.z,uRegionalBounds.w-latitudeDegrees));
   float longitudeSampleStep=(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x/max(1.0-uRegionalTexel.x,0.000001);
   float latitudeSampleStep=(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y/max(1.0-uRegionalTexel.y,0.000001);
@@ -60,8 +66,9 @@ float demMeters(float longitudeDegrees,float latitudeDegrees) {
   vec2 globalUv=(vec2(0.5)+normalizedGlobalUv*(globalSize-vec2(1.0)))/globalSize;
   float globalMeters=globalDemMeters(globalUv);
   if(uHasRegionalElevation<0.5)return globalMeters;
+  float regionLon=regionLongitude(longitudeDegrees);
   vec2 normalizedLocalUv=vec2(
-    (longitudeDegrees-uRegionalBounds.x)/max(uRegionalBounds.y-uRegionalBounds.x,0.000001),
+    (regionLon-uRegionalBounds.x)/max(uRegionalBounds.y-uRegionalBounds.x,0.000001),
     (uRegionalBounds.w-latitudeDegrees)/max(uRegionalBounds.w-uRegionalBounds.z,0.000001)
   );
   // Geographic bounds describe sample centers. Map them to texture texel
