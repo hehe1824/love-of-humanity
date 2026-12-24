@@ -59,6 +59,8 @@ def main() -> None:
                 raise RuntimeError(f"Cannot identify elevation grid variable: {candidates}")
             z_name = candidates[0]
         elevation = np.asarray(ds.variables[z_name][:], dtype=np.float32)
+    if elevation.shape == (lon.size, lat.size) and elevation.shape != (lat.size, lon.size):
+        elevation = elevation.T
     if elevation.shape != (lat.size, lon.size):
         raise RuntimeError(f"Unexpected ETOPO dimensions: {elevation.shape}, coordinates {(lat.size, lon.size)}")
     if lat[0] < lat[-1]:
