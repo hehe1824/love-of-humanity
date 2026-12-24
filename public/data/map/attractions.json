@@ -737,6 +737,28 @@
       "source": "Wikidata; coordinate sourced from National Land Survey of Iceland (IS 50V)",
       "source_url": "https://www.wikidata.org/wiki/Q115641739",
       "source_license": "CC0 (Wikidata structured data)"
+    },
+    {
+      "name": "大堡礁",
+      "name_en": "Great Barrier Reef",
+      "aliases": [
+        "澳大利亚大堡礁",
+        "澳洲大堡礁",
+        "澳大利亚珊瑚礁",
+        "大堡礁海洋公园",
+        "Great Barrier Reef Marine Park",
+        "The Great Barrier Reef",
+        "大堡礁世界遗产区"
+      ],
+      "country": "澳大利亚",
+      "country_en": "Australia",
+      "latitude": -16.4,
+      "longitude": 145.8,
+      "category": "reef",
+      "wikidata_id": "Q7343",
+      "source": "Wikidata; coordinate reference corroborated by Wikidata and UNESCO World Heritage Centre",
+      "source_url": "https://www.wikidata.org/wiki/Q7343",
+      "source_license": "CC0 (Wikidata structured data; UNESCO descriptive text is not bundled)"
     }
   ]
 }
