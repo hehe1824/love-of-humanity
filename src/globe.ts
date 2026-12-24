@@ -180,7 +180,8 @@ export class GlobeView {
     this.globe.add(sphere);
     this.scene.add(this.globe);
     this.mapLayers = new MapLayerRenderer(this.globe);
-    void this.mapLayers.load();
+    // Main applies persisted layer visibility after construction; disabled
+    // layers must not trigger unnecessary local asset reads here.
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
