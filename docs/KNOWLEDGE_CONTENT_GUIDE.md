@@ -6,10 +6,10 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 
 ## Subject priorities
 
-The first content release is literature-only. Its primary display unit is a short excerpt or famous passage from any literary form, followed by concise context and a direct map jump to a strongly associated place. Geography and history records remain future content phases; they should not dilute the literature-first rotation.
+Content is now being expanded across literature and geography. Literature cards use short excerpts and clearly classified place relationships. Geography cards explain spatial patterns and physical or human processes, and should resolve to map geometry when a meaningful real-world feature exists. Keep each card concise enough for a desktop knowledge moment while preserving causal explanation.
 
 1. World literature across languages and eras: Chinese and translated literature, poetry, novels, drama, essays, letters, diaries, travel writing, and other literary forms. Do not restrict quotations to poetry or to Chinese-language works. Preserve the original language where useful and provide a concise, clearly identified translation when needed.
-2. Geography: distinctive landforms, ocean currents, climate regions, ecosystems, resources, and representative locations.
+2. Geography: landforms and tectonics; atmospheric circulation and climate; rivers, watersheds and ocean currents; ecosystems and environmental change; population, cities, resources and regional development. Explain processes and spatial relationships rather than offering isolated place trivia.
 3. History: events, people, routes, battle regions, capitals, and changes in political geography.
 4. Other Shanghai high-school subjects can be expanded after these priorities have adequate coverage.
 
@@ -23,6 +23,15 @@ The first content release is literature-only. Its primary display unit is a shor
 - `sourceNotes`: sources used to verify curriculum framing or factual claims.
 - `mapQuery`: optional lookup phrase for the offline gazetteer.
 - `location`: optional human-readable fallback. Do not force a coordinate onto abstract concepts.
+
+## Geography content rules
+
+- Each geography card should explain a process, pattern, interaction or regional contrast, not merely define a place.
+- Prefer geometries that match the phenomenon: points for genuinely point-like sites, lines for rivers/rifts/currents/ranges, and polygons for broad regions or basins.
+- Every hand-authored line or polygon must be labelled as schematic when it is not derived from a verified GIS dataset. Never imply that teaching outlines are surveyed boundaries or live observations.
+- Explain multi-factor causation where appropriate. Avoid single-cause simplifications for climate, ecosystems, hazards and regional development.
+- Preserve scale: a basin, climate zone or mountain system must not be represented as one exact point. Camera focus is only a navigation anchor.
+- Add sourceNotes naming the authoritative agencies, scientific institutions or reference works used for verification. Treat starter records as provisional until checked against the current Shanghai curriculum and textbook edition.
 
 ## Literary place-link rules
 
