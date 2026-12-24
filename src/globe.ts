@@ -100,6 +100,30 @@ export class GlobeView {
     uniform float uOpacity;
     void main() { gl_FragColor = vec4(uColor, uOpacity); }
   `;
+  private readonly pointVertexShader = `
+    uniform float uMapBlend;
+    uniform float uSize;
+    void main() {
+      vec3 direction = normalize(position);
+      float latitude = asin(clamp(direction.y, -1.0, 1.0));
+      float longitude = atan(direction.x, direction.z);
+      vec3 mapPosition = vec3((longitude / 6.28318530718 - 0.25) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
+      vec3 p = mix(position, mapPosition, uMapBlend);
+      vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      gl_PointSize = uSize * (1.0 / max(1.0, -mvPosition.z * 0.28));
+    }
+  `;
+  private readonly pointFragmentShader = `
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      float alpha = 1.0 - smoothstep(0.34, 0.5, d);
+      if (alpha < 0.02) discard;
+      gl_FragColor = vec4(uColor, uOpacity * alpha);
+    }
+  `;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
@@ -189,7 +213,7 @@ export class GlobeView {
 
   private disposeOverlay() {
     this.mapOverlay.traverse(object => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
         object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         materials.forEach(material => material.dispose());
@@ -198,12 +222,23 @@ export class GlobeView {
     this.mapOverlay.clear();
   }
 
-  private addPoint(position: Position, color = 0xe99b61, radius = 0.018) {
-    const marker = new THREE.Mesh(
-      new THREE.SphereGeometry(radius, 12, 10),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.98, depthTest: true })
-    );
-    marker.position.copy(this.toSphere(position, 1.305));
+  private addPoint(position: Position, color = 0xe99b61, _radius = 0.018) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.toSphere(position, 1.305).toArray(), 3));
+    const material = new THREE.ShaderMaterial({
+      vertexShader: this.pointVertexShader,
+      fragmentShader: this.pointFragmentShader,
+      uniforms: {
+        uMapBlend: this.material.uniforms.uMapBlend,
+        uColor: { value: new THREE.Color(color) },
+        uOpacity: { value: 1.0 },
+        uSize: { value: 18.0 }
+      },
+      transparent: true,
+      depthTest: true,
+      depthWrite: false
+    });
+    const marker = new THREE.Points(geometry, material);
     marker.renderOrder = 5;
     this.mapOverlay.add(marker);
   }
@@ -267,9 +302,19 @@ export class GlobeView {
         break;
       case "LineString":
         this.addRoute(geometry.coordinates);
+        if (geometry.coordinates.length) {
+          this.addPoint(geometry.coordinates[0], 0xf0a66d);
+          this.addPoint(geometry.coordinates[geometry.coordinates.length - 1], 0xf0a66d);
+        }
         break;
       case "MultiLineString":
-        geometry.coordinates.forEach(line => this.addRoute(line));
+        geometry.coordinates.forEach(line => {
+          this.addRoute(line);
+          if (line.length) {
+            this.addPoint(line[0], 0xf0a66d);
+            this.addPoint(line[line.length - 1], 0xf0a66d);
+          }
+        });
         break;
       case "Polygon":
         this.addPolygon(geometry.coordinates);
