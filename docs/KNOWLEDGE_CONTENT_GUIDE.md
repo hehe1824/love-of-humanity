@@ -1,0 +1,48 @@
+# Shanghai High-School Knowledge Content Guide
+
+## Purpose
+
+Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not a replacement for textbooks or a claim of official exam prediction. Content should be concise enough for a desktop knowledge moment, but sufficiently precise to support later exploration.
+
+## Subject priorities
+
+1. Chinese literature and poetry: classical/modern works, author and era, imagery, structure, rhetoric, emotional development, historical-literary context, and exam-style reading skills.
+2. Geography: distinctive landforms, ocean currents, climate regions, ecosystems, resources, and representative locations.
+3. History: events, people, routes, battle regions, capitals, and changes in political geography.
+4. Other Shanghai high-school subjects can be expanded after these priorities have adequate coverage.
+
+## Required content fields
+
+- `id`: stable kebab-case identifier.
+- `subject`: one of the supported Shanghai high-school subjects.
+- `title`, `body`, `context`: concise, factual, non-generic learning content.
+- `tags`: retrieval and display keywords.
+- `examTags`: optional skills/concepts, not unsupported claims about exam frequency.
+- `sourceNotes`: sources used to verify curriculum framing or factual claims.
+- `mapQuery`: optional lookup phrase for the offline gazetteer.
+- `location`: optional human-readable fallback. Do not force a coordinate onto abstract concepts.
+
+## Geospatial rules
+
+- Use GeoJSON-compatible geometry types with WGS 84 longitude/latitude order.
+- Point: a genuinely point-like location (monument, city anchor, named site).
+- LineString/MultiLineString: rivers, ocean currents, mountain/rift axes, routes.
+- Polygon/MultiPolygon: regions, basins, historical areas, climate/ecological zones.
+- Historical events may resolve to multiple separately named sites; preserve start location, major nodes, affected region, and route as distinct concepts.
+- A camera focus is only a navigation anchor. It must never be mistaken for the complete geometry.
+- Approximate teaching geometry must be labelled as schematic. Do not present hand-drawn bounds as surveyed boundaries.
+- Where historical geography is disputed, retain uncertainty in the content and avoid false precision.
+- Literary place references must distinguish composition location, depicted setting, later memorial site, and historical event site. In particular, Huangzhou Red Cliff in Su Shi's literary context must not be conflated with the Three Kingdoms Battle of Red Cliffs.
+
+## Editorial and verification rules
+
+- Prefer Shanghai curriculum documents, current textbooks, education-research materials, museums, archives, gazetteers, official geographic agencies, and peer-reviewed research.
+- Keep source provenance with the record. Do not silently turn model knowledge into a cited fact.
+- Separate curriculum-derived framing from external historical/geographical enrichment.
+- Check names, chronology, coordinates, geometry direction, and coordinate order.
+- Do not invent a precise event coordinate when evidence only supports a region.
+- Treat starter content as provisional until reviewed against the current Shanghai textbook edition and course requirements.
+
+## Current implementation boundary
+
+The offline search index resolves aliases to one or more GeoJSON-compatible features and supplies a representative camera focus. The current globe integration moves the camera to that focus. It does not yet render returned lines or polygons as visible overlays, nor does it provide a general natural-language gazetteer. Those are separate implementation tasks.
