@@ -92,8 +92,8 @@ void main() {
   // Derive a terrain normal from neighboring real elevation samples.
   // Equirectangular longitude/latitude spacing is corrected on the sphere.
   vec3 up = normalize(vPosition);
-  vec3 east = normalize(vec3(-up.z, 0.0, up.x));
-  if (dot(east, east) < 0.1) east = vec3(1.0, 0.0, 0.0);
+  vec3 eastCandidate = vec3(-up.z, 0.0, up.x);
+  vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
   vec3 north = normalize(cross(up, east));
   float leftH = demMeters(vUv - vec2(uDemTexel.x, 0.0));
   float rightH = demMeters(vUv + vec2(uDemTexel.x, 0.0));
