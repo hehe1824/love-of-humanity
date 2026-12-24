@@ -57,3 +57,13 @@ The first content release is literature-only. Its primary display unit is a shor
 ## Current implementation boundary
 
 The offline search index resolves aliases to one or more GeoJSON-compatible features and supplies a representative camera focus. The current globe integration moves the camera to that focus. It does not yet render returned lines or polygons as visible overlays, nor does it provide a general natural-language gazetteer. Those are separate implementation tasks.
+
+
+## Visible route and region overlays
+
+- Map geometry is not merely an index: Point/MultiPoint markers, LineString/MultiLineString routes, and Polygon/MultiPolygon regions should render on the globe surface.
+- Routes use sampled great-circle segments and distinguish their endpoints; route descriptions must state when a path is schematic rather than a surveyed historical itinerary.
+- Areas use a restrained translucent fill plus a visible boundary so the underlying relief remains legible.
+- Overlays share the globe's sphere-to-flat transition uniform so they remain registered during zoom transitions.
+- Multi-location features render all included points or route/area parts, while camera focus remains a separate representative location.
+- Geometry must be disposed when cards change or the globe is destroyed; do not accumulate meshes/materials during automatic rotation.
