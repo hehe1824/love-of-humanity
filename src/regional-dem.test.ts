@@ -7,7 +7,7 @@ const region:RegionalDemRegion={
   dimensions:[3,3],
   tiles:[
     {file:"left.u16",x:0,y:0,width:2,height:3,bytes:12,sha256:"0".repeat(64)},
-    {file:"right.u16",x:1,y:0,width:2,height:3,bytes:12}
+    {file:"right.u16",x:1,y:0,width:2,height:3,bytes:12,sha256:"0".repeat(64)}
   ]
 };
 
