@@ -80,6 +80,9 @@ export class GlobeView {
   private lastTime = 0;
   private zoom = 0;
   private targetRotation = new THREE.Vector2(0, 0);
+  private cameraTargetZ = 4.65;
+  private focusActive = false;
+  private focusSequence = 0;
   private dragging = false;
   private lastPointer = new THREE.Vector2();
   private knowledgeMarker?: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
@@ -174,7 +177,8 @@ export class GlobeView {
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
-      this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
+      this.cameraTargetZ=THREE.MathUtils.lerp(4.65,8.3,blend);
+      this.camera.position.z=this.cameraTargetZ;
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
     },{passive:false});
@@ -183,6 +187,66 @@ export class GlobeView {
   setTarget(latitude:number,longitude:number) {
     this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
+  }
+
+  /**
+   * Rotate the globe to a geographic feature, then move the camera closer.
+   * Resolves only after both movements have settled so the knowledge card can
+   * be revealed as a separate final phase.
+   */
+  focusTo(latitude:number,longitude:number): Promise<void> {
+    const sequence = ++this.focusSequence;
+    this.focusActive = true;
+    const desiredLongitude = -THREE.MathUtils.degToRad(longitude);
+    const currentLongitude = this.globe.rotation.y;
+    this.targetRotation.x = currentLongitude + Math.atan2(
+      Math.sin(desiredLongitude - currentLongitude),
+      Math.cos(desiredLongitude - currentLongitude)
+    );
+    this.targetRotation.y = THREE.MathUtils.clamp(
+      THREE.MathUtils.degToRad(latitude), -1.45, 1.45
+    );
+
+    // Geographic focus always starts from the spherical view. This is
+    // independent of the optional sphere-to-flat interaction.
+    this.zoom = 0;
+    this.material.uniforms.uZoom.value = 0;
+    this.material.uniforms.uMapBlend.value = 0;
+    this.cameraTargetZ = 3.05;
+
+    if (this.reduced) {
+      this.globe.rotation.y = this.targetRotation.x;
+      this.globe.rotation.x = this.targetRotation.y;
+      this.camera.position.z = this.cameraTargetZ;
+      return Promise.resolve();
+    }
+
+    return new Promise<void>(resolve => {
+      const waitForSettle = () => {
+        if (sequence !== this.focusSequence) {
+          resolve();
+          return;
+        }
+        const rotationSettled =
+          Math.abs(this.globe.rotation.y - this.targetRotation.x) < 0.008 &&
+          Math.abs(this.globe.rotation.x - this.targetRotation.y) < 0.008;
+        const cameraSettled = Math.abs(this.camera.position.z - this.cameraTargetZ) < 0.035;
+        if (rotationSettled && cameraSettled) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(waitForSettle);
+      };
+      waitForSettle();
+    });
+  }
+
+  /** Return to the normal globe framing and resume ambient rotation. */
+  releaseFocus() {
+    this.focusSequence++;
+    this.focusActive = false;
+    this.cameraTargetZ = 4.65;
+    this.targetRotation.set(0, 0);
   }
   private toSphere(position: Position, radius = 1.292): THREE.Vector3 {
     const [longitude, latitude] = position;
@@ -394,11 +458,14 @@ export class GlobeView {
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
     if (!this.reduced) {
-      if(this.running && !this.dragging && this.zoom < 0.25) this.globe.rotation.y += delta*0.028;
-      if(this.zoom < 0.72) {
+      if(this.running && !this.dragging && this.zoom < 0.25 && !this.focusActive) this.globe.rotation.y += delta*0.028;
+      if(this.zoom < 0.72 || this.focusActive) {
         this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
         this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
       }
+    }
+    if (Math.abs(this.camera.position.z - this.cameraTargetZ) > 0.001) {
+      this.camera.position.z += (this.cameraTargetZ - this.camera.position.z) * Math.min(1, delta * 2.2);
     }
     this.renderer.render(this.scene,this.camera);
   };
