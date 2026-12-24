@@ -321,3 +321,15 @@ PR #9 的 latest observed head `c66d708` 有 Windows CI success 记录，但该�
 **Finding:** 启动流程会无条件尝试恢复 journal，但 Explorer reattach handler 原先只在 `desktopIconExclusion=true` 时恢复。用户关闭避让后若仍有被占位阻挡的 journal 条目，后续 Explorer 重启不会触发重试。
 
 **Fix in integration branch:** reattach 后只要 icon recovery 初始化完成，就先尝试恢复遗留 journal；仅当用户偏好仍为启用时才重新应用避让。设置界面保留恢复/避让操作的详细报告，不再被通用的 “Saved” 文案覆盖。
+
+
+### CR-017 — DEM 地理样本中心与 GPU texel 中心存在半采样偏移
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / VISUAL TEST PENDING
+- Affected file: `src/globe.ts`
+
+**Finding:** DEM manifest 的 bounds 描述的是首末样本中心，而 shader 原先把它们映射到纹理外边缘；法线差分步长也使用了 `1/width` 而非 `1/(width-1)` 的地理采样间距，可能造成半采样偏移和坡度误差。
+
+**Fix in integration branch:** 全球与区域 DEM 均将归一化地理坐标映射到首末 texel 中心；区域 feather 与全球/区域法线步长使用精确样本间距。仍需用已知高程剖面和真实区域包做视觉/数值对照。
