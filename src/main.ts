@@ -366,7 +366,7 @@ function applyIconExclusion() {
 
 function restoreIconLayout() {
   return serializeIconLayout(() =>
-    invoke<{ restored: number; skipped: number; message: string }>("restore_icon_layout")
+    invoke<{ restored: number; skipped: number; pending: number; message: string }>("restore_icon_layout")
   );
 }
 
@@ -420,8 +420,13 @@ async function persistSettings() {
     settings = saveSettings(next);
     if (next.desktopIconExclusion && !exclusionWasEnabled) {
       try {
-        const report = await applyIconExclusion();
-        operationMessage = report.message;
+        const recovery = await restoreIconLayout();
+        if(recovery.pending>0){
+          operationMessage = recovery.message + " Exclusion will not be reapplied until recovery completes.";
+        }else{
+          const report = await applyIconExclusion();
+          operationMessage = report.message;
+        }
       } catch (error) {
         settings = saveSettings({ ...settings, desktopIconExclusion: false });
         byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
@@ -556,7 +561,13 @@ void (async () => {
         // journal. Retry recovery after every Explorer rebuild even when the
         // preference is now off; only reapply exclusion when it remains on.
         void restoreIconLayout()
-          .then(() => settings.desktopIconExclusion ? applyIconExclusion() : undefined)
+          .then(report => {
+            if(report.pending>0){
+              byId("status").textContent = "Desktop icon recovery pending: " + report.message;
+              return;
+            }
+            return settings.desktopIconExclusion ? applyIconExclusion() : undefined;
+          })
           .catch(error => {
             if(settings.desktopIconExclusion){
               settings = saveSettings({ ...settings, desktopIconExclusion: false });
@@ -579,8 +590,12 @@ void (async () => {
     // Recover a previous transaction first (e.g. after a forced process exit),
     // then reapply the user's opt-in preference against the current globe bounds.
     try {
-      await restoreIconLayout();
-      if (wallpaperAttached && settings.desktopIconExclusion) await applyIconExclusion();
+      const recovery = await restoreIconLayout();
+      if(recovery.pending>0){
+        byId("status").textContent = "Desktop icon recovery pending: " + recovery.message;
+      }else if (wallpaperAttached && settings.desktopIconExclusion) {
+        await applyIconExclusion();
+      }
     } catch (error) {
       settings = saveSettings({ ...settings, desktopIconExclusion: false });
       byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
