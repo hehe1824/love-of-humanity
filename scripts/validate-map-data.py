@@ -39,7 +39,7 @@ def main():
     if not attractions.is_file():
         raise SystemExit("Missing offline attraction search index")
     poi = json.loads(attractions.read_text(encoding="utf-8"))
-    if poi.get("dataset") != "Curated offline landmark and attraction index" or not isinstance(poi.get("features"), list):
+    if poi.get("dataset") != "Curated offline landmark and attraction index" or poi.get("version") not in (1, 2) or not isinstance(poi.get("features"), list):
         raise SystemExit("Invalid offline attraction index metadata")
     if not poi["features"]:
         raise SystemExit("Offline attraction index is empty")
@@ -49,7 +49,7 @@ def main():
             raise SystemExit("Attraction is missing a display name")
         if not isinstance(item.get("name_en"), str) or not item["name_en"].strip():
             raise SystemExit(f"Attraction {item.get('name')} is missing an English name")
-        if not isinstance(item.get("aliases"), list):
+        if not isinstance(item.get("aliases"), list) or any(not isinstance(alias, str) or not alias.strip() for alias in item.get("aliases", [])):
             raise SystemExit(f"Attraction {item.get('name')} has invalid aliases")
         lat, lon = item.get("latitude"), item.get("longitude")
         if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
@@ -58,6 +58,22 @@ def main():
         if key in seen:
             raise SystemExit(f"Duplicate attraction record: {item['name']}")
         seen.add(key)
+    # Regression checks for distinct landmarks that must not collapse into one search result.
+    by_name = {item["name"]: item for item in poi["features"]}
+    required = ("天安门城楼", "天安门广场", "吉萨金字塔群", "胡夫金字塔")
+    missing = [name for name in required if name not in by_name]
+    if missing:
+        raise SystemExit(f"Missing landmark search regression records: {', '.join(missing)}")
+    gate = by_name["天安门城楼"]
+    square = by_name["天安门广场"]
+    if "天安门" not in gate["aliases"] or (gate["latitude"], gate["longitude"]) == (square["latitude"], square["longitude"]):
+        raise SystemExit("Tiananmen Gate and Square must remain separately searchable")
+    if "胡夫金字塔" in by_name["吉萨金字塔群"]["aliases"]:
+        raise SystemExit("Khufu Pyramid must not be an alias of the entire Giza complex")
+    if len(poi["features"]) > 10000:
+        raise SystemExit("Global curated attraction index exceeds the 10,000-record budget")
+    if attractions.stat().st_size > 2 * 1024 * 1024:
+        raise SystemExit("Global curated attraction index exceeds the 2 MiB bundle budget")
     print(f"Offline attraction index valid: {len(poi['features'])} attractions")
     manifest = ROOT / "manifest.json"
     if not manifest.is_file():
