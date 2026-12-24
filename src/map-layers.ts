@@ -225,8 +225,7 @@ export class MapLayerRenderer {
         THREE.MathUtils.lerp(sphere[1],flat[1],blend),
         THREE.MathUtils.lerp(sphere[2],flat[2],blend)
       );
-      const normal=new THREE.Vector3(...sphere).normalize();
-      child.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal),1-blend);
+      if(child.userData.kind==="symbol")child.quaternion.slerp(new THREE.Quaternion(),blend);
     });
   }
   setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
