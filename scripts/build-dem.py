@@ -69,28 +69,48 @@ def main() -> None:
             if len(candidates) != 1:
                 raise RuntimeError(f"Cannot identify elevation grid variable: {candidates}")
             z_name = candidates[0]
-        elevation = np.asarray(ds.variables[z_name][:], dtype=np.float32)
-    if elevation.shape == (lon.size, lat.size) and elevation.shape != (lat.size, lon.size):
-        elevation = elevation.T
-    if elevation.shape != (lat.size, lon.size):
-        raise RuntimeError(f"Unexpected ETOPO dimensions: {elevation.shape}, coordinates {(lat.size, lon.size)}")
-    if lat[0] < lat[-1]:
-        elevation = elevation[::-1, :]
-        lat = lat[::-1]
-    if lon[0] > lon[-1]:
-        elevation = elevation[:, ::-1]
-        lon = lon[::-1]
-    if lon[0] >= 0 and lon[-1] > 180:
-        split = int(np.searchsorted(lon, 180.0))
-        elevation = np.concatenate((elevation[:, split:], elevation[:, :split]), axis=1)
-        lon = np.concatenate((lon[split:] - 360.0, lon[:split]))
-    if elevation.shape[0] < HEIGHT * 5 or elevation.shape[1] < WIDTH * 5:
-        raise RuntimeError(f"ETOPO grid is too small for 5-minute resampling: {elevation.shape}")
-    # Trim the coordinate-edge sample, then area-average each 5x5 source block.
-    source = elevation[:HEIGHT * 5, :WIDTH * 5]
-    if not np.isfinite(source).all():
-        raise RuntimeError("ETOPO source contains non-finite cells")
-    reduced = source.reshape(HEIGHT, 5, WIDTH, 5).mean(axis=(1, 3), dtype=np.float32)
+        elevation_var = ds.variables[z_name]
+        source_shape = tuple(elevation_var.shape)
+        if len(source_shape) != 2:
+            raise RuntimeError(f"Elevation variable must be 2D, got {source_shape}")
+        if source_shape == (lon.size, lat.size) and source_shape != (lat.size, lon.size):
+            raise RuntimeError("ETOPO elevation dimensions are transposed; refusing ambiguous implicit transpose")
+        if source_shape != (lat.size, lon.size):
+            raise RuntimeError(f"Unexpected ETOPO dimensions: {source_shape}, coordinates {(lat.size, lon.size)}")
+        if lat.size < HEIGHT * 5 or lon.size < WIDTH * 5:
+            raise RuntimeError(f"ETOPO grid is too small for 5-minute resampling: {source_shape}")
+        lat_step = float(np.median(np.abs(np.diff(lat))))
+        lon_step = float(np.median(np.abs(np.diff(lon))))
+        if abs(lat_step - 1.0 / 60.0) > 0.0002 or abs(lon_step - 1.0 / 60.0) > 0.0002:
+            raise RuntimeError(f"Expected 1-arc-minute ETOPO grid, got steps lat={lat_step}, lon={lon_step}")
+        lat_descending = lat[0] > lat[-1]
+        lon_ascending = lon[0] < lon[-1]
+        if not lon_ascending:
+            raise RuntimeError("ETOPO longitude axis must be monotonic")
+        wrap_longitude = lon[0] >= 0 and lon[-1] > 180
+        split = int(np.searchsorted(lon, 180.0)) if wrap_longitude else 0
+        reduced = np.empty((HEIGHT, WIDTH), dtype=np.float32)
+        # Process only five source rows at a time. The previous implementation
+        # materialized the entire ~1.8 GB global grid plus a float32 copy.
+        # This keeps working memory close to one 5-row stripe (~4 MB).
+        for out_y in range(HEIGHT):
+            if lat_descending:
+                row_start = out_y * 5
+            else:
+                row_start = lat.size - (out_y + 1) * 5
+            stripe = np.ma.asarray(elevation_var[row_start:row_start + 5, :], dtype=np.float32)
+            if np.ma.getmaskarray(stripe).any():
+                raise RuntimeError(f"ETOPO source contains masked cells in output row {out_y}")
+            stripe = np.asarray(stripe.filled(np.nan), dtype=np.float32)
+            if not np.isfinite(stripe).all():
+                raise RuntimeError(f"ETOPO source contains non-finite cells in output row {out_y}")
+            if wrap_longitude:
+                stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
+            if stripe.shape[1] < WIDTH * 5:
+                raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
+            reduced[out_y, :] = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
+            if (out_y + 1) % 360 == 0:
+                print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
     encoded = np.rint((np.clip(reduced, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
                       / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
