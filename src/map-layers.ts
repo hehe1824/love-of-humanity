@@ -29,7 +29,7 @@ attribute vec2 aGeo;
 void main() {
   float lon = radians(aGeo.x), lat = radians(aGeo.y);
   vec3 spherePosition = vec3(-cos(lat)*sin(lon), sin(lat), cos(lat)*cos(lon))*${RADIUS.toFixed(3)};
-  vec3 mapPosition = vec3((aGeo.x/360.0)*${MAP_WIDTH.toFixed(2)}, (aGeo.y/180.0)*${MAP_HEIGHT.toFixed(2)}, 0.018);
+  vec3 mapPosition = vec3((-aGeo.x/360.0)*${MAP_WIDTH.toFixed(2)}, (aGeo.y/180.0)*${MAP_HEIGHT.toFixed(2)}, 0.018);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(mix(spherePosition,mapPosition,uMapBlend),1.0);
   gl_PointSize = 4.0;
 }`;
@@ -220,7 +220,7 @@ export class MapLayerRenderer {
     for(const material of this.materials.values())material.uniforms.uMapBlend.value=blend;
     for(const root of this.objects.values())root.traverse(child=>{
       const geo=child.userData.geo as Position|undefined;if(!geo)return;
-      const sphere=geoPosition(geo,Number(child.userData.lift??.025)),flat=[(geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
+      const sphere=geoPosition(geo,Number(child.userData.lift??.025)),flat=[(-geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
       child.position.set(
         THREE.MathUtils.lerp(sphere[0],flat[0],blend),
         THREE.MathUtils.lerp(sphere[1],flat[1],blend),
