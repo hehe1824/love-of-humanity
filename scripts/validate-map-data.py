@@ -68,6 +68,8 @@ def validate_regional_dem():
         width, height = dimensions
         if type(width) is not int or type(height) is not int or width < 2 or height < 2:
             raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        if width > 8192 or height > 8192 or width * height > 16_777_216:
+            raise SystemExit(f"Regional DEM dimensions exceed runtime GPU texture budget for {name}")
         if region.get("tile_size") != 256 or region.get("tile_overlap_samples") != 1:
             raise SystemExit(f"Unsupported regional DEM tile layout for {name}")
         spacing = region.get("sample_spacing_degrees")
