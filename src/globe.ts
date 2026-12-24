@@ -93,8 +93,6 @@ void main() {
   float procedural = fbm(proceduralCoord) * 0.68 + fbm(proceduralCoord * 2.6 + 7.3) * 0.32;
   float longitude = atan(-sphereCoord.x, sphereCoord.z);
   float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
-  vec2 demUv = vec2((longitude + 3.14159265359) / 6.28318530718,
-                    (1.57079632679 - latitude) / 3.14159265359);
   float longitudeDegrees=degrees(longitude);
   float latitudeDegrees=degrees(latitude);
   float meters = demMeters(longitudeDegrees,latitudeDegrees);
