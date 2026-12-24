@@ -126,8 +126,12 @@ def main() -> None:
         "features": merged[:MAX_RECORDS]
     })
     encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
+    # Never let long-tail expansion break the compact offline bundle.
+    while len(encoded.encode("utf-8")) > MAX_BYTES and len(output["features"]) > len(curated):
+        output["features"].pop()
+        encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
     if len(encoded.encode("utf-8")) > MAX_BYTES:
-        raise SystemExit(f"Expanded attraction index exceeds {MAX_BYTES} byte budget")
+        raise SystemExit(f"Curated attraction index alone exceeds {MAX_BYTES} byte budget")
     INDEX.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Offline attraction index: {len(curated)} curated + {len(additions)} Wikidata = {len(output['features'])} records")
 
