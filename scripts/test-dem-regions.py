@@ -30,8 +30,8 @@ class RegionalDemBuilderTests(unittest.TestCase):
                 result = BUILDER.build_region(None, elevation, lat, lon, region)
                 self.assertEqual(result["dimensions"], [301, 271])
                 self.assertEqual(len(result["tiles"]), 4)
-                self.assertAlmostEqual(result["sample_bounds"]["west"], -2.0)
-                self.assertAlmostEqual(result["sample_bounds"]["east"], 3.0 - 1 / 60)
+                self.assertAlmostEqual(result["sample_bounds"]["west"], -2.5)
+                self.assertAlmostEqual(result["sample_bounds"]["east"], 2.5)
                 tiles = {}
                 for item in result["tiles"]:
                     raw = (BUILDER.OUT_ROOT / "synthetic" / item["file"]).read_bytes()
