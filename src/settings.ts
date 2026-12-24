@@ -1,4 +1,3 @@
-import type { MapProjectionName } from "./map-engine";
 import type { MapLayerId } from "./map-layers";
 
 export interface AppSettings {
@@ -8,7 +7,6 @@ export interface AppSettings {
   reducedMotion: boolean;
   launchAtLogin: boolean;
   desktopIconExclusion: boolean;
-  mapProjection: MapProjectionName;
   mapLayers: Record<MapLayerId, boolean>;
 }
 
@@ -19,7 +17,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reducedMotion: false,
   launchAtLogin: false,
   desktopIconExclusion: false,
-  mapProjection: "natural-earth",
   mapLayers: {
     water: true,
     coastlines: true,
@@ -30,9 +27,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   }
 };
 
-export const SETTINGS_STORAGE_KEY = "love-of-humanity.settings.v4";
-const LEGACY_STORAGE_KEYS = ["love-of-humanity.settings.v3", "love-of-humanity.settings.v2", "love-of-humanity.settings.v1"] as const;
-const projections: MapProjectionName[] = ["natural-earth", "equal-earth", "equirectangular", "mercator"];
+export const SETTINGS_STORAGE_KEY = "love-of-humanity.settings.v5";
+const LEGACY_STORAGE_KEYS = ["love-of-humanity.settings.v4", "love-of-humanity.settings.v3", "love-of-humanity.settings.v2", "love-of-humanity.settings.v1"] as const;
 const layerNames: MapLayerId[] = ["water", "coastlines", "boundaries", "roads", "railways", "settlements"];
 
 function clampInteger(value: unknown, fallback: number, min: number, max: number): number {
@@ -71,7 +67,6 @@ export function normalizeSettings(input: unknown): AppSettings {
     reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
     launchAtLogin: typeof value.launchAtLogin === "boolean" ? value.launchAtLogin : DEFAULT_SETTINGS.launchAtLogin,
     desktopIconExclusion: typeof value.desktopIconExclusion === "boolean" ? value.desktopIconExclusion : DEFAULT_SETTINGS.desktopIconExclusion,
-    mapProjection: projections.includes(value.mapProjection as MapProjectionName) ? value.mapProjection as MapProjectionName : DEFAULT_SETTINGS.mapProjection,
     mapLayers
   };
 }
