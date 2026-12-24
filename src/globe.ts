@@ -126,7 +126,6 @@ function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("aMapPosition", new THREE.Float32BufferAttribute(mapPositions, 3));
   return geometry;
 }
 
@@ -171,7 +170,6 @@ export class GlobeView {
     });
     this.loadElevationMap();
     const sphereGeometry = new THREE.SphereGeometry(1.28, 256, 192);
-    this.attachProjectedMapPositions(sphereGeometry);
     const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.boundaryMaterial = new THREE.ShaderMaterial({
@@ -224,10 +222,6 @@ export class GlobeView {
     }
   }
 
-  private attachProjectedMapPositions(geometry: THREE.BufferGeometry) {
-    const uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
-    // Geographic coordinates stay on the sphere; no flat-map vertex positions are attached.
-  }
 
   /** Change the mathematical world projection without changing geographic source coordinates. */
   setProjection(name: MapProjectionName) {
