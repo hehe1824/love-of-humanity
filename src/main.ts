@@ -53,7 +53,7 @@ function searchInitials(terms:string[]):Set<string> {
     if(!term)continue;
     const first=Array.from(term)[0];
     if(first)initials.add(first);
-    for(const token of term.split(/[^\\p{L}\\p{N}]+/u)){
+    for(const token of term.split(/[^\p{L}\p{N}]+/u)){
       const initial=Array.from(token)[0];
       if(initial)initials.add(initial);
     }
