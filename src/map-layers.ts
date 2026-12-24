@@ -137,7 +137,7 @@ export class MapLayerRenderer {
       const data=await response.json() as Collection;if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
       const root=new THREE.Group(),labels:{sprite:THREE.Sprite;priority:number;point:Position}[]=[];
       for(const feature of data.features){
-        if(!feature?.geometry||!classVisible(d.id,feature.properties,this.zoom))continue;
+        if(!feature?.geometry)continue;
         const lines:Position[][]=[],polygons:Position[][][]=[],points:Position[]=[];collect(feature.geometry,lines,polygons,points);
         let geometry:THREE.BufferGeometry|null=null;
         if(d.id==="water")geometry=polygonGeometry(polygons);
