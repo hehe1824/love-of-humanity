@@ -8,6 +8,7 @@ import {
 import { GlobeView } from "./globe";
 import { knowledge } from "./content";
 import { KnowledgeScheduler } from "./scheduler";
+import { searchMap } from "./map-search";
 
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
@@ -21,13 +22,26 @@ let occluded = false;
 function showKnowledge() {
   if (paused || occluded || Date.now() < userActiveUntil) return;
   const item=scheduler.next();
-  globe.setTarget(item.location.latitude,item.location.longitude);
-  byId("card-subject").textContent=item.subject.toUpperCase();
+
+  // Resolve the knowledge item's named place/region against the offline gazetteer.
+  // The camera focus is a navigation anchor; the returned GeoJSON geometry is
+  // retained separately for the upcoming feature-overlay renderer.
+  const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
+  if (mapResult) {
+    globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
+  } else if (item.location) {
+    globe.setTarget(item.location.latitude,item.location.longitude);
+  }
+
+  byId("card-subject").textContent=item.subject;
   byId("card-title").textContent=item.title;
   byId("card-body").textContent=item.body;
   byId("card-meta").textContent=item.context;
-  byId("scene-title").textContent=item.location.label;
-  byId("scene-subtitle").textContent=item.tags.join("  ·  ");
+  byId("scene-title").textContent=mapResult?.label ?? item.location?.label ?? "A concept without a fixed location";
+  byId("scene-subtitle").textContent=[
+    ...item.tags,
+    ...(mapResult ? [`Map search · ${mapResult.features.length} feature(s)`] : [])
+  ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
   const card=byId("knowledge-card");
   card.classList.remove("visible");
