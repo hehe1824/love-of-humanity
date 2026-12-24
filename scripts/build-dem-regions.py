@@ -96,6 +96,8 @@ def select_region_grid(lat: np.ndarray, lon: np.ndarray, region: dict):
 def build_region(ds: Dataset, zvar, lat: np.ndarray, lon: np.ndarray, region: dict) -> dict:
     row_indices, col_indices, target_lat, target_lon, step_lat, step_lon = select_region_grid(lat, lon, region)
     height, width = int(row_indices.size), int(col_indices.size)
+    if width > 8192 or height > 8192 or width * height > 16_777_216:
+        raise ValueError(f"{region['name']}: region exceeds the runtime GPU texture budget")
     out_dir = OUT_ROOT / region["name"]
     out_dir.mkdir(parents=True, exist_ok=True)
     stride = TILE_SIZE - 1
