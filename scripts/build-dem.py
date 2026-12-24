@@ -5,6 +5,7 @@ The source is a single global NetCDF file. Only one sample per 5x5 source
 window is averaged into the 4320x2160 runtime texture (about 17.8 MiB).
 """
 from __future__ import annotations
+import hashlib
 import json
 import pathlib
 import time
@@ -148,7 +149,8 @@ def main() -> None:
         "license": "Free to use and redistribute; NOAA source attribution retained",
         "encoding": "little-endian uint16; -11000m to +9000m",
         "dimensions": [WIDTH, HEIGHT],
-        "bytes": OUTPUT.stat().st_size
+        "bytes": OUTPUT.stat().st_size,
+        "sha256": hashlib.sha256(OUTPUT.read_bytes()).hexdigest()
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
