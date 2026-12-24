@@ -163,7 +163,8 @@ export class GlobeView {
     fallbackTexture.wrapS = THREE.RepeatWrapping;
     fallbackTexture.wrapT = THREE.ClampToEdgeWrapping;
     const sphereGeometry = new THREE.SphereGeometry(1.28, 192, 128);
-    sphereGeometry.rotateY(-Math.PI / 2);\n    const sphere = new THREE.Mesh(sphereGeometry, this.material);
+    sphereGeometry.rotateY(-Math.PI / 2);
+    const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
     this.mapLayers = new MapLayerRenderer(this.globe);
