@@ -106,7 +106,7 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
     return .72;
   }
   if(id==="rivers") {
-    const rank=Number(props?.scalerank??props?.rank??99);
+    const rank=Number(property(props,"scalerank","labelrank","rank","rank_max")??99);
     return rank<=4?0:rank<=7?.38:.72;
   }
   return 0;
