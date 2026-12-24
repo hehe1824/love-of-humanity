@@ -75,7 +75,7 @@ async function loadPlaceIndex() {
 }
 
 function normalizePlaceQuery(value:string):string {
-  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[’‘`]/g,"\u0027").replace(/\\s+/g," ");
+  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[’‘`]/g,"\u0027").replace(/\s+/g," ");
 }
 
 function updatePlaceSuggestions() {
