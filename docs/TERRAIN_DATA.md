@@ -46,7 +46,7 @@ Pack layout:
 
 Tiles are at the source 1-arc-minute sample spacing, 256 × 256 maximum, with a one-sample shared border. Tile payloads are little-endian uint16, quantized to -11000..9000 m. The manifest records bounds, dimensions, tile offsets, exact byte lengths, and SHA-256 checksums. Shared borders are duplicated so adjacent tiles can be stitched without cracks.
 
-The regional builder reads one source row at a time for each tile row and extracts only selected columns. It does not allocate a full regional raster or the full global source in RAM. Region coordinates must align to the source grid; the builder rejects non-aligned bounds rather than silently shifting them.
+The regional builder reads one source row at a time for each tile row and extracts only selected columns. It does not allocate a full regional raster or the full global source in RAM. Region bounds need not align to the source grid. The builder selects source sample centers inside the requested bounds and records the actual sample bounds in the manifest, avoiding silent coordinate shifts.
 
 **Important:** this stage establishes the offline regional data-pack format and build/validation pipeline. It does not yet stream regional tiles into the GPU. Until runtime LOD is implemented, the renderer continues to use only the global 5' texture.
 
