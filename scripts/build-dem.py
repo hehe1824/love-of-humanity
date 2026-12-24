@@ -65,7 +65,8 @@ def cached_dem_is_complete() -> bool:
         metadata = manifest.get("dem", {})
         return (metadata.get("dataset") == "NOAA ETOPO 2022 global relief model"
                 and metadata.get("dimensions") == [WIDTH, HEIGHT]
-                and metadata.get("bytes") == expected_bytes)
+                and metadata.get("bytes") == expected_bytes
+                and metadata.get("sha256") == hashlib.sha256(OUTPUT.read_bytes()).hexdigest())
     except (OSError, ValueError, TypeError):
         return False
 
