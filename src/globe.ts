@@ -1,26 +1,19 @@
 import * as THREE from "three";
-import { mesh } from "topojson-client";
-import type { MultiLineString } from "geojson";
-import world from "world-atlas/countries-50m.json";
-import { MapEngine } from "./map-engine";
-import type { MapProjectionName } from "./map-engine";
-import { VectorLayerManager, type VectorLayerName } from "./vector-layers";
+import { MapLayerRenderer } from "./map-layers";
 
 const vertexShader = `
 varying vec3 vNormal;
 varying vec3 vPosition;
+varying vec3 vSphereCoord;
 varying vec2 vUv;
-uniform sampler2D uElevationMap;
-uniform float uHasElevation;
 
 void main() {
   vUv = uv;
-  vec2 elevationSample = texture2D(uElevationMap, uv).rg;
-  float elevationMeters = mix(-11000.0, 9000.0, elevationSample.r);
-  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * elevationSample.g;
-  vec3 p = position + normal * radialDisplacement;
+  vSphereCoord = normalize(position);
+  vec3 spherePosition = position;
+  vec3 p = spherePosition;
   vNormal = normalize(normalMatrix * normal);
-  vPosition = p;
+  vPosition = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -28,160 +21,129 @@ const fragmentShader = `
 precision highp float;
 varying vec3 vNormal;
 varying vec3 vPosition;
+varying vec3 vSphereCoord;
 varying vec2 vUv;
 uniform float uTime;
 uniform float uZoom;
-uniform sampler2D uElevationMap;
+uniform sampler2D uElevation;
 uniform float uHasElevation;
+uniform vec2 uDemTexel;
+uniform float uReliefExaggeration;
 
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+  float sum = 0.0, amp = 0.55, freq = 2.8, total = 0.0;
+  for (int i = 0; i < 4; i++) {
+    sum += noise(p * freq) * amp;
+    total += amp;
+    amp *= 0.48;
+    freq *= 2.03;
+  }
+  return sum / total;
+}
+float demMeters(vec2 uv) {
+  // DEM is stored west-to-east, north-to-south in geographic order.
+  return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
+}
 void main() {
-  vec2 measuredSample = texture2D(uElevationMap, vUv).rg;
-  float hasMeasuredElevation = step(0.5, uHasElevation) * step(0.5, measuredSample.g);
+  vec3 sphereCoord = normalize(vSphereCoord);
+  vec3 proceduralCoord = sphereCoord * 5.0;
+  float procedural = fbm(proceduralCoord) * 0.68 + fbm(proceduralCoord * 2.6 + 7.3) * 0.32;
+  float longitude = atan(-sphereCoord.x, sphereCoord.z);
+  float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
+  vec2 demUv = vec2((longitude + 3.14159265359) / 6.28318530718,
+                    (1.57079632679 - latitude) / 3.14159265359);
+  float meters = demMeters(demUv);
+  float hasDem = uHasElevation;
+  float terrain01 = mix(procedural, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
 
-  // Use the measured elevation only for broad land/ocean relief shading.
-  // Contour decoration is intentionally deferred until the base map is validated.
-  float elevationMeters = measuredSample.r * 20000.0 - 11000.0;
-  float land = step(0.0, elevationMeters) * hasMeasuredElevation;
-  float oceanDepth = smoothstep(-11000.0, 0.0, elevationMeters);
-  float landHeight = smoothstep(0.0, 9000.0, elevationMeters);
+  vec3 snow = vec3(0.965, 0.978, 0.985);
+  vec3 ice = vec3(0.790, 0.855, 0.910);
+  vec3 paleBlue = vec3(0.600, 0.710, 0.820);
+  vec3 slateBlue = vec3(0.365, 0.485, 0.635);
+  vec3 deepBlue = vec3(0.235, 0.345, 0.505);
 
-  vec3 deepOcean = vec3(0.27, 0.40, 0.55);
-  vec3 shallowOcean = vec3(0.62, 0.76, 0.86);
-  vec3 lowland = vec3(0.77, 0.84, 0.88);
-  vec3 highland = vec3(0.96, 0.975, 0.98);
-  vec3 oceanColor = mix(deepOcean, shallowOcean, oceanDepth);
-  vec3 landColor = mix(lowland, highland, smoothstep(0.12, 0.78, landHeight));
-  vec3 color = mix(oceanColor, landColor, land);
-  color = mix(vec3(0.76, 0.84, 0.91), color, hasMeasuredElevation);
+  float land = smoothstep(-80.0, 180.0, meters);
+  vec3 color = mix(deepBlue, paleBlue, smoothstep(0.0, 0.56, terrain01));
+  color = mix(color, ice, smoothstep(0.48, 0.84, terrain01));
+  color = mix(color, snow, smoothstep(0.76, 0.98, terrain01));
+  color = mix(deepBlue, color, mix(1.0, land, hasDem));
 
-  vec3 normal = normalize(vNormal);
-  float diffuse = 0.78 + 0.22 * max(dot(normal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
-  float sphericalLimb = pow(max(dot(normal, vec3(0.0, 0.0, 1.0)), 0.0), 0.42);
+  float contourHeight = mix(terrain01 * 180.0, meters, hasDem);
+  float interval = mix(0.075, 500.0, hasDem);
+  float contourDist = abs(fract(contourHeight / interval) - 0.5);
+  float contour = 1.0 - smoothstep(0.455, 0.485, contourDist);
+  float fineDist = abs(fract(contourHeight / (interval * 0.25)) - 0.5);
+  float fineContour = 1.0 - smoothstep(0.46, 0.49, fineDist);
+  color = mix(color, snow, contour * 0.34);
+  color = mix(color, vec3(0.90, 0.95, 0.985), fineContour * 0.10);
+
+  // Derive a terrain normal from neighboring real elevation samples.
+  // Equirectangular longitude/latitude spacing is corrected on the sphere.
+  vec3 up = normalize(vPosition);
+  vec3 eastCandidate = vec3(-up.z, 0.0, up.x);
+  vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
+  vec3 north = normalize(cross(up, east));
+  float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0));
+  float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0));
+  // DEM V increases southward: north is a smaller V coordinate.
+  float upH = demMeters(demUv - vec2(0.0, uDemTexel.y));
+  float downH = demMeters(demUv + vec2(0.0, uDemTexel.y));
+  float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
+  float latAngle = 3.14159265359 * uDemTexel.y;
+  float slopeEast = ((rightH - leftH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
+  float slopeNorth = ((upH - downH) / 6371000.0) / max(2.0 * latAngle, 0.000001) * uReliefExaggeration;
+  vec3 terrainNormal = normalize(vNormal - (normalize(normalMatrix * east) * slopeEast + normalize(normalMatrix * north) * slopeNorth) * hasDem);
+
+  // Retain the approved soft, directional relief lighting.
+  float diffuse = 0.32 + 0.68 * max(dot(terrainNormal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
+  float sphericalLimb = pow(max(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0)), 0.0), 0.42);
   float light = mix(1.0, diffuse, 1.0 - smoothstep(0.25, 0.85, uZoom));
-  color *= light;
+  color *= mix(1.0, light, hasDem);
+  color *= mix(1.0, diffuse, 1.0 - hasDem);
   color = mix(vec3(0.78, 0.85, 0.92), color, mix(sphericalLimb, 1.0, smoothstep(0.3, 0.8, uZoom)));
   gl_FragColor = vec4(color, 1.0);
 }`;
 
-
-
-const atmosphereVertexShader = `
-varying vec3 vAtmosphereNormal;
-varying vec3 vAtmosphereView;
-void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  vAtmosphereNormal = normalize(normalMatrix * normal);
-  vAtmosphereView = normalize(-mvPosition.xyz);
-  gl_Position = projectionMatrix * mvPosition;
-}`;
-
-const atmosphereFragmentShader = `
-precision highp float;
-varying vec3 vAtmosphereNormal;
-varying vec3 vAtmosphereView;
-void main() {
-  float viewCosine = max(dot(normalize(vAtmosphereNormal), normalize(vAtmosphereView)), 0.0);
-  float limb = pow(1.0 - viewCosine, 3.2);
-  float softHaze = pow(1.0 - viewCosine, 7.0) * 0.18;
-  vec3 scattering = mix(vec3(0.24, 0.55, 0.82), vec3(0.68, 0.84, 0.98), smoothstep(0.15, 0.95, viewCosine));
-  float alpha = clamp(limb * 0.34 + softHaze, 0.0, 0.38);
-  gl_FragColor = vec4(scattering, alpha);
-}`;
-
-const fallbackElevationTexture = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat);
-fallbackElevationTexture.needsUpdate = true;
-
-const boundaryVertexShader = `
-void main() {
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-const boundaryFragmentShader = `
-void main() {
-  gl_FragColor = vec4(0.39, 0.52, 0.66, 0.46);
-}`;
-
-function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof world = world): THREE.BufferGeometry {
-  const boundary = mesh(topology as never, topology.objects.countries as never, (a, b) => a !== b) as MultiLineString | null;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  if (boundary) {
-    for (const line of boundary.coordinates) {
-      for (let i = 1; i < line.length; i += 1) {
-        for (const coordinate of [line[i - 1], line[i]]) {
-          const longitude = coordinate[0];
-          const latitude = coordinate[1];
-          const polar = THREE.MathUtils.degToRad(90 - latitude);
-          const azimuth = THREE.MathUtils.degToRad(longitude + 180);
-          const radius = 1.286;
-          positions.push(
-            -radius * Math.sin(polar) * Math.cos(azimuth),
-            radius * Math.cos(polar),
-            radius * Math.sin(polar) * Math.sin(azimuth)
-          );
-          uvs.push((longitude + 180) / 360, (latitude + 90) / 180);
-        }
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  return geometry;
-}
-
-function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
-  const graticule = mapEngine.graticule() as { coordinates: number[][][] };
-  const positions: number[] = [];
-  for (const line of graticule.coordinates) {
-    for (let i = 1; i < line.length; i += 1) {
-      for (const coordinate of [line[i - 1], line[i]]) {
-        const longitude = coordinate[0];
-        const latitude = coordinate[1];
-        const polar = THREE.MathUtils.degToRad(90 - latitude);
-        const azimuth = THREE.MathUtils.degToRad(longitude + 180);
-        const radius = 1.282;
-        positions.push(
-          -radius * Math.sin(polar) * Math.cos(azimuth),
-          radius * Math.cos(polar),
-          radius * Math.sin(polar) * Math.sin(azimuth)
-        );
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  return geometry;
-}
+const DEM_WIDTH = 4320;
+const DEM_HEIGHT = 2160;
+const DEM_URL = "/data/earth-dem-5min.u16";
 
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(34, 1, 0.005, 100);
+  private camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100000);
   private globe = new THREE.Group();
-  private mapEngine = new MapEngine();
-  private vectorLayers!: VectorLayerManager;
-  private boundaryLines!: THREE.LineSegments;
-  private detailedBoundariesRequested = false;
   private material: THREE.ShaderMaterial;
-  private boundaryMaterial: THREE.ShaderMaterial;
-  private graticuleMaterial: THREE.ShaderMaterial;
-  private graticuleLines!: THREE.LineSegments;
-  private elevationTexture: THREE.Texture | null = null;
-  private disposed = false;
   private frame = 0;
-  private frameTimeout: number | undefined;
   private running = true;
   private reduced: boolean;
   private observer: ResizeObserver;
   private lastTime = 0;
-  private lastRenderTime = 0;
   private zoom = 0;
+  private targetZoom = 0;
   private targetRotation = new THREE.Vector2(0, 0);
   private dragging = false;
   private lastPointer = new THREE.Vector2();
+  private elevationTexture: THREE.DataTexture | null = null;
+  private mapLayers: MapLayerRenderer;
+  private disposed = false;
 
-  constructor(private host: HTMLElement, forceReducedMotion = false) {
-    this.reduced = forceReducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  constructor(private host: HTMLElement, reducedMotion?: boolean) {
+    this.reduced = reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setClearColor(0x000000, 0);
@@ -190,112 +152,61 @@ export class GlobeView {
     this.camera.position.set(0, 0, 4.65);
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
-      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uElevationMap: { value: fallbackElevationTexture }, uHasElevation: { value: 0 } }
+      uniforms: {
+        uTime: { value: 0 }, uZoom: { value: 0 },
+        uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
+        uHasElevation: { value: 0 },
+        uDemTexel: { value: new THREE.Vector2(1 / DEM_WIDTH, 1 / DEM_HEIGHT) },
+        uReliefExaggeration: { value: 7.0 }
+      }
     });
-    this.loadElevationMap();
-    const sphereGeometry = new THREE.SphereGeometry(1.28, 256, 192);
+    const fallbackTexture = this.material.uniforms.uElevation.value as THREE.DataTexture;
+    fallbackTexture.needsUpdate = true;
+    fallbackTexture.magFilter = THREE.LinearFilter;
+    fallbackTexture.minFilter = THREE.LinearFilter;
+    fallbackTexture.wrapS = THREE.RepeatWrapping;
+    fallbackTexture.wrapT = THREE.ClampToEdgeWrapping;
+    const sphereGeometry = new THREE.SphereGeometry(1.28, 192, 128);
+    sphereGeometry.rotateY(-Math.PI / 2);
     const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
-    this.boundaryMaterial = new THREE.ShaderMaterial({
-      vertexShader: boundaryVertexShader,
-      fragmentShader: boundaryFragmentShader,
-      uniforms: {},
-      transparent: true,
-      depthWrite: false
-    });
-    this.boundaryLines = new THREE.LineSegments(createCountryBoundaryGeometry(this.mapEngine), this.boundaryMaterial);
-    this.boundaryLines.renderOrder = 2;
-    this.globe.add(this.boundaryLines);
-    this.graticuleMaterial = new THREE.ShaderMaterial({
-      vertexShader: boundaryVertexShader,
-      fragmentShader: "void main() { gl_FragColor = vec4(0.54, 0.66, 0.78, 0.22); }",
-      uniforms: { uMapBlend: { value: 0 } },
-      transparent: true,
-      depthWrite: false
-    });
-    this.graticuleLines = new THREE.LineSegments(createGraticuleGeometry(this.mapEngine), this.graticuleMaterial);
-    this.graticuleLines.renderOrder = 1;
-    this.globe.add(this.graticuleLines);
-    const atmosphereMaterial = new THREE.ShaderMaterial({
-      vertexShader: atmosphereVertexShader,
-      fragmentShader: atmosphereFragmentShader,
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      blending: THREE.AdditiveBlending,
-      side: THREE.FrontSide,
-      toneMapped: false
-    });
-    const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(1.315, 192, 128), atmosphereMaterial);
-    atmosphere.renderOrder = 3;
-    this.globe.add(atmosphere);
     this.scene.add(this.globe);
-    this.vectorLayers = new VectorLayerManager(this.globe, this.mapEngine);
-    void this.vectorLayers.setVisible("coastline", true).catch(error => { console.error("[Love of Humanity] Bundled coastline layer failed to load.", error); });
+    this.mapLayers = new MapLayerRenderer(this.globe);
+    void this.mapLayers.load();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
     this.resize();
     document.addEventListener("visibilitychange", this.onVisibility);
     this.animate(0);
+    void this.loadElevationData();
   }
 
-
-  setLayerVisible(name: VectorLayerName, visible: boolean) {
-    return this.vectorLayers.setVisible(name, visible);
-  }
-
-  private async loadDetailedBoundaries() {
-    if (this.detailedBoundariesRequested || this.disposed) return;
-    this.detailedBoundariesRequested = true;
+  private async loadElevationData() {
     try {
-      const detailed = await import("world-atlas/countries-10m.json");
-      if (this.disposed) return;
-      const previous = this.boundaryLines.geometry;
-      this.boundaryLines.geometry = createCountryBoundaryGeometry(this.mapEngine, detailed.default);
-      previous.dispose();
-    } catch {
-      this.detailedBoundariesRequested = false;
+      const response = await fetch(DEM_URL);
+      if (!response.ok) throw new Error(`DEM request failed: ${response.status}`);
+      const buffer = await response.arrayBuffer();
+      const expected = DEM_WIDTH * DEM_HEIGHT * 2;
+      if (buffer.byteLength !== expected) throw new Error(`DEM size mismatch: expected ${expected}, received ${buffer.byteLength}`);
+      const values = new Uint16Array(buffer);
+      const texture = new THREE.DataTexture(values, DEM_WIDTH, DEM_HEIGHT, THREE.RedFormat, THREE.UnsignedShortType);
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.generateMipmaps = false;
+      texture.unpackAlignment = 2;
+      texture.needsUpdate = true;
+      if (this.disposed) { texture.dispose(); return; }
+      const old = this.material.uniforms.uElevation.value as THREE.DataTexture;
+      this.material.uniforms.uElevation.value = texture;
+      this.material.uniforms.uHasElevation.value = 1;
+      old.dispose();
+      this.elevationTexture = texture;
+    } catch (error) {
+      console.info("Real elevation data unavailable; retaining procedural fallback.", error);
     }
-  }
-
-
-  /** Change the mathematical world projection without changing geographic source coordinates. */
-  setProjection(name: MapProjectionName) {
-    this.mapEngine.setProjection(name);
-    // Projection preferences are retained for future flat-map tools only. The primary globe stays spherical.
-  }
-
-  private loadElevationMap() {
-    void fetch(new URL("terrain/etopo-height-u16.bin", document.baseURI))
-      .then(response => {
-        if (!response.ok || this.disposed) throw new Error("NOAA height texture is not bundled");
-        return response.arrayBuffer();
-      })
-      .then(buffer => {
-        if (this.disposed) return;
-        const width = 4096;
-        const height = 2048;
-        if (buffer.byteLength !== width * height * 2 * Uint16Array.BYTES_PER_ELEMENT) {
-          throw new Error("Unexpected ETOPO height texture size");
-        }
-        const pixels = new Uint16Array(buffer);
-        const texture = new THREE.DataTexture(pixels, width, height, THREE.RGFormat, THREE.UnsignedShortType);
-        texture.colorSpace = THREE.NoColorSpace;
-        texture.wrapS = THREE.RepeatWrapping;
-        texture.wrapT = THREE.ClampToEdgeWrapping;
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.magFilter = THREE.LinearFilter;
-        texture.generateMipmaps = true;
-        texture.needsUpdate = true;
-        this.elevationTexture = texture;
-        this.material.uniforms.uElevationMap.value = texture;
-        this.material.uniforms.uHasElevation.value = 1;
-      })
-      .catch(error => {
-        this.material.uniforms.uHasElevation.value = 0;
-        console.error("[Love of Humanity] Local ETOPO terrain failed to load; using the neutral globe surface.", error);
-      });
   }
 
   private resize = () => {
@@ -320,106 +231,75 @@ export class GlobeView {
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
-      // Keep the globe spherical at every zoom level. Zoom by moving the camera
-      // toward the surface, never by morphing vertices into a flat projection.
-      this.zoom = THREE.MathUtils.clamp(this.zoom - Math.sign(e.deltaY) * 0.075, 0, 1);
-      this.material.uniforms.uZoom.value = this.zoom;
-      const minDistance = 1.30;
-      this.camera.position.z = 4.65 * Math.pow(minDistance / 4.65, this.zoom);
-      if (this.zoom > 0.78) this.loadDetailedBoundaries();
-      this.camera.updateProjectionMatrix();
+      this.targetZoom=THREE.MathUtils.clamp(this.targetZoom-Math.sign(e.deltaY)*0.075,0,1);
     },{passive:false});
   }
 
   setTarget(latitude:number,longitude:number) {
-    this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
+    this.targetRotation.x = THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
 
+  focusLocation(latitude:number,longitude:number,zoom=0.56) {
+    this.setTarget(latitude,longitude);
+    this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.98);
+  }
+
+  private updateZoom(delta:number) {
+    this.zoom=THREE.MathUtils.lerp(this.zoom,this.targetZoom,Math.min(1,delta*2.2));
+    this.material.uniforms.uZoom.value=this.zoom;
+    this.mapLayers.setZoom(this.zoom);
+    // Keep the globe spherical at every scale. Increase globe scale while moving
+    // the camera outward by the same factor, exponentially reducing altitude.
+    // This preserves a surface-facing camera and avoids flying through the globe.
+    const scale=Math.exp(this.zoom*6.0);
+    const altitude=3.37*Math.exp(-this.zoom*6.0);
+    this.globe.scale.setScalar(scale);
+    this.camera.position.set(0,0,scale*(1.28+altitude));
+  }
+  setRunning(value:boolean) { this.running=value; }
+  setReducedMotion(value:boolean) { this.reduced=value; }
   resetView() {
-    this.zoom = 0;
-    this.material.uniforms.uZoom.value = 0;
-    this.camera.position.z = 4.65;
-    this.camera.updateProjectionMatrix();
-    this.targetRotation.set(0, 0);
+    this.targetZoom=0;
+    this.targetRotation.set(0,0);
   }
-
-  setRunning(value: boolean) {
-    this.running = value;
-    if (value && this.frameTimeout !== undefined) {
-      window.clearTimeout(this.frameTimeout);
-      this.frameTimeout = undefined;
-      if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
-    }
+  async setLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean): Promise<void> {
+    this.mapLayers.setLayerVisible(id, visible);
   }
-
-  setReducedMotion(value: boolean) {
-    this.reduced = value || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (this.reduced && this.frameTimeout === undefined && !this.running) {
-      cancelAnimationFrame(this.frame);
-      this.frameTimeout = window.setTimeout(() => {
-        this.frameTimeout = undefined;
-        if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
-      }, 250);
-    } else if (!this.reduced && this.running && this.frameTimeout !== undefined) {
-      window.clearTimeout(this.frameTimeout);
-      this.frameTimeout = undefined;
-      if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
-    }
+  setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) {
+    this.mapLayers.setLayerVisible(id, visible);
   }
+  private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
-  private onVisibility = () => {
-    if (document.hidden) {
-      cancelAnimationFrame(this.frame);
-      if (this.frameTimeout !== undefined) window.clearTimeout(this.frameTimeout);
-      this.frameTimeout = undefined;
-    } else {
-      this.lastTime = 0;
-      this.animate(0);
-    }
-  };
-
-  private animate = (time: number) => {
-    if (document.hidden || this.disposed) return;
-    if (this.running && !this.reduced || this.dragging) {
-      this.frame = requestAnimationFrame(this.animate);
-    } else {
-      const delay = this.reduced ? 250 : 1000;
-      this.frameTimeout = window.setTimeout(() => {
-        this.frameTimeout = undefined;
-        if (!document.hidden && !this.disposed) this.frame = requestAnimationFrame(this.animate);
-      }, delay);
-    }
+  private animate = (time:number) => {
+    if (document.hidden) return;
+    this.frame=requestAnimationFrame(this.animate);
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
-    if (!this.reduced) {
-      if(this.running && !this.dragging && this.zoom < 0.25) this.globe.rotation.y += delta*0.028;
-      if(this.zoom < 0.72) {
-        this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
-        this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
-      }
+    this.updateZoom(delta);
+    // User-requested focus and drag targets must still work when the OS asks
+    // for reduced motion; only the decorative idle spin is suppressed.
+    if (!this.reduced && this.running && !this.dragging && this.zoom < 0.25) {
+      this.globe.rotation.y += delta*0.028;
+    }
+    if(!this.dragging) {
+      // Always complete a requested focus animation, including close-up searches.
+      // Use the shortest angular path across the +/-180 degree longitude seam.
+      const yawDelta = Math.atan2(Math.sin(this.targetRotation.x-this.globe.rotation.y), Math.cos(this.targetRotation.x-this.globe.rotation.y));
+      this.globe.rotation.y += yawDelta*Math.min(1,delta*1.35);
+      this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
     }
     this.renderer.render(this.scene,this.camera);
   };
 
   dispose() {
-    if (this.disposed) return;
     this.disposed = true;
-    cancelAnimationFrame(this.frame);
-    if (this.frameTimeout !== undefined) window.clearTimeout(this.frameTimeout);
-    this.frameTimeout = undefined;
-    this.observer.disconnect();
-    document.removeEventListener("visibilitychange", this.onVisibility);
-    this.vectorLayers.dispose();
-    this.elevationTexture?.dispose();
+    cancelAnimationFrame(this.frame); this.observer.disconnect();
+    document.removeEventListener("visibilitychange",this.onVisibility);
+    this.mapLayers.dispose();
     this.material.dispose();
-    this.boundaryMaterial.dispose();
-    this.graticuleMaterial.dispose();
-    this.globe.traverse(object => {
-      const renderable = object as THREE.Object3D & { geometry?: THREE.BufferGeometry };
-      renderable.geometry?.dispose();
-    });
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
+    (this.material.uniforms.uElevation.value as THREE.DataTexture).dispose();
+    this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
