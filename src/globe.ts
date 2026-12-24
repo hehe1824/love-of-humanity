@@ -354,7 +354,7 @@ export class GlobeView {
     const request=++this.regionalRequestId;
     this.regionalPendingId=request;
     this.regionalCheckPending=true;
-    void this.regionalDemLoader.loadForLocation(latitude,longitude).then(result=>{
+    void this.regionalDemLoader.loadForLocation(latitude,longitude,this.renderer.capabilities.maxTextureSize).then(result=>{
       if(!result)return;
       if(this.disposed||request!==this.regionalRequestId){result.texture.dispose();return;}
       const currentLatitude=THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(this.targetRotation.y),-90,90);
