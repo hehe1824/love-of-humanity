@@ -6,11 +6,11 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 
 ## Subject priorities
 
-Content is now being expanded across literature and geography. Literature cards use short excerpts and clearly classified place relationships. Geography cards explain spatial patterns and physical or human processes, and should resolve to map geometry when a meaningful real-world feature exists. Keep each card concise enough for a desktop knowledge moment while preserving causal explanation.
+Content is being expanded across literature, geography and history. Literature cards use short excerpts and clearly classified place relationships. Geography cards explain spatial patterns and physical or human processes. History cards connect chronology, causation, institutions, social change and historical geography, and should resolve to map geometry when a meaningful real-world location or route exists. Keep each card concise enough for a desktop knowledge moment while preserving causal explanation.
 
 1. World literature across languages and eras: Chinese and translated literature, poetry, novels, drama, essays, letters, diaries, travel writing, and other literary forms. Do not restrict quotations to poetry or to Chinese-language works. Preserve the original language where useful and provide a concise, clearly identified translation when needed.
 2. Geography: landforms and tectonics; atmospheric circulation and climate; rivers, watersheds and ocean currents; ecosystems and environmental change; population, cities, resources and regional development. Explain processes and spatial relationships rather than offering isolated place trivia.
-3. History: events, people, routes, battle regions, capitals, and changes in political geography.
+3. History: Chinese and world history across ancient, medieval, early-modern and modern periods; events, people, institutions, routes, battle regions, capitals, trade networks, revolutions, industrialization and changes in political geography.
 4. Other Shanghai high-school subjects can be expanded after these priorities have adequate coverage.
 
 ## Required content fields
@@ -41,6 +41,17 @@ Content is now being expanded across literature and geography. Literature cards 
 - Distinguish the author's writing location from the place depicted in the work.
 - Mark traditional identifications and disputed sites as such; do not present them as proven exact locations. For translated works, retain the original wording and identify the translation/source when known; avoid silently presenting a modern translation as the author's original text.
 - Render Point/MultiPoint markers, LineString/MultiLineString routes, and Polygon/MultiPolygon regions directly on the globe; do not reduce a route or region to a point marker.
+
+## History content rules
+
+- Build balanced Chinese and world-history coverage; do not let a single dynasty, country, revolution or war dominate the collection.
+- Each record should connect chronology with historical context and explain causes, processes and consequences. Avoid reducing complex change to a single cause or a single heroic individual.
+- Distinguish long-term structural conditions, immediate triggers and later consequences. For wars and revolutions, do not equate a triggering event with the full cause.
+- Treat routes and networks as changing systems. Silk Road branches, canal alignments, maritime voyages and military movements varied by period and actor; schematic lines must be labelled as approximate.
+- Map events to defensible sites or regions. A city marker is a navigation anchor, not a claim that the whole event occurred at one point.
+- Preserve historical names alongside modern place names where useful (for example, Petrograd / Saint Petersburg); avoid projecting modern borders and administrative units backward without explanation.
+- Include exclusions and limitations where they materially change interpretation (for example, the restricted citizenship of ancient Athens, or the multiple routes of the Long March).
+- SourceNotes should identify museums, archives, heritage institutions or scholarly references used for verification. Curriculum alignment remains provisional until checked against the current Shanghai course standards and textbook edition.
 
 ## Geospatial rules
 
