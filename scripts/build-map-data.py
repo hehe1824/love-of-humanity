@@ -23,7 +23,48 @@ SOURCES = {
     "railways": ["ne_10m_railroads.geojson"],
     "settlements": ["ne_10m_populated_places_simple.geojson"],
 }
+
 MAJOR_ROADS = {"Major Highway", "Secondary Highway", "Road", "Beltway", "Major Road"}
+
+def simplify_line(points: list, tolerance: float) -> list:
+    """Iterative Douglas-Peucker simplification in lon/lat degrees."""
+    if len(points) <= 2:
+        return points
+    keep = {0, len(points) - 1}
+    stack = [(0, len(points) - 1)]
+    tolerance_sq = tolerance * tolerance
+    while stack:
+        first, last = stack.pop()
+        ax, ay = points[first][0], points[first][1]
+        bx, by = points[last][0], points[last][1]
+        dx, dy = bx - ax, by - ay
+        denom = dx * dx + dy * dy
+        best_index, best_distance = None, tolerance_sq
+        for index in range(first + 1, last):
+            px, py = points[index][0], points[index][1]
+            if denom:
+                t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
+                qx, qy = ax + t * dx, ay + t * dy
+            else:
+                qx, qy = ax, ay
+            distance = (px - qx) ** 2 + (py - qy) ** 2
+            if distance > best_distance:
+                best_index, best_distance = index, distance
+        if best_index is not None:
+            keep.add(best_index)
+            stack.extend(((first, best_index), (best_index, last)))
+    return [points[index] for index in sorted(keep)]
+
+def simplify_geometry(geometry: dict, tolerance: float) -> None:
+    kind = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+    if kind == "LineString" and coordinates:
+        geometry["coordinates"] = simplify_line(coordinates, tolerance)
+    elif kind == "MultiLineString" and coordinates:
+        geometry["coordinates"] = [simplify_line(line, tolerance) for line in coordinates]
+    elif kind == "GeometryCollection":
+        for child in geometry.get("geometries", []):
+            simplify_geometry(child, tolerance)
 def fetch(name: str) -> dict:
     request = urllib.request.Request(BASE + name, headers={"User-Agent": "LoveOfHumanity-MapData/1.0"})
     with urllib.request.urlopen(request, timeout=90) as response:
@@ -51,7 +92,17 @@ def main() -> None:
                 raise ValueError(f"Invalid GeoJSON source: {filename}")
             incoming = data["features"]
             if layer == "roads":
-                incoming = [f for f in incoming if str((f.get("properties") or {}).get("type", "")) in MAJOR_ROADS]
+                def road_type(feature):
+                    props = feature.get("properties") or {}
+                    return next((str(v) for k, v in props.items() if k.lower() == "type"), "")
+                incoming = [f for f in incoming if road_type(f) in MAJOR_ROADS]
+                for feature in incoming:
+                    if feature.get("geometry"):
+                        simplify_geometry(feature["geometry"], 0.025)
+            elif layer == "railways":
+                for feature in incoming:
+                    if feature.get("geometry"):
+                        simplify_geometry(feature["geometry"], 0.015)
             features.extend(incoming)
             manifest["layers"].setdefault(layer, []).append({
                 "file": filename,
