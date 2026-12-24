@@ -319,10 +319,7 @@ mod win {
         verified && fs::remove_file(journal).is_ok()
     }
 
-    fn view_metadata(
-        view: &IFolderView,
-        hwnd: HWND,
-    ) -> Result<ViewMetadata, String> {
+    fn view_metadata(view: &IFolderView, hwnd: HWND) -> Result<ViewMetadata, String> {
         unsafe {
             let view2: IFolderView2 = view
                 .cast()
