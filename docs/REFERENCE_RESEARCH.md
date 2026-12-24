@@ -78,3 +78,35 @@ Adoption decision: borrow the tile-pyramid, cache, and level-of-detail design ra
 ## Current implementation boundary
 
 The repository now includes an initial Tauri wallpaper-layer integration and occlusion-aware rendering control. The current shader still uses procedural terrain noise; it is a visual prototype, not a geographic dataset renderer. An optional ETOPO height-texture preparation path and generated Natural Earth vector layers now exist. Multiresolution terrain/LOD, land polygons, cartographic validation, Explorer recovery, mixed-DPI/multi-monitor verification, and Windows runtime acceptance remain open work.
+
+## Updated map product priority: offline satellite imagery first
+
+Product decision (2026-12-24): **global offline satellite imagery is the primary map requirement; 3D terrain/buildings are optional enhancements.** The map must remain useful with networking disabled. Do not make photogrammetric 3D Tiles, Google services, or a live tile endpoint a prerequisite for map rendering.
+
+### Imagery source findings
+
+- **EOX Cloudless Sentinel-2 global mosaic:** nominal 10 m imagery over global land, annual updates. Its published 2025 viewing-ready global package is approximately 856 GB as MapCache SQLite or 1,018 GB as GeoPackage (EPSG:3857); EPSG:4326 packages are approximately 559/633 GB. The product is commercial and attribution/restricted-use licensed, so do not bundle or redistribute it until the exact license and delivery terms are cleared. This is a realistic quality/size benchmark, not an assumed free dependency. See https://cloudless.eox.at/documentation/faq and https://collections.eurodatacube.com/eoxcloudless-s2-global-mosaic-10/.
+- **ESA/Copernicus Sentinel-2 annual cloudless composites:** ESA documents 10 m RGB/NIR cloudless annual composites for 2020 and 2021 as COGs. They are suitable candidates for a reproducible open-data pipeline, but verify the exact imagery product's license, attribution, coverage, and current access terms before packaging. Do not confuse these RGB composites with ESA WorldCover land-classification maps. See https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html and https://esa-worldcover.org/en/data-access.
+- **ESA WorldCover:** 10 m land-cover classification, not a natural-color satellite basemap. It may be used as an optional thematic layer, never as a substitute for satellite imagery.
+- **MapTiler Satellite offline offering:** advertises global downloadable satellite imagery at around 500 GB in WebP (or around 1 TB TIFF). Treat it as a commercial candidate requiring license review, not a free/open asset. See https://www.maptiler.com/news/2022/01/free-access-to-10m-global-satellite-map/.
+- **Sub-meter aerial/photogrammetric coverage:** cannot be assumed globally available as a free, redistributable offline dataset. Do not promise Google Earth-level building imagery worldwide.
+
+### Implementation requirements
+
+1. Separate raster imagery from terrain and 3D building rendering. Satellite imagery must render correctly on the spherical globe even when terrain/building layers are disabled.
+2. Use a multi-resolution raster tile pyramid with parent-tile fallback, progressive refinement, prefetch around the camera, bounded memory/disk cache, and a manifest recording source, version/date, CRS, zoom range, bounds, attribution, license, byte size, and checksums.
+3. Ship a genuinely useful coarse global offline image layer in the base installation. Offer higher-resolution offline regional packs; a user may choose to download a much larger global 10 m package separately if licensing and storage permit.
+4. No runtime dependency on public XYZ/WMTS URLs. Network access may only be used by an explicit pack download/update workflow; installed packs must continue working offline.
+5. Do not upscale a 10 m source and label it as higher-resolution imagery. At zoom levels beyond the source's actual ground sampling distance, clearly preserve the last valid tile or show a transparent/no-data state with an honest scale indication; never invent detail.
+6. 3D terrain can be layered over the same imagery using local elevation tiles. 3D buildings are a later optional layer, with OSM height-based extrusions as a lower-detail fallback where permitted data is available. Neither may block or degrade the primary 2D-on-globe satellite map.
+7. Validate actual packaged builds with networking disabled, including globe-to-local zoom, tile boundary continuity, missing-tile fallback, cold start, memory limits, and attribution visibility.
+
+### Revised acceptance order
+
+P0: offline global imagery baseline, true spherical camera zoom, multiresolution tile loading, local tile serving, robust fallback and attribution.
+P1: optional local elevation relief and hillshade.
+P2: optional building footprints/height extrusion and selected high-detail 3D datasets.
+P3: contour lines and other cartographic decoration.
+
+This replaces any earlier interpretation that Google Earth-style photogrammetric 3D is the core deliverable.
+
