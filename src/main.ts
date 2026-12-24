@@ -31,6 +31,8 @@ function showKnowledge() {
     globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
   } else if (item.location) {
     globe.setTarget(item.location.latitude,item.location.longitude);
+  } else {
+    globe.setTarget(0,0);
   }
 
   byId("card-subject").textContent=item.subject;
@@ -40,7 +42,7 @@ function showKnowledge() {
   byId("scene-title").textContent=mapResult?.label ?? item.location?.label ?? "A concept without a fixed location";
   byId("scene-subtitle").textContent=[
     ...item.tags,
-    ...(mapResult ? [`Map search · ${mapResult.features.length} feature(s)`] : [])
+    ...(mapResult ? [`Map index · ${mapResult.features.length} matched feature(s)`] : [])
   ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
   const card=byId("knowledge-card");
