@@ -87,7 +87,7 @@ def record_search_initials(record: dict) -> set[str]:
         initials.add(normalized[0])
         # Index each word start as well as the full name, so users can search
         # "York" inside "New York" without downloading the entire gazetteer.
-        initials.update(token[0] for token in re.split(r"[^\\w]+", normalized) if token)
+        initials.update(token[0] for token in re.split(r"[^\w]+", normalized) if token)
     return initials
 
 
@@ -228,7 +228,7 @@ def main() -> None:
     }
     manifest_path = OUTPUT_DIR / "manifest.json"
     manifest_temp = manifest_path.with_suffix(".json.part")
-    manifest_temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    manifest_temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     manifest_temp.replace(manifest_path)
     print(f"GeoNames index: {len(records):,} places across {SHARD_COUNT} lazy shards")
 
