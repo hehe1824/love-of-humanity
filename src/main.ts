@@ -13,7 +13,7 @@ import type { MapLayerId } from "./map-layers";
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
-interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; }
+interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; aliases:string[]; kind:"city"|"attraction"; }
 let searchablePlaces:SearchPlace[]=[];
 const placeInput=byId<HTMLInputElement>("place-query");
 const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
@@ -28,21 +28,46 @@ function readProperty(properties:Record<string,unknown>,...keys:string[]):string
 }
 
 async function loadPlaceIndex() {
+  const loadJson=async(path:string)=>{
+    const response=await fetch(path);
+    if(!response.ok)throw new Error(`Index unavailable: ${response.status} ${path}`);
+    return response.json();
+  };
   try {
-    const response=await fetch("/data/map/layers/settlements.geojson");
-    if(!response.ok)throw new Error(`Place index unavailable: ${response.status}`);
-    const data=await response.json() as {features?:Array<{geometry?:{type?:string;coordinates?:number[]}|null;properties?:Record<string,unknown>}>};
-    searchablePlaces=(data.features??[]).flatMap(feature=>{
-      if(feature.geometry?.type!=="Point"||!feature.geometry.coordinates)return [];
-      const [longitude,latitude]=feature.geometry.coordinates;
-      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return [];
-      const props=feature.properties??{};
-      const name=readProperty(props,"name_en","name","nameascii","NAME");
-      if(!name)return [];
-      const country=readProperty(props,"adm0name","sov0name","admin","country");
-      return [{name,country,latitude,longitude,label:country?`${name} — ${country}`:name}];
-    });
-    placeSearchStatus.textContent=`${searchablePlaces.length.toLocaleString()} offline places`;
+    const [settlementResult,attractionResult]=await Promise.allSettled([
+      loadJson("/data/map/layers/settlements.geojson"),
+      loadJson("/data/map/attractions.json")
+    ]);
+    const places:SearchPlace[]=[];
+    if(settlementResult.status==="fulfilled"){
+      const data=settlementResult.value as {features?:Array<{geometry?:{type?:string;coordinates?:number[]}|null;properties?:Record<string,unknown>}>};
+      for(const feature of data.features??[]){
+        if(feature.geometry?.type!=="Point"||!feature.geometry.coordinates)continue;
+        const [longitude,latitude]=feature.geometry.coordinates;
+        if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)continue;
+        const props=feature.properties??{};
+        const name=readProperty(props,"name_en","name","nameascii","NAME");
+        if(!name)continue;
+        const country=readProperty(props,"adm0name","sov0name","admin","country");
+        places.push({name,country,latitude,longitude,label:country?`${name} — ${country}`:name,aliases:[],kind:"city"});
+      }
+    }
+    if(attractionResult.status==="fulfilled"){
+      const data=attractionResult.value as {features?:Array<{name?:unknown;name_en?:unknown;aliases?:unknown;country?:unknown;country_en?:unknown;latitude?:unknown;longitude?:unknown}>};
+      for(const item of data.features??[]){
+        const name=typeof item.name==="string"?item.name.trim():"";
+        const latitude=Number(item.latitude),longitude=Number(item.longitude);
+        if(!name||!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)continue;
+        const english=typeof item.name_en==="string"?item.name_en.trim():"";
+        const country=typeof item.country==="string"?item.country:typeof item.country_en==="string"?item.country_en:"";
+        const aliases=Array.isArray(item.aliases)?item.aliases.filter((value):value is string=>typeof value==="string"&&value.trim().length>0):[];
+        places.push({name:english||name,country,latitude,longitude,label:`景点 · ${name}${country?` — ${country}`:""}`,aliases:[name,...(english?[english]:[]),...aliases],kind:"attraction"});
+      }
+    }
+    searchablePlaces=places;
+    const attractionCount=places.filter(place=>place.kind==="attraction").length;
+    placeSearchStatus.textContent=`离线索引：${places.length.toLocaleString()} 个地点（含 ${attractionCount} 个景点）`;
+    if(settlementResult.status==="rejected"&&attractionResult.status==="rejected")throw settlementResult.reason;
   } catch(error) {
     placeSearchStatus.textContent="离线地点索引暂不可用";
     console.warn("Place search index failed to load",error);
@@ -53,7 +78,11 @@ function updatePlaceSuggestions() {
   const query=placeInput.value.trim().toLocaleLowerCase();
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
-  const matches=searchablePlaces.filter(place=>place.label.toLocaleLowerCase().includes(query)||place.name.toLocaleLowerCase().includes(query)).slice(0,24);
+  const matches=searchablePlaces.filter(place=>
+    place.label.toLocaleLowerCase().includes(query)||
+    place.name.toLocaleLowerCase().includes(query)||
+    place.aliases.some(alias=>alias.toLocaleLowerCase().includes(query))
+  ).slice(0,24);
   for(const place of matches){
     const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
   }
@@ -63,22 +92,26 @@ function updatePlaceSuggestions() {
 function focusSearchedPlace() {
   const query=placeInput.value.trim().toLocaleLowerCase();
   if(!query)return;
-  const exactLabel=searchablePlaces.filter(item=>item.label.toLocaleLowerCase()===query);
-  const exactName=searchablePlaces.filter(item=>item.name.toLocaleLowerCase()===query);
-  const prefix=searchablePlaces.filter(item=>item.name.toLocaleLowerCase().startsWith(query));
-  const partial=searchablePlaces.filter(item=>item.label.toLocaleLowerCase().includes(query));
+  const matches=(predicate:(place:SearchPlace)=>boolean)=>searchablePlaces.filter(predicate);
+  const exactLabel=matches(item=>item.label.toLocaleLowerCase()===query);
+  const exactName=matches(item=>item.name.toLocaleLowerCase()===query||item.aliases.some(alias=>alias.toLocaleLowerCase()===query));
+  const prefix=matches(item=>item.name.toLocaleLowerCase().startsWith(query)||item.aliases.some(alias=>alias.toLocaleLowerCase().startsWith(query)));
+  const partial=matches(item=>item.label.toLocaleLowerCase().includes(query)||item.aliases.some(alias=>alias.toLocaleLowerCase().includes(query)));
   const candidates=exactLabel.length?exactLabel:exactName.length?exactName:prefix.length?prefix:partial;
-  if(!candidates.length){placeSearchStatus.textContent="没有找到该地点，请尝试英文地名";return;}
-  if(candidates.length>1){
+  if(!candidates.length){placeSearchStatus.textContent="没有找到该地点；可尝试中文名、英文名或别名";return;}
+  const unique=candidates.filter((place,index,array)=>array.findIndex(other=>
+    Math.abs(other.latitude-place.latitude)<0.00001&&Math.abs(other.longitude-place.longitude)<0.00001
+  )===index);
+  if(unique.length>1){
     updatePlaceSuggestions();
-    placeSearchStatus.textContent=`找到 ${candidates.length} 个同名或相似地点，请从建议中选择国家`;
+    placeSearchStatus.textContent=`找到 ${unique.length} 个同名或相似地点，请从建议中选择`;
     return;
   }
-  const place=candidates[0];
+  const place=unique[0];
   placeInput.value=place.label;
   globe.focusLocation(place.latitude,place.longitude,0.56);
   userActiveUntil=Date.now()+45_000;
-  byId("scene-title").textContent=place.name;
+  byId("scene-title").textContent=place.kind==="attraction"?place.aliases[0]||place.name:place.name;
   byId("scene-subtitle").textContent=place.country||"Selected location";
   byId("status").textContent=`定位到 ${place.label}`;
   placeSearchStatus.textContent="正在转动地球并放大…";
