@@ -111,6 +111,7 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
   }
   return 0;
 
+}
 function labelText(props:Record<string,string|number|boolean|null>|undefined):string {
   const raw=props?.name_en??props?.name??props?.nameascii??props?.NAME;
   return typeof raw==="string"?raw.trim():"";
