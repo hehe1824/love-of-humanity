@@ -16,9 +16,13 @@ jobs:
         with:
           python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
+      - name: Install geospatial data tools
+        run: python -m pip install numpy netCDF4
       - name: Build offline global map layers
         run: python scripts/build-map-data.py
-      - name: Validate offline map layers
+      - name: Build real global DEM
+        run: python scripts/build-dem.py
+      - name: Validate offline map package
         run: python scripts/validate-map-data.py
       - name: Install frontend dependencies
         run: npm install
