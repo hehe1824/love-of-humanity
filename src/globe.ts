@@ -90,7 +90,7 @@ export class GlobeView {
       vec3 direction = normalize(position);
       float latitude = asin(clamp(direction.y, -1.0, 1.0));
       float longitude = atan(direction.x, direction.z);
-      vec3 mapPosition = vec3((longitude / 6.28318530718 - 0.25) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
+      vec3 mapPosition = vec3((mod(longitude / 6.28318530718 + 1.25, 1.0) - 0.5) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
       vec3 p = mix(position, mapPosition, uMapBlend);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }
@@ -107,7 +107,7 @@ export class GlobeView {
       vec3 direction = normalize(position);
       float latitude = asin(clamp(direction.y, -1.0, 1.0));
       float longitude = atan(direction.x, direction.z);
-      vec3 mapPosition = vec3((longitude / 6.28318530718 - 0.25) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
+      vec3 mapPosition = vec3((mod(longitude / 6.28318530718 + 1.25, 1.0) - 0.5) * 4.9, -latitude / 3.14159265359 * 2.45, 0.0);
       vec3 p = mix(position, mapPosition, uMapBlend);
       vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
       gl_Position = projectionMatrix * mvPosition;
