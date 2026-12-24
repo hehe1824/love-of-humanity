@@ -14,7 +14,6 @@ import json
 import os
 import urllib.request
 import zipfile
-from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +32,7 @@ FEATURES = {
     "H.ISL", "H.ISLS", "H.CAPE", "H.FJD", "H.FJDS", "H.GULF",
     "H.RF", "H.RFS", "H.SEA", "H.OCN",
     "L.PRK", "L.RES", "L.RESP", "L.RSV", "L.LCTY",
-    "S.MUS", "S.MNMT", "S.CSTL", "S.CH", "S.CHurch",
+    "S.MUS", "S.MNMT", "S.CSTL", "S.CH",
     "S.AIRP", "S.HBR", "S.BDG", "S.TOWR", "S.LTHSE",
 }
 LANGS = {"zh", "zh-CN", "zh-TW", "en"}
@@ -100,12 +99,8 @@ def main() -> None:
                 if not name:
                     continue
                 aliases = []
-                for candidate in (ascii_name, *cols[3].split(",")):
-                    candidate = candidate.strip()
-                    if candidate and candidate.casefold() != name.casefold() and candidate not in aliases:
-                        aliases.append(candidate)
-                    if len(aliases) >= MAX_ALIASES:
-                        break
+                if ascii_name and ascii_name.casefold() != name.casefold():
+                    aliases.append(ascii_name)
                 records[geoid] = {
                     "id": geoid, "n": name, "a": aliases,
                     "c": countries.get(cols[8], cols[8]) if cols[8] else "",
@@ -133,11 +128,20 @@ def main() -> None:
                 if not record:
                     continue
                 alias = cols[3].strip()
-                if not alias or alias == record["n"] or alias in record["a"]:
+                if not alias or alias.casefold() == record["n"].casefold():
                     continue
                 current = record["a"]
-                if len(current) < MAX_ALIASES:
-                    current.append(alias)
+                if alias.casefold() in {value.casefold() for value in current}:
+                    continue
+                # Prefer preferred/short names, then stable lexical input order.
+                preferred = len(cols) > 4 and cols[4] == "1"
+                short = len(cols) > 5 and cols[5] == "1"
+                limit = MAX_ALIASES
+                if len(current) < limit:
+                    if preferred or short:
+                        current.insert(0, alias)
+                    else:
+                        current.append(alias)
                 if line_no % 5000000 == 0:
                     print(f"Scanned {line_no:,} alternate names")
 
@@ -160,7 +164,12 @@ def main() -> None:
                     zipped.write(b",")
                 zipped.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
                 first = False
-            zipped.write(b"]}".encode("utf-8"))
+            zipped.write(b"]}")
+    # Verify the completed gzip/JSON stream before replacing a previous good index.
+    with gzip.open(temp, "rt", encoding="utf-8") as check:
+        parsed = json.load(check)
+    if len(parsed.get("features", [])) != len(records):
+        raise RuntimeError("GeoNames output record count does not match generated metadata")
     temp.replace(OUTPUT)
     print(f"GeoNames index: {len(records):,} places; {OUTPUT.stat().st_size / 1024 / 1024:.1f} MiB gzip")
 
