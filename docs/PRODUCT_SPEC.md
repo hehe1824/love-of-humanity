@@ -12,13 +12,14 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - Avoid pink/peach as dominant globe colors, strong navy oceans, clouds, satellite textures, neon, HUD framing, dense labels, and excessive UI chrome.
 - Typography is editorial, restrained, and hierarchical. Folia is a reference for typography and motion only, not for copying its brand identity.
 
-## Globe and map transition
-- The globe remains the primary desktop visual and rotates slowly while idle.
-- Zoom is not merely camera magnification: it must transition continuously from a spherical surface to a flat, stylized map.
-- The map uses the same blue-white relief, contour, and typography system as the globe.
-- At closer scales, reveal finer relief and contour detail, then low-contrast administrative boundaries by scale (province clearer, city/county subtler).
-- Topic coordinates orient the globe/map approximately; the product does not claim building-level or survey-grade precision.
-- On completion, reverse the transition, remove all labels and annotations, and return to the clean rotating globe with no persistent trail or marker.
+## Spherical navigation and scale-dependent detail
+- The globe remains spherical at every zoom level. Do not morph it into a plane or switch to a flat projection; zooming closer is the map interaction.
+- Use exponential globe/camera scaling so the camera approaches the surface without passing through it. Dragging and focus navigation remain available at close zoom.
+- The compact global NOAA ETOPO 2022 5-arc-minute DEM is the fallback relief source. Optional 1-arc-minute regional packs are loaded into a bounded GPU texture at close zoom when installed; no regional pack is bundled by default, and real GPU/edge testing remains an acceptance gate.
+- Oceans, lakes, and major river centerlines share one blue water visibility layer. Coastlines are a separate vector stroke. Small waterways are deliberately omitted from the global base.
+- Reveal denser vector context only as zoom increases. The current implementation loads dense global overlays by zoom threshold; geographic vector tiling remains future work.
+- Topic coordinates orient the spherical globe approximately; the product does not claim building-level, survey-grade, or turn-by-turn precision.
+- When a knowledge moment ends, remove all labels and annotations and restore the clean globe state without a persistent trail or marker.
 
 ## Knowledge moments
 - Knowledge covers Shanghai high-school subjects, not geography alone.
@@ -30,7 +31,8 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - The everyday application is managed from the Windows notification-area/system-tray icon.
 - The visual globe surface can be shown or hidden independently of the process; closing a settings surface must not terminate the background process.
 - Tray actions should include show/hide, pause/resume, next knowledge, settings, immersive mode, and exit.
-- Do not replace Explorer or alter native file operations. The globe's exclusion zone for desktop icons is a separate Windows-shell integration task and must be implemented/tested without breaking drag/drop, context menus, or file operations.
+- Preferences persist across restarts: automatic knowledge enablement, interval, presentation duration, reduced-motion preference, unified map-layer visibility, launch-at-sign-in, and optional desktop icon exclusion.
+- Do not replace Explorer or alter native file operations. The globe's exclusion zone is a separate opt-in Windows-shell integration implemented with a transactional icon-position journal. It remains unaccepted until tests prove that drag/drop, context menus, file operations, Explorer recovery and layout persistence remain safe.
 - Defer automatic knowledge during full-screen presentations/video and during active user interaction.
 - Normal desktop mode remains quiet; immersive mode is optional and explicit.
 
@@ -41,4 +43,4 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - Rust is not assumed to make GPU rendering faster by itself; shader design, data layout, draw calls, and workload determine performance.
 
 ## Current prototype status
-The current Three.js prototype demonstrates a procedural relief globe, a blue-white contour wallpaper, basic topic scheduling, and a first-pass sphere-to-flat-mesh morph. It is not yet a production map: real coastlines, elevation datasets, administrative boundaries, robust map projection/camera framing, Windows tray lifecycle, desktop icon exclusion, full-screen detection, configuration UI, and curriculum verification remain to be implemented and tested.
+The current Three.js prototype demonstrates a spherical blue-white relief globe, NOAA ETOPO 2022 global 5-arc-minute elevation loading with a neutral no-data fallback, optional close-zoom 1-arc-minute regional DEM texture loading, a unified ocean/lake/major-river water layer, separate coastline vectors, zoom-triggered global overlays, and a sharded offline GeoNames search index. The Tauri shell includes tray controls, wallpaper-layer attachment, persistent settings, scheduling, and an opt-in Windows Shell icon-exclusion transaction. This is not yet a production map or release-certified desktop app: no regional pack is bundled by default, geographic vector tiles and regional pack management are incomplete, and Windows multi-monitor/mixed-DPI behavior, Explorer recovery, file operations, GPU seams and curriculum/source verification remain acceptance gates.
