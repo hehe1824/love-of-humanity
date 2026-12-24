@@ -1,55 +1,82 @@
-# Geographic data, terrain and map engine
+# Geographic data, terrain and offline search
 
-## Data sources and licenses
+## Product data decision
 
-### Measured global elevation and bathymetry
+Love of Humanity is a lightweight offline relief globe, not an offline satellite-imagery archive or a GIS workstation. The base installation uses a compact global elevation model and generalized vector context. Do not bundle a global 10 m satellite mosaic, full-resolution global OSM, or multi-gigabyte hydrography grids.
 
-- Dataset: NOAA NCEI ETOPO 2022, 60 arc-second global ice-surface elevation.
-- Official GeoTIFF: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif
+The globe remains spherical at every zoom level. Zoom is implemented by camera/globe scaling; there is no sphere-to-flat projection morph in the product interaction.
+
+## Measured global elevation and bathymetry
+
+- Dataset: NOAA NCEI ETOPO 2022 global relief model, 60-arc-second NetCDF source.
+- Source and metadata: https://www.ncei.noaa.gov/products/etopo-global-relief-model
 - DOI: https://doi.org/10.25921/fd45-gt74
-- Coverage: global longitude/latitude grid; land elevation and ocean bathymetry.
-- Vertical reference: EGM2008.
-- Usage: free for private, academic and commercial use; not for navigation. Cite NOAA NCEI.
-- Official guide: https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/docs/1.2%20ETOPO%202022%20User%20Guide.pdf
+- Coverage: global land elevation and ocean bathymetry.
+- The build script averages each 5 × 5 block of source samples into a 5-arc-minute global base.
+- Runtime file: `public/data/earth-dem-5min.u16`.
+- Dimensions: 4320 × 2160, little-endian uint16, 18,662,400 bytes (about 17.8 MiB).
+- Decode: `sample / 65535 * 20000 - 11000` metres.
+- The shader derives relief normals from neighboring height samples and creates restrained contour bands from the same height source.
+- This is a compact global overview, not a high-zoom or survey-grade DEM.
 
-The build-time preparation script resamples the 60-arc-second source to a 4096×2048 RG UInt16 raw texture (32 MiB). The red channel encodes -11,000 m to +9,000 m; the green channel preserves a valid-data mask. The output is a visualization texture, not an analytical DEM. The source GeoTIFF is approximately 444 MB and is not checked into Git. Run `tools/prepare-etopo-heightmap.ps1` on a machine with GDAL to create the runtime asset at `public/terrain/etopo-height-u16.bin`. The Windows CI pipeline generates this texture before Vite/Tauri packaging and now verifies that the exact-sized binary and metadata are present in `dist/`; missing or truncated data fails CI before installer creation. Local builds must run the preparation script before `npm run build` to include measured elevation. If the texture cannot load at runtime, the globe deliberately uses a neutral surface with no contour lines; procedural noise is never represented as real terrain.
+The build-time source is downloaded by `scripts/build-dem.py`; the generated global texture is included in the Windows package. The validator checks its dimensions, exact byte count, and SHA-256 metadata. Retain NOAA attribution and verify the current product terms before redistribution.
 
-### Global vector topology
+If the measured texture cannot load, the renderer retains its clearly identified procedural fallback. Do not describe procedural fallback noise as measured elevation.
 
-- Package: `world-atlas@2.0.2`, derived from Natural Earth.
-- Low/medium detail: `countries-50m.json` for the normal globe.
-- High detail: `countries-10m.json` loaded lazily after close zoom.
-- Topology: country polygon mesh boundaries; source coordinates are geographic longitude/latitude.
-- Natural Earth data is public domain; world-atlas package is ISC.
-- Natural Earth downloads: https://www.naturalearthdata.com/downloads/
+## Optional regional elevation packs
 
-Natural Earth 1:10m also provides coastlines, land polygons, lakes, rivers, admin-0 boundaries, admin-1 states/provinces and populated places. The build-time `tools/prepare-natural-earth-layers.py` pipeline downloads and packages 1:10m coastline, admin-0 boundaries, admin-1 boundaries, rivers, lakes and populated places as gzip GeoJSON under `public/geodata/`. The app decompresses these local assets and renders them as projection-aware Three.js layers. The 1:10m data is generated into the public asset directory during the Windows CI build and is therefore included in that build when preparation succeeds; it is not checked into Git. The 1:10m data is not a cadastral or survey-grade product. 10m administrative data contains de facto boundary representations and may include disputed or worldview-dependent lines; the app must expose provenance and must not label contested borders as universally agreed.
+- Builder: `scripts/build-dem-regions.py`.
+- Source: the same NOAA ETOPO 2022 60-arc-second grid.
+- Resolution: 1 arc-minute source samples.
+- Tile size: up to 256 × 256 samples with a one-sample shared border.
+- Encoding: little-endian uint16 over -11,000 m to +9,000 m.
+- Manifest records source bounds, sample bounds, dimensions, tile offsets, byte lengths and SHA-256 checksums.
+- Region bounds are explicit; antimeridian-crossing regions must be split.
 
-Useful official data catalogues:
-- 10m physical vectors: https://www.naturalearthdata.com/downloads/10m-physical-vectors/
-- 10m cultural vectors: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/
-- Coastline details: https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/
-- Admin-1 states/provinces: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/
+These packs currently have a builder, manifest format and synthetic regression tests. They are **not yet streamed into the GPU renderer**. The application still samples only the global 5-arc-minute texture. Do not claim runtime regional LOD until tile selection, loading, texture upload, parent fallback and seam handling are implemented and tested.
 
-### Projection engine
+## Global vector context
 
-`src/map-engine.ts` centralizes forward/inverse projection, hit testing, geodesic distance, great-circle interpolation and graticule generation. Supported flat projections:
-- Natural Earth 1: general-purpose global world map.
-- Equal Earth: equal-area thematic map.
-- Equirectangular: direct longitude/latitude reference.
-- Mercator: conformal cylindrical view; latitude is clamped near the poles.
+Source: Natural Earth Vector v5.1.2, public-domain geographic data. Preparation script: `scripts/build-map-data.py`.
 
-The globe's sphere vertices and country boundary vertices currently carry projected map coordinates for an experimental flat-map morph. This is a prototype and is not the intended close-zoom interaction. The target interaction is a Google Earth-style continuous camera approach over a spherical globe: high magnification remains three-dimensional, centered on the selected geographic location, with progressively more detailed terrain and vector data. It must not flatten the globe into a 2D projection during zoom.
+Generated layers under `public/data/map/layers/`:
+
+- `water.geojson`: lake polygons and major river centerlines in one blue water layer. Small waterways are intentionally omitted from the global base.
+- `coastlines.geojson`: separate coastline linework.
+- `boundaries.geojson`: generalized administrative boundaries.
+- `roads.geojson`: selected major road classes only.
+- `railways.geojson`: generalized railway context.
+- `settlements.geojson`: populated-place points for map context.
+
+Ocean color is derived from the measured bathymetry in the globe shader. The same water-layer toggle controls ocean fill, lake polygons and major river centerlines; coastlines remain a separate layer. Natural Earth is generalized and is not a street-navigation, cadastral or survey-grade dataset.
+
+The renderer fetches dense global vector layers only when their zoom threshold is reached and the layer is enabled. This is zoom-triggered global-file loading, not yet geographic viewport tiling.
+
+## Offline place search
+
+Source: GeoNames, https://www.geonames.org/, licensed under CC BY 4.0 with attribution.
+
+- The build process filters and enriches the source data with selected multilingual aliases.
+- The generated gazetteer is partitioned into 256 deterministic gzip shards using a stable initial/token hash.
+- Search loads only the shard corresponding to the query's first character/token and retains at most eight shards in an LRU cache.
+- The app does not request a remote geocoding service at runtime.
+- The build manifest records source count, shard count, compressed byte totals and per-shard checksums; CI validates shard routing and record integrity.
+
+The exact packaged index size must be reported by CI and reviewed against the lightweight offline-data budget.
 
 ## Runtime and offline policy
 
-No map tile server is required at runtime. The Windows CI installer must contain the generated Natural Earth vector layers and NOAA-derived height texture. If elevation data is unavailable at runtime, contour rendering is disabled rather than falling back to synthetic terrain.
+- No public tile server, online geocoder or satellite imagery service is required at runtime.
+- Generated DEM, vector and GeoNames assets are local package resources.
+- CI validates data provenance, checksums, geometry coordinate ranges and regional tile seams before packaging.
+- Missing optional regional packs must leave the global globe usable.
+- Do not silently replace missing measured elevation with synthetic terrain while claiming it is real.
 
-## Remaining map-engine work
+## Remaining geographic work
 
-- Add land polygons and robust coastline/land masks; the current generated coastline linework is not a land/water fill.
-- Add layer visibility, label collision, geographic picking and viewport clipping.
-- Add interrupted Goode Homolosine and Winkel Tripel projection support.
-- Add robust antimeridian/pole handling and map projection golden-image tests.
-- Verify terrain UV orientation, polar behavior and relief exaggeration against known landmarks.
-- Bundle a generated, checksummed ETOPO binary before claiming measured global terrain is enabled.
+1. Implement runtime regional DEM pack discovery and GPU tile streaming with a bounded cache and global-parent fallback.
+2. Add geographic vector tiles or viewport clipping; current dense overlays are global files loaded by zoom threshold.
+3. Validate DEM UV orientation, normal direction, bathymetry color and contours against known locations.
+4. Validate poles, antimeridian seams, coastline alignment, label collisions and close-zoom stability.
+5. Measure packaged size, startup time, CPU/GPU use and memory on ordinary Windows integrated graphics.
+6. Only add a regional OSM detail pack if a concrete user need justifies its size and ODbL obligations.
