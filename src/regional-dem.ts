@@ -107,7 +107,10 @@ export class RegionalDemLoader {
           throw new Error("Regional DEM tile byte count mismatch: "+tile.file);
         }
         if(buffer.byteLength%2!==0)throw new Error("Regional DEM tile is not uint16-aligned: "+tile.file);
-        return {tile,samples:new Uint16Array(buffer)};
+        const view=new DataView(buffer);
+        const samples=new Uint16Array(buffer.byteLength/2);
+        for(let index=0;index<samples.length;index++)samples[index]=view.getUint16(index*2,true);
+        return {tile,samples};
       }));
       tileSamples.push(...loaded);
     }
