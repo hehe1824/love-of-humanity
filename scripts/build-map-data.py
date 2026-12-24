@@ -118,6 +118,16 @@ def main() -> None:
             "bytes": target.stat().st_size
         }
         print(f"{target.relative_to(ROOT)}: {len(features)} features, {target.stat().st_size} bytes")
+    attraction_index = OUT.parent / "attractions.json"
+    if attraction_index.is_file():
+        attraction_data = json.loads(attraction_index.read_text(encoding="utf-8"))
+        manifest["attractions"] = {
+            "file": "attractions.json",
+            "dataset": attraction_data.get("dataset", "project-curated"),
+            "features": len(attraction_data.get("features", [])),
+            "bytes": attraction_index.stat().st_size,
+            "note": "Curated landmark focus coordinates; not turn-by-turn navigation coordinates."
+        }
     (OUT.parent / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 if __name__ == "__main__":
     main()
