@@ -6,6 +6,7 @@ Only major road classes are retained; detailed streets belong in optional OSM
 regional packs and are intentionally not part of the global base.
 """
 from __future__ import annotations
+import hashlib
 import json
 import pathlib
 import urllib.request
@@ -137,10 +138,12 @@ def main() -> None:
         target = OUT / f"{layer}.geojson"
         target.write_text(json.dumps({"type": "FeatureCollection", "features": features},
                                      ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
         manifest["layers"][layer] = {
             "sources": manifest["layers"].get(layer, []),
             "features": len(features),
-            "bytes": target.stat().st_size
+            "bytes": target.stat().st_size,
+            "sha256": digest
         }
         print(f"{target.relative_to(ROOT)}: {len(features)} features, {target.stat().st_size} bytes")
     attraction_index = OUT.parent / "attractions.json"
