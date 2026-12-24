@@ -58,7 +58,7 @@ void main() {
   float lon = radians(aGeo.x);
   float lat = radians(aGeo.y);
   vec3 spherePosition = vec3(-cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon)) * ${RADIUS.toFixed(3)};
-  vec3 mapPosition = vec3((aGeo.x / 360.0) * ${MAP_WIDTH.toFixed(2)}, (aGeo.y / 180.0) * ${MAP_HEIGHT.toFixed(2)}, 1.285);
+  vec3 mapPosition = vec3((aGeo.x / 360.0) * ${MAP_WIDTH.toFixed(2)}, (aGeo.y / 180.0) * ${MAP_HEIGHT.toFixed(2)}, 0.015);
   vec3 p = mix(spherePosition, mapPosition, uMapBlend);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = 4.0;
@@ -73,24 +73,38 @@ function lineArrays(coordinates: Position[][]): { positions: number[]; geo: numb
   const positions: number[] = [];
   const geo: number[] = [];
   for (const line of coordinates) {
-    let previousLongitude: number | null = null;
+    let previous: Position | null = null;
     for (const point of line) {
       const longitude = point[0];
       const latitude = point[1];
       if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-        previousLongitude = null;
+        previous = null;
         continue;
       }
-      if (previousLongitude !== null && Math.abs(longitude - previousLongitude) > 180) {
-        previousLongitude = longitude;
-        continue;
+      if (previous && Math.abs(longitude - previous[0]) > 180) previous = null;
+      if (previous) {
+        for (const p of [previous, point]) {
+          const lon = THREE.MathUtils.degToRad(p[0]);
+          const lat = THREE.MathUtils.degToRad(p[1]);
+          positions.push(-Math.cos(lat) * Math.sin(lon) * RADIUS, Math.sin(lat) * RADIUS, Math.cos(lat) * Math.cos(lon) * RADIUS);
+          geo.push(p[0], p[1]);
+        }
       }
-      const lon = THREE.MathUtils.degToRad(longitude);
-      const lat = THREE.MathUtils.degToRad(latitude);
-      positions.push(-Math.cos(lat) * Math.sin(lon) * RADIUS, Math.sin(lat) * RADIUS, Math.cos(lat) * Math.cos(lon) * RADIUS);
-      geo.push(longitude, latitude);
-      previousLongitude = longitude;
+      previous = point;
     }
+  }
+  return { positions, geo };
+}
+
+function pointArrays(points: Position[]): { positions: number[]; geo: number[] } {
+  const positions: number[] = [];
+  const geo: number[] = [];
+  for (const point of points) {
+    const lonDeg = point[0], latDeg = point[1];
+    if (!Number.isFinite(lonDeg) || !Number.isFinite(latDeg) || latDeg < -90 || latDeg > 90) continue;
+    const lon = THREE.MathUtils.degToRad(lonDeg), lat = THREE.MathUtils.degToRad(latDeg);
+    positions.push(-Math.cos(lat) * Math.sin(lon) * RADIUS, Math.sin(lat) * RADIUS, Math.cos(lat) * Math.cos(lon) * RADIUS);
+    geo.push(lonDeg, latDeg);
   }
   return { positions, geo };
 }
@@ -184,7 +198,7 @@ export class MapLayerRenderer {
       }
       if (points.length && definition.id === "settlements") {
         const valid = points.filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] >= -90 && p[1] <= 90);
-        const arrays = lineArrays(valid.map(p => [p]));
+        const arrays = pointArrays(valid);
         if (arrays.geo.length) {
           const geometry = new THREE.BufferGeometry();
           geometry.setAttribute("position", new THREE.Float32BufferAttribute(arrays.positions, 3));
@@ -197,7 +211,7 @@ export class MapLayerRenderer {
       for (const geometry of geometries) {
         const object = definition.id === "settlements"
           ? new THREE.Points(geometry, this.materials.get(definition.id)!)
-          : new THREE.Line(geometry, this.materials.get(definition.id)!);
+          : new THREE.LineSegments(geometry, this.materials.get(definition.id)!);
         group.add(object);
       }
       group.visible = this.visible.get(definition.id) ?? true;
