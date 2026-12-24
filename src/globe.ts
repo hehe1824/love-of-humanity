@@ -24,7 +24,6 @@ varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec3 vSphereCoord;
 varying vec2 vUv;
-uniform float uTime;
 uniform float uZoom;
 uniform sampler2D uElevation;
 uniform float uHasElevation;
@@ -36,30 +35,6 @@ uniform vec2 uRegionalTexel;
 uniform vec2 uDemTexel;
 uniform float uReliefExaggeration;
 
-float hash(vec3 p) {
-  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float noise(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
-        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
-        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p) {
-  float sum = 0.0, amp = 0.55, freq = 2.8, total = 0.0;
-  for (int i = 0; i < 4; i++) {
-    sum += noise(p * freq) * amp;
-    total += amp;
-    amp *= 0.48;
-    freq *= 2.03;
-  }
-  return sum / total;
-}
 float globalDemMeters(vec2 uv) {
   // Global DEM is stored west-to-east, north-to-south in geographic order.
   return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
@@ -89,15 +64,15 @@ float demMeters(float longitudeDegrees,float latitudeDegrees) {
 }
 void main() {
   vec3 sphereCoord = normalize(vSphereCoord);
-  vec3 proceduralCoord = sphereCoord * 5.0;
-  float procedural = fbm(proceduralCoord) * 0.68 + fbm(proceduralCoord * 2.6 + 7.3) * 0.32;
   float longitude = atan(-sphereCoord.x, sphereCoord.z);
   float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
   float longitudeDegrees=degrees(longitude);
   float latitudeDegrees=degrees(latitude);
   float meters = demMeters(longitudeDegrees,latitudeDegrees);
   float hasDem = max(uHasElevation,regionalMask(longitudeDegrees,latitudeDegrees));
-  float terrain01 = mix(procedural, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
+  // Without measured elevation, render a clean neutral globe rather than
+  // inventing terrain or contour patterns that could be mistaken for data.
+  float terrain01 = mix(0.5, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
 
   vec3 snow = vec3(0.965, 0.978, 0.985);
   vec3 ice = vec3(0.790, 0.855, 0.910);
@@ -115,12 +90,10 @@ void main() {
   vec3 oceanColor = mix(vec3(0.83, 0.88, 0.92), oceanDepthColor, uWaterVisible);
   color = mix(oceanColor, color, mix(1.0, land, hasDem));
 
-  float contourHeight = mix(terrain01 * 180.0, meters, hasDem);
-  float interval = mix(0.075, 500.0, hasDem);
-  float contourDist = abs(fract(contourHeight / interval) - 0.5);
-  float contour = 1.0 - smoothstep(0.455, 0.485, contourDist);
-  float fineDist = abs(fract(contourHeight / (interval * 0.25)) - 0.5);
-  float fineContour = 1.0 - smoothstep(0.46, 0.49, fineDist);
+  float contourDist = abs(fract(meters / 500.0) - 0.5);
+  float contour = (1.0 - smoothstep(0.455, 0.485, contourDist)) * hasDem;
+  float fineDist = abs(fract(meters / 125.0) - 0.5);
+  float fineContour = (1.0 - smoothstep(0.46, 0.49, fineDist)) * hasDem;
   color = mix(color, snow, contour * 0.34);
   color = mix(color, vec3(0.90, 0.95, 0.985), fineContour * 0.10);
 
@@ -205,7 +178,7 @@ export class GlobeView {
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
       uniforms: {
-        uTime: { value: 0 }, uZoom: { value: 0 },
+        uZoom: { value: 0 },
         uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
         uHasElevation: { value: 0 },
         uWaterVisible: { value: 1 },
