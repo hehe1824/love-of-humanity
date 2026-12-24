@@ -41,7 +41,14 @@ def main():
     metadata = json.loads(manifest.read_text(encoding="utf-8"))
     if metadata.get("license") != "Public domain" or not metadata.get("release"):
         raise SystemExit("Map data manifest is missing release/license metadata")
-    print("Offline map pack valid:", ", ".join(f"{k}={v}" for k, v in counts.items()))
+    dem = ROOT.parent.parent / "earth-dem-5min.u16"
+    expected_dem_bytes = 4320 * 2160 * 2
+    if not dem.is_file() or dem.stat().st_size != expected_dem_bytes:
+        raise SystemExit(f"Missing/invalid real DEM: expected {expected_dem_bytes} bytes at {dem}")
+    if not isinstance(metadata.get("dem"), dict) or metadata["dem"].get("dimensions") != [4320, 2160]:
+        raise SystemExit("DEM provenance metadata is missing or invalid")
+    print("Offline map pack valid:", ", ".join(f"{k}={v}" for k, v in counts.items()),
+          f"DEM={dem.stat().st_size} bytes")
 
 if __name__ == "__main__":
     main()
