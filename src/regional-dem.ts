@@ -82,9 +82,10 @@ export class RegionalDemLoader {
   async loadForLocation(latitude:number,longitude:number):Promise<LoadedRegionalDem|null> {
     const manifest=await this.loadManifest();
     if(!manifest)return null;
+    const longitudeCandidates=longitude===-180?[-180,180]:[longitude];
     const region=manifest.regions.find(item=>{
       const b=item.sample_bounds;
-      return longitude>=b.west&&longitude<=b.east&&latitude>=b.south&&latitude<=b.north;
+      return longitudeCandidates.some(lon=>lon>=b.west&&lon<=b.east)&&latitude>=b.south&&latitude<=b.north;
     });
     if(!region)return null;
     const pending=this.pending.get(region.name);
