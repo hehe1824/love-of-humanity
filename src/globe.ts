@@ -116,8 +116,10 @@ void main() {
   float regionalWeight=regionalMask(longitudeDegrees,latitudeDegrees);
   float regionalLonStep=radians(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x/max(1.0-uRegionalTexel.x,0.000001);
   float regionalLatStep=radians(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y/max(1.0-uRegionalTexel.y,0.000001);
-  float lonStep=mix(6.28318530718*uDemTexel.x,regionalLonStep,regionalWeight);
-  float latStep=mix(3.14159265359*uDemTexel.y,regionalLatStep,regionalWeight);
+  float globalLonStep=6.28318530718*uDemTexel.x/max(1.0-uDemTexel.x,0.000001);
+  float globalLatStep=3.14159265359*uDemTexel.y/max(1.0-uDemTexel.y,0.000001);
+  float lonStep=mix(globalLonStep,regionalLonStep,regionalWeight);
+  float latStep=mix(globalLatStep,regionalLatStep,regionalWeight);
   float leftH = demMeters(longitudeDegrees-degrees(lonStep),latitudeDegrees);
   float rightH = demMeters(longitudeDegrees+degrees(lonStep),latitudeDegrees);
   // DEM V increases southward: north is a smaller V coordinate.
