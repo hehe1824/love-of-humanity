@@ -74,14 +74,18 @@ async function loadPlaceIndex() {
   }
 }
 
+function normalizePlaceQuery(value:string):string {
+  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/[’‘`]/g,"\u0027").replace(/\\s+/g," ");
+}
+
 function updatePlaceSuggestions() {
-  const query=placeInput.value.trim().toLocaleLowerCase();
+  const query=normalizePlaceQuery(placeInput.value);
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
   const matches=searchablePlaces.filter(place=>
-    place.label.toLocaleLowerCase().includes(query)||
-    place.name.toLocaleLowerCase().includes(query)||
-    place.aliases.some(alias=>alias.toLocaleLowerCase().includes(query))
+    normalizePlaceQuery(place.label).includes(query)||
+    normalizePlaceQuery(place.name).includes(query)||
+    place.aliases.some(alias=>normalizePlaceQuery(alias).includes(query))
   ).slice(0,24);
   for(const place of matches){
     const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
@@ -90,13 +94,13 @@ function updatePlaceSuggestions() {
 }
 
 function focusSearchedPlace() {
-  const query=placeInput.value.trim().toLocaleLowerCase();
+  const query=normalizePlaceQuery(placeInput.value);
   if(!query)return;
   const matches=(predicate:(place:SearchPlace)=>boolean)=>searchablePlaces.filter(predicate);
-  const exactLabel=matches(item=>item.label.toLocaleLowerCase()===query);
-  const exactName=matches(item=>item.name.toLocaleLowerCase()===query||item.aliases.some(alias=>alias.toLocaleLowerCase()===query));
-  const prefix=matches(item=>item.name.toLocaleLowerCase().startsWith(query)||item.aliases.some(alias=>alias.toLocaleLowerCase().startsWith(query)));
-  const partial=matches(item=>item.label.toLocaleLowerCase().includes(query)||item.aliases.some(alias=>alias.toLocaleLowerCase().includes(query)));
+  const exactLabel=matches(item=>normalizePlaceQuery(item.label)===query);
+  const exactName=matches(item=>normalizePlaceQuery(item.name)===query||item.aliases.some(alias=>normalizePlaceQuery(alias)===query));
+  const prefix=matches(item=>normalizePlaceQuery(item.name).startsWith(query)||item.aliases.some(alias=>normalizePlaceQuery(alias).startsWith(query)));
+  const partial=matches(item=>normalizePlaceQuery(item.label).includes(query)||normalizePlaceQuery(item.name).includes(query)||item.aliases.some(alias=>normalizePlaceQuery(alias).includes(query)));
   const candidates=exactLabel.length?exactLabel:exactName.length?exactName:prefix.length?prefix:partial;
   if(!candidates.length){placeSearchStatus.textContent="没有找到该地点；可尝试中文名、英文名或别名";return;}
   const unique=candidates.filter((place,index,array)=>array.findIndex(other=>
@@ -109,7 +113,7 @@ function focusSearchedPlace() {
   }
   const place=unique[0];
   placeInput.value=place.label;
-  globe.focusLocation(place.latitude,place.longitude,0.56);
+  globe.focusLocation(place.latitude,place.longitude,place.kind==="attraction"?0.72:0.56);
   userActiveUntil=Date.now()+45_000;
   byId("scene-title").textContent=place.kind==="attraction"?place.aliases[0]||place.name:place.name;
   byId("scene-subtitle").textContent=place.country||"Selected location";
