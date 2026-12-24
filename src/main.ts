@@ -62,7 +62,7 @@ async function loadPlaceIndex() {
         const country=typeof item.country==="string"?item.country:typeof item.country_en==="string"?item.country_en:"";
         const aliases=Array.isArray(item.aliases)?item.aliases.filter((value):value is string=>typeof value==="string"&&value.trim().length>0):[];
         const category=typeof item.category==="string"?item.category:"";
-        const categoryNames:Record<string,string>={beach:"海滩",mountain:"山峰",waterfall:"瀑布",lake:"湖泊",island:"岛屿",cave:"洞穴",national_park:"国家公园",protected_area:"自然保护区",museum:"博物馆",historic_site:"历史遗址",castle:"城堡",place_of_worship:"宗教建筑",monument:"纪念碑",architectural_structure:"建筑",tourist_attraction:"景点",world_heritage_site:"世界遗产"};
+        const categoryNames:Record<string,string>={beach:"海滩",mountain:"山峰",mountain_range:"山脉",waterfall:"瀑布",lake:"湖泊",island:"岛屿",archipelago:"群岛",cave:"洞穴",volcano:"火山",glacier:"冰川",desert:"沙漠",canyon:"峡谷",fjord:"峡湾",bay:"海湾",reef:"珊瑚礁",river:"河流",national_park:"国家公园",protected_area:"自然保护区",nature_reserve:"自然保护区",park:"公园",hot_spring:"温泉",geyser:"间歇泉",museum:"博物馆",historic_site:"历史遗址",castle:"城堡",place_of_worship:"宗教建筑",monument:"纪念碑",architectural_structure:"建筑",bridge:"桥梁",tower:"塔",lighthouse:"灯塔",zoo:"动物园",botanical_garden:"植物园",amusement_park:"游乐园",stadium:"体育场",tourist_attraction:"景点",world_heritage_site:"世界遗产"};
         const categoryZh=categoryNames[category]||"景点";
         const contextualAliases=country?[country+categoryZh,country+" "+categoryZh]:[];
         places.push({name:english||name,country,latitude,longitude,label:`景点 · ${name}${country?` — ${country}`:""}`,aliases:[name,...(english?[english]:[]),...aliases,...contextualAliases],category,kind:"attraction"});
