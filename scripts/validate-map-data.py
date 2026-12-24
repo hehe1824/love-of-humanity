@@ -250,15 +250,29 @@ def main():
     metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
     if metadata.get("license") != "Public domain" or not metadata.get("release"):
         raise SystemExit("Map data manifest is missing release/license metadata")
+    layer_metadata = metadata.get("layers", {})
+    for layer in LAYERS:
+        info = layer_metadata.get(layer, {})
+        layer_path = folder / f"{layer}.geojson"
+        if (info.get("features") != counts[layer]
+                or info.get("bytes") != layer_path.stat().st_size
+                or info.get("sha256") != hashlib.sha256(layer_path.read_bytes()).hexdigest()):
+            raise SystemExit(f"Map layer provenance/checksum mismatch: {layer}")
     attraction_manifest = metadata.get("attractions", {})
-    if attraction_manifest.get("file") != "attractions.json" or attraction_manifest.get("features") != len(poi["features"]):
-        raise SystemExit("Attraction index provenance is missing or inconsistent")
+    if (attraction_manifest.get("file") != "attractions.json"
+            or attraction_manifest.get("features") != len(poi["features"])
+            or attraction_manifest.get("bytes") != attractions.stat().st_size
+            or attraction_manifest.get("sha256") != hashlib.sha256(attractions.read_bytes()).hexdigest()):
+        raise SystemExit("Attraction index provenance/checksum is missing or inconsistent")
     dem = ROOT.parent / "earth-dem-5min.u16"
     expected_dem_bytes = 4320 * 2160 * 2
     if not dem.is_file() or dem.stat().st_size != expected_dem_bytes:
         raise SystemExit(f"Missing/invalid real DEM: expected {expected_dem_bytes} bytes at {dem}")
-    if not isinstance(metadata.get("dem"), dict) or metadata["dem"].get("dimensions") != [4320, 2160]:
-        raise SystemExit("DEM provenance metadata is missing or invalid")
+    if (not isinstance(metadata.get("dem"), dict)
+            or metadata["dem"].get("dimensions") != [4320, 2160]
+            or metadata["dem"].get("bytes") != expected_dem_bytes
+            or metadata["dem"].get("sha256") != hashlib.sha256(dem.read_bytes()).hexdigest()):
+        raise SystemExit("DEM provenance metadata/checksum is missing or invalid")
     validate_regional_dem()
     print("Offline map pack valid:", ", ".join(f"{k}={v}" for k, v in counts.items()),
           f"DEM={dem.stat().st_size} bytes")
