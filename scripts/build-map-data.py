@@ -71,6 +71,23 @@ def fetch(name: str) -> dict:
         return json.loads(response.read().decode("utf-8"))
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+
+    # Multiple data builders contribute provenance to the same manifest.
+    # Preserve metadata written by earlier builders (notably the real DEM)
+    # instead of replacing it when Natural Earth layers are regenerated.
+    manifest_path = OUT.parent / "manifest.json"
+    existing_manifest = {}
+    if manifest_path.is_file():
+        try:
+            existing_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Cannot preserve existing map provenance manifest: {error}") from error
+    if not isinstance(existing_manifest, dict):
+        raise RuntimeError("Existing map provenance manifest must be a JSON object")
+    dem_provenance = existing_manifest.get("dem")
+    if dem_provenance is not None and not isinstance(dem_provenance, dict):
+        raise RuntimeError("Existing DEM provenance metadata is malformed")
+
     manifest = {
         "dataset": "Natural Earth Vector",
         "release": TAG,
@@ -84,6 +101,9 @@ def main() -> None:
             "Administrative boundaries preserve source feature properties; disputed boundaries are not independently adjudicated."
         ]
     }
+    if dem_provenance is not None:
+        manifest["dem"] = dem_provenance
+
     for layer, files in SOURCES.items():
         features = []
         for filename in files:
@@ -130,6 +150,8 @@ def main() -> None:
             "bytes": attraction_index.stat().st_size,
             "note": "Curated landmark focus coordinates; not turn-by-turn navigation coordinates."
         }
-    (OUT.parent / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest_temp = manifest_path.with_suffix(".json.part")
+    manifest_temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest_temp.replace(manifest_path)
 if __name__ == "__main__":
     main()
