@@ -83,6 +83,10 @@ export class GlobeView {
   private cameraTargetZ = 4.65;
   private focusActive = false;
   private focusSequence = 0;
+  private focusRotationRate = 1.35;
+  private focusCameraRate = 2.2;
+  private overlayReveal = { value: 1 };
+  private revealSequence = 0;
   private dragging = false;
   private lastPointer = new THREE.Vector2();
   private knowledgeMarker?: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
@@ -101,7 +105,8 @@ export class GlobeView {
   private readonly overlayFragmentShader = `
     uniform vec3 uColor;
     uniform float uOpacity;
-    void main() { gl_FragColor = vec4(uColor, uOpacity); }
+    uniform float uReveal;
+    void main() { gl_FragColor = vec4(uColor, uOpacity * uReveal); }
   `;
   private readonly pointVertexShader = `
     uniform float uMapBlend;
@@ -120,11 +125,12 @@ export class GlobeView {
   private readonly pointFragmentShader = `
     uniform vec3 uColor;
     uniform float uOpacity;
+    uniform float uReveal;
     void main() {
       float d = length(gl_PointCoord - vec2(0.5));
       float alpha = 1.0 - smoothstep(0.34, 0.5, d);
       if (alpha < 0.02) discard;
-      gl_FragColor = vec4(uColor, uOpacity * alpha);
+      gl_FragColor = vec4(uColor, uOpacity * alpha * uReveal);
     }
   `;
 
@@ -194,9 +200,16 @@ export class GlobeView {
    * Resolves only after both movements have settled so the knowledge card can
    * be revealed as a separate final phase.
    */
-  focusTo(latitude:number,longitude:number): Promise<void> {
+  focusTo(
+    latitude:number,
+    longitude:number,
+    style: { distance?: number; rotationSpeed?: number; cameraSpeed?: number } = {}
+  ): Promise<void> {
     const sequence = ++this.focusSequence;
     this.focusActive = true;
+    this.focusRotationRate = THREE.MathUtils.clamp(style.rotationSpeed ?? 1.25, 0.65, 2.0);
+    this.focusCameraRate = THREE.MathUtils.clamp(style.cameraSpeed ?? 2.2, 1.0, 3.5);
+    const destination = THREE.MathUtils.clamp(style.distance ?? 3.15, 2.65, 3.85);
     const desiredLongitude = -THREE.MathUtils.degToRad(longitude);
     const currentLongitude = this.globe.rotation.y;
     this.targetRotation.x = currentLongitude + Math.atan2(
@@ -207,37 +220,63 @@ export class GlobeView {
       THREE.MathUtils.degToRad(latitude), -1.45, 1.45
     );
 
-    // Geographic focus always starts from the spherical view. This is
-    // independent of the optional sphere-to-flat interaction.
+    // First return to the neutral spherical framing while rotating; only
+    // after the target is facing forward does the camera move closer.
     this.zoom = 0;
     this.material.uniforms.uZoom.value = 0;
     this.material.uniforms.uMapBlend.value = 0;
-    this.cameraTargetZ = 3.05;
+    this.cameraTargetZ = 4.65;
 
     if (this.reduced) {
       this.globe.rotation.y = this.targetRotation.x;
       this.globe.rotation.x = this.targetRotation.y;
-      this.camera.position.z = this.cameraTargetZ;
+      this.camera.position.z = destination;
+      this.cameraTargetZ = destination;
       return Promise.resolve();
     }
 
     return new Promise<void>(resolve => {
-      const waitForSettle = () => {
-        if (sequence !== this.focusSequence) {
-          resolve();
-          return;
-        }
+      const waitForRotation = () => {
+        if (sequence !== this.focusSequence) { resolve(); return; }
         const rotationSettled =
           Math.abs(this.globe.rotation.y - this.targetRotation.x) < 0.008 &&
           Math.abs(this.globe.rotation.x - this.targetRotation.y) < 0.008;
-        const cameraSettled = Math.abs(this.camera.position.z - this.cameraTargetZ) < 0.035;
-        if (rotationSettled && cameraSettled) {
-          resolve();
+        const framingSettled = Math.abs(this.camera.position.z - 4.65) < 0.035;
+        if (rotationSettled && framingSettled) {
+          this.cameraTargetZ = destination;
+          const waitForApproach = () => {
+            if (sequence !== this.focusSequence) { resolve(); return; }
+            if (Math.abs(this.camera.position.z - destination) < 0.035) resolve();
+            else requestAnimationFrame(waitForApproach);
+          };
+          requestAnimationFrame(waitForApproach);
           return;
         }
-        requestAnimationFrame(waitForSettle);
+        requestAnimationFrame(waitForRotation);
       };
-      waitForSettle();
+      waitForRotation();
+    });
+  }
+
+  /** Fade map geometry in only after the camera has reached its destination. */
+  revealMapFeatures(durationMs = 850): Promise<void> {
+    const sequence = ++this.revealSequence;
+    if (this.reduced || durationMs <= 0) {
+      this.overlayReveal.value = 1;
+      return Promise.resolve();
+    }
+    this.overlayReveal.value = 0;
+    return new Promise(resolve => {
+      const start = performance.now();
+      const tick = (now: number) => {
+        if (sequence !== this.revealSequence) { resolve(); return; }
+        const progress = Math.min(1, (now - start) / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        this.overlayReveal.value = eased;
+        if (progress >= 1) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
     });
   }
 
@@ -270,7 +309,8 @@ export class GlobeView {
       uniforms: {
         uMapBlend: this.material.uniforms.uMapBlend,
         uColor: { value: new THREE.Color(color) },
-        uOpacity: { value: opacity }
+        uOpacity: { value: opacity },
+        uReveal: this.overlayReveal
       },
       transparent: opacity < 1,
       depthTest: true,
@@ -300,6 +340,7 @@ export class GlobeView {
         uMapBlend: this.material.uniforms.uMapBlend,
         uColor: { value: new THREE.Color(color) },
         uOpacity: { value: 1.0 },
+        uReveal: this.overlayReveal,
         uSize: { value: 18.0 }
       },
       transparent: true,
@@ -426,10 +467,13 @@ export class GlobeView {
   setMapFeatures(features: readonly MapFeature[]) {
     this.clearMarker();
     this.disposeOverlay();
+    this.overlayReveal.value = 0;
     features.forEach(feature => this.renderGeometry(feature.geometry));
   }
 
   clearMapFeatures() {
+    this.revealSequence++;
+    this.overlayReveal.value = 1;
     this.disposeOverlay();
   }
 
@@ -464,12 +508,12 @@ export class GlobeView {
     if (!this.reduced) {
       if(this.running && !this.dragging && this.zoom < 0.25 && !this.focusActive) this.globe.rotation.y += delta*0.028;
       if(this.zoom < 0.72 || this.focusActive) {
-        this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
-        this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
+        this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*this.focusRotationRate);
+        this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*this.focusRotationRate);
       }
     }
     if (Math.abs(this.camera.position.z - this.cameraTargetZ) > 0.001) {
-      this.camera.position.z += (this.cameraTargetZ - this.camera.position.z) * Math.min(1, delta * 2.2);
+      this.camera.position.z += (this.cameraTargetZ - this.camera.position.z) * Math.min(1, delta * this.focusCameraRate);
     }
     this.renderer.render(this.scene,this.camera);
   };
