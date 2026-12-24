@@ -39,10 +39,7 @@ def query_wikidata() -> list[dict]:
     SELECT DISTINCT ?item ?itemLabel ?zh ?en ?coord ?country ?countryLabel ?countryZh ?category
     WHERE {{
       VALUES (?class ?category) {{ {values} }}
-      {{
-        ?item wdt:P31/wdt:P279* ?class .
-      }} UNION {{
-      }}
+      ?item wdt:P31/wdt:P279* ?class .
       ?item wdt:P625 ?coord .
       OPTIONAL {{ ?item rdfs:label ?zh FILTER(LANG(?zh)="zh") }}
       OPTIONAL {{ ?item rdfs:label ?en FILTER(LANG(?en)="en") }}
