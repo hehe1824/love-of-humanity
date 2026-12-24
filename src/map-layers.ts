@@ -306,7 +306,12 @@ export class MapLayerRenderer {
   }
 
   setZoom(value:number):void{
-    this.zoom=THREE.MathUtils.clamp(value,0,1);
+    const nextZoom=THREE.MathUtils.clamp(value,0,1);
+    // GlobeView calls this during animation frames. Layer visibility and label
+    // work are discrete zoom-dependent operations, so avoid repeating them
+    // when the zoom has not moved enough to change a meaningful threshold.
+    if(Math.abs(nextZoom-this.zoom)<0.001)return;
+    this.zoom=nextZoom;
     this.buildSettlementLabelsForZoom();
     for(const d of DEFINITIONS){
       if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)&&!this.failed.has(d.id)){
