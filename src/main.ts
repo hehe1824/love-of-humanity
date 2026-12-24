@@ -8,6 +8,7 @@ import {
   capabilities
 } from "tauri-plugin-wallpaper";
 import { GlobeView } from "./globe";
+import { loadMapLayerData } from "./map-layers";
 import { knowledge } from "./content";
 import { validateKnowledge } from "./content-validation";
 import { KnowledgeScheduler } from "./scheduler";
@@ -151,7 +152,7 @@ async function loadPlaceIndex() {
     return response.json();
   };
   const [settlementResult,attractionResult,manifestResult]=await Promise.allSettled([
-    loadJson("/data/map/layers/settlements.geojson"),
+    loadMapLayerData("settlements.geojson"),
     loadJson("/data/map/attractions.json"),
     loadJson("/data/map/geonames/manifest.json")
   ]);
