@@ -44,8 +44,9 @@ float regionalMask(float longitudeDegrees,float latitudeDegrees) {
                * step(uRegionalBounds.z,latitudeDegrees) * step(latitudeDegrees,uRegionalBounds.w);
   float edgeDistance=min(min(longitudeDegrees-uRegionalBounds.x,uRegionalBounds.y-longitudeDegrees),
                          min(latitudeDegrees-uRegionalBounds.z,uRegionalBounds.w-latitudeDegrees));
-  float feather=max(max((uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x*4.0,
-                        (uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y*4.0),0.000001);
+  float longitudeSampleStep=(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x/max(1.0-uRegionalTexel.x,0.000001);
+  float latitudeSampleStep=(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y/max(1.0-uRegionalTexel.y,0.000001);
+  float feather=max(max(longitudeSampleStep*4.0,latitudeSampleStep*4.0),0.000001);
   return smoothstep(0.0,feather,edgeDistance)*inside*uHasRegionalElevation;
 }
 float demMeters(float longitudeDegrees,float latitudeDegrees) {
@@ -55,11 +56,15 @@ float demMeters(float longitudeDegrees,float latitudeDegrees) {
   );
   float globalMeters=globalDemMeters(globalUv);
   if(uHasRegionalElevation<0.5)return globalMeters;
-  vec2 localUv=vec2(
+  vec2 normalizedLocalUv=vec2(
     (longitudeDegrees-uRegionalBounds.x)/max(uRegionalBounds.y-uRegionalBounds.x,0.000001),
     (uRegionalBounds.w-latitudeDegrees)/max(uRegionalBounds.w-uRegionalBounds.z,0.000001)
   );
-  float regionalMeters=texture2D(uRegionalElevation,clamp(localUv,0.0,1.0)).r*20000.0-11000.0;
+  // Geographic bounds describe sample centers. Map them to texture texel
+  // centers, not the outer texture edges, to avoid a half-sample shift.
+  vec2 regionSize=1.0/uRegionalTexel;
+  vec2 localUv=(vec2(0.5)+clamp(normalizedLocalUv,0.0,1.0)*(regionSize-vec2(1.0)))/regionSize;
+  float regionalMeters=texture2D(uRegionalElevation,localUv).r*20000.0-11000.0;
   return mix(globalMeters,regionalMeters,regionalMask(longitudeDegrees,latitudeDegrees));
 }
 void main() {
@@ -105,8 +110,8 @@ void main() {
   // east × up points toward geographic north for the globe's lon/lat basis.
   vec3 north = normalize(cross(east, up));
   float regionalWeight=regionalMask(longitudeDegrees,latitudeDegrees);
-  float regionalLonStep=radians(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x;
-  float regionalLatStep=radians(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y;
+  float regionalLonStep=radians(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x/max(1.0-uRegionalTexel.x,0.000001);
+  float regionalLatStep=radians(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y/max(1.0-uRegionalTexel.y,0.000001);
   float lonStep=mix(6.28318530718*uDemTexel.x,regionalLonStep,regionalWeight);
   float latStep=mix(3.14159265359*uDemTexel.y,regionalLatStep,regionalWeight);
   float leftH = demMeters(longitudeDegrees-degrees(lonStep),latitudeDegrees);
