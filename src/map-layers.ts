@@ -89,102 +89,25 @@ function collect(geometry: Geometry, lines: Position[][], polygons: Position[][]
     case "GeometryCollection": for(const child of geometry.geometries)collect(child,lines,polygons,points);break;
   }
 }
-function classVisible(id:MapLayerId,props:Record<string,string|number|boolean|null>|undefined,zoom:number):boolean {
-  const cls=String(props?.class??props?.featurecla??props?.type??"").toLowerCase();
-  if(id==="roads") return zoom>=.22 && (!/(residential|unclassified|service|track|path|footway)/.test(cls)||zoom>=.78);
-  if(id==="railways") return zoom>=.38;
+function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|null>|undefined):number {
+  const cls=String(props?.class??props?.featurecla??props?.type??props?.featurecla_??"").toLowerCase();
+  if(id==="roads") {
+    if(/(residential|unclassified|service|track|path|footway|minor)/.test(cls))return .82;
+    if(/(secondary|tertiary|road)/.test(cls))return .52;
+    return .22;
+  }
+  if(id==="railways")return .42;
+  if(id==="boundaries")return /(admin-1|province|state)/.test(cls)? .48 : 0;
   if(id==="settlements") {
     const rank=Number(props?.scalerank??props?.rank??props?.labelrank??99);
     const pop=Number(props?.pop_max??props?.population??0);
-    return zoom>=.04 && (zoom>=.68 || rank<=4 || pop>=500000 || /capital/.test(cls));
+    if(rank<=4||pop>=500000||/capital/.test(cls))return .04;
+    if(rank<=7||pop>=100000)return .38;
+    return .72;
   }
-  return true;
-}
-function labelText(props:Record<string,string|number|boolean|null>|undefined):string {
-  const raw=props?.name_en??props?.name??props?.nameascii??props?.NAME;
-  return typeof raw==="string"?raw.trim():"";
-}
-function makeLabel(text:string,color:number):THREE.Sprite {
-  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d")!;
-  const font="600 28px Segoe UI, Microsoft YaHei, sans-serif";ctx.font=font;
-  canvas.width=Math.min(512,Math.ceil(ctx.measureText(text).width+22));canvas.height=48;
-  ctx.font=font;ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.fillStyle="rgba(248,251,253,.82)";ctx.strokeStyle="rgba(248,251,253,.82)";ctx.lineWidth=8;ctx.lineJoin="round";
-  ctx.strokeText(text,canvas.width/2,24);ctx.fillStyle=`#${color.toString(16).padStart(6,"0")}`;ctx.fillText(text,canvas.width/2,24);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:true});
-  const sprite=new THREE.Sprite(material);sprite.scale.set(canvas.width/900,canvas.height/900,1);sprite.userData.label=true;return sprite;
-}
-export class MapLayerRenderer {
-  readonly group=new THREE.Group();
-  private materials=new Map<MapLayerId,THREE.ShaderMaterial>();
-  private objects=new Map<MapLayerId,THREE.Group>();
-  private visible=new Map<MapLayerId,boolean>();
-  private loaded=new Set<MapLayerId>();
-  private zoom=0;
-  private disposed=false;
-  constructor(private globe:THREE.Group) {
-    this.group.name="geographic-overlays";this.globe.add(this.group);
-    for(const d of DEFINITIONS){
-      this.materials.set(d.id,new THREE.ShaderMaterial({vertexShader:VERTEX,fragmentShader:FRAGMENT,transparent:d.opacity<1,depthWrite:false,side:d.id==="water"?THREE.DoubleSide:THREE.FrontSide,uniforms:{uMapBlend:{value:0},uColor:{value:new THREE.Color(d.color)},uOpacity:{value:d.opacity}}}));
-      this.visible.set(d.id,true);
-    }
+  if(id==="rivers") {
+    const rank=Number(props?.scalerank??props?.rank??99);
+    return rank<=4?0:rank<=7?.38:.72;
   }
-  async load():Promise<void>{await Promise.all(DEFINITIONS.map(d=>this.loadLayer(d)));}
-  private async loadLayer(d:Definition):Promise<void>{
-    try{
-      const response=await fetch(`/data/map/layers/${d.file}`);if(!response.ok){if(response.status!==404)console.warn(`Layer ${d.id}: HTTP ${response.status}`);return;}
-      const data=await response.json() as Collection;if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
-      const root=new THREE.Group(),labels:{sprite:THREE.Sprite;priority:number;point:Position}[]=[];
-      for(const feature of data.features){
-        if(!feature?.geometry)continue;
-        const lines:Position[][]=[],polygons:Position[][][]=[],points:Position[]=[];collect(feature.geometry,lines,polygons,points);
-        let geometry:THREE.BufferGeometry|null=null;
-        if(d.id==="water")geometry=polygonGeometry(polygons);
-        else if(d.id==="settlements"){
-          for(const p of points.filter(valid)){
-            const pos=geoPosition(p,.018);const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
-            dot.position.set(pos[0],pos[1],pos[2]);dot.userData.geo=p;root.add(dot);
-            const name=labelText(feature.properties);
-            if(name){const sprite=makeLabel(name,d.color);const labelPos=geoPosition(p,.025);sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=p;const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
-          }
-        } else geometry=lineGeometry(lines);
-        if(geometry){
-          const material=this.materials.get(d.id)!;
-          const object=d.id==="water"?new THREE.Mesh(geometry,material):new THREE.LineSegments(geometry,material);
-          object.renderOrder=d.id==="water"?1:d.id==="rivers"?2:3;root.add(object);
-        }
-      }
-      // Greedy label decluttering in geographic space; priority first, then spacing.
-      labels.sort((a,b)=>b.priority-a.priority);const accepted:typeof labels=[];
-      for(const item of labels){const [lon,lat]=item.point;if(accepted.some(a=>Math.abs(a.point[0]-lon)<5&&Math.abs(a.point[1]-lat)<3))continue;accepted.push(item);root.add(item.sprite);}
-      if(root.children.length){root.visible=this.visible.get(d.id)??true;this.objects.set(d.id,root);this.group.add(root);this.loaded.add(d.id);}
-      this.applyZoom();
-    }catch(error){console.warn(`Map layer ${d.id} failed to load`,error);}
-  }
-  setProjectionBlend(value:number):void{
-    const blend=THREE.MathUtils.clamp(value,0,1);
-    for(const m of this.materials.values())m.uniforms.uMapBlend.value=blend;
-    for(const root of this.objects.values())root.traverse(child=>{
-      const geo=child.userData.geo as Position|undefined;if(!geo)return;
-      const sphere=geoPosition(geo,.025),flat=[(geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
-      child.position.set(THREE.MathUtils.lerp(sphere[0],flat[0],blend),THREE.MathUtils.lerp(sphere[1],flat[1],blend),THREE.MathUtils.lerp(sphere[2],flat[2],blend));
-    });
-  }
-  setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
-  private applyZoom():void{
-    for(const d of DEFINITIONS){const root=this.objects.get(d.id);if(root)root.visible=(this.visible.get(d.id)??true)&&this.zoom>=d.minZoom&&this.zoom<=d.maxZoom;}
-  }
-  setLayerVisible(id:MapLayerId,value:boolean):void{this.visible.set(id,value);this.applyZoom();}
-  isLayerLoaded(id:MapLayerId):boolean{return this.loaded.has(id);}
-  dispose():void{
-    if(this.disposed)return;this.disposed=true;
-    this.group.traverse(child=>{
-      const renderable=child as THREE.Mesh|THREE.Line|THREE.Sprite;
-      if(renderable.geometry)renderable.geometry.dispose();
-      const material=renderable.material;
-      if(material){for(const m of Array.isArray(material)?material:[material]){if(m instanceof THREE.SpriteMaterial)m.map?.dispose();m.dispose();}}
-    });
-    this.group.removeFromParent();this.objects.clear();this.materials.clear();
-  }
+  return 0;
 }
