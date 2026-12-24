@@ -1,253 +1,182 @@
 import * as THREE from "three";
 
-export type MapLayerId =
-  | "water"
-  | "rivers"
-  | "boundaries"
-  | "roads"
-  | "railways"
-  | "settlements";
-
+export type MapLayerId = "water" | "rivers" | "boundaries" | "roads" | "railways" | "settlements";
 type Position = [number, number] | [number, number, number];
-type GeoJsonGeometry =
+type Geometry =
   | { type: "Point"; coordinates: Position }
   | { type: "MultiPoint"; coordinates: Position[] }
   | { type: "LineString"; coordinates: Position[] }
   | { type: "MultiLineString"; coordinates: Position[][] }
   | { type: "Polygon"; coordinates: Position[][] }
   | { type: "MultiPolygon"; coordinates: Position[][][] }
-  | { type: "GeometryCollection"; geometries: GeoJsonGeometry[] };
-
-interface GeoJsonFeature {
-  type: "Feature";
-  geometry: GeoJsonGeometry | null;
-  properties?: Record<string, string | number | boolean | null>;
-}
-interface GeoJsonCollection {
-  type: "FeatureCollection";
-  features: GeoJsonFeature[];
-}
-
-interface LayerDefinition {
-  id: MapLayerId;
-  file: string;
-  color: number;
-  opacity: number;
-  width: number;
-  minZoom: number;
-  maxZoom: number;
-}
-
-const DEFINITIONS: LayerDefinition[] = [
-  { id: "water", file: "water.geojson", color: 0x8fc6df, opacity: 0.78, width: 1.8, minZoom: 0, maxZoom: 1 },
-  { id: "rivers", file: "rivers.geojson", color: 0x5aaed2, opacity: 0.92, width: 1.7, minZoom: 0, maxZoom: 1 },
-  { id: "boundaries", file: "boundaries.geojson", color: 0x8a9eae, opacity: 0.62, width: 1.0, minZoom: 0, maxZoom: 1 },
-  { id: "roads", file: "roads.geojson", color: 0xe9c5a7, opacity: 0.95, width: 1.35, minZoom: 0.25, maxZoom: 1 },
-  { id: "railways", file: "railways.geojson", color: 0x8495a4, opacity: 0.85, width: 1.0, minZoom: 0.45, maxZoom: 1 },
-  { id: "settlements", file: "settlements.geojson", color: 0x526b7c, opacity: 1, width: 1, minZoom: 0.08, maxZoom: 1 }
+  | { type: "GeometryCollection"; geometries: Geometry[] };
+interface Feature { type: "Feature"; geometry: Geometry | null; properties?: Record<string, string | number | boolean | null> }
+interface Collection { type: "FeatureCollection"; features: Feature[] }
+interface Definition { id: MapLayerId; file: string; color: number; opacity: number; minZoom: number; maxZoom: number; }
+const DEFINITIONS: Definition[] = [
+  { id: "water", file: "water.geojson", color: 0x9bcde2, opacity: .86, minZoom: 0, maxZoom: 1 },
+  { id: "rivers", file: "rivers.geojson", color: 0x58a9d0, opacity: .94, minZoom: 0, maxZoom: 1 },
+  { id: "boundaries", file: "boundaries.geojson", color: 0x8095aa, opacity: .62, minZoom: 0, maxZoom: 1 },
+  { id: "roads", file: "roads.geojson", color: 0xd7ad8c, opacity: .92, minZoom: .22, maxZoom: 1 },
+  { id: "railways", file: "railways.geojson", color: 0x73899b, opacity: .86, minZoom: .38, maxZoom: 1 },
+  { id: "settlements", file: "settlements.geojson", color: 0x405b73, opacity: 1, minZoom: .04, maxZoom: 1 }
 ];
-
-const RADIUS = 1.292;
-const MAP_WIDTH = 4.9;
-const MAP_HEIGHT = 2.45;
-
-const overlayVertexShader = `
+const RADIUS = 1.294;
+const MAP_WIDTH = 4.9, MAP_HEIGHT = 2.45, LIFT = .012;
+const VERTEX = `
 uniform float uMapBlend;
 attribute vec2 aGeo;
 void main() {
-  float lon = radians(aGeo.x);
-  float lat = radians(aGeo.y);
-  vec3 spherePosition = vec3(-cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon)) * ${RADIUS.toFixed(3)};
-  vec3 mapPosition = vec3((aGeo.x / 360.0) * ${MAP_WIDTH.toFixed(2)}, (aGeo.y / 180.0) * ${MAP_HEIGHT.toFixed(2)}, 0.015);
-  vec3 p = mix(spherePosition, mapPosition, uMapBlend);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  float lon = radians(aGeo.x), lat = radians(aGeo.y);
+  vec3 spherePosition = vec3(-cos(lat)*sin(lon), sin(lat), cos(lat)*cos(lon))*${RADIUS.toFixed(3)};
+  vec3 mapPosition = vec3((aGeo.x/360.0)*${MAP_WIDTH.toFixed(2)}, (aGeo.y/180.0)*${MAP_HEIGHT.toFixed(2)}, 0.018);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(mix(spherePosition,mapPosition,uMapBlend),1.0);
   gl_PointSize = 4.0;
 }`;
-
-const overlayFragmentShader = `
-uniform vec3 uColor;
-uniform float uOpacity;
-void main() { gl_FragColor = vec4(uColor, uOpacity); }`;
-
-function lineArrays(coordinates: Position[][]): { positions: number[]; geo: number[] } {
-  const positions: number[] = [];
-  const geo: number[] = [];
-  for (const line of coordinates) {
-    let previous: Position | null = null;
-    for (const point of line) {
-      const longitude = point[0];
-      const latitude = point[1];
-      if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-        previous = null;
-        continue;
+const FRAGMENT = `
+uniform vec3 uColor; uniform float uOpacity;
+void main(){ gl_FragColor=vec4(uColor,uOpacity); }`;
+function valid(p: Position): boolean { return Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] >= -90 && p[1] <= 90; }
+function geoPosition(p: Position, lift = LIFT): number[] {
+  const lon=THREE.MathUtils.degToRad(p[0]), lat=THREE.MathUtils.degToRad(p[1]), r=RADIUS+lift;
+  return [-Math.cos(lat)*Math.sin(lon)*r, Math.sin(lat)*r, Math.cos(lat)*Math.cos(lon)*r];
+}
+function addGeoAttribute(g: THREE.BufferGeometry, coordinates: Position[]) {
+  const values:number[]=[]; for(const p of coordinates) values.push(p[0],p[1]);
+  g.setAttribute("aGeo",new THREE.Float32BufferAttribute(values,2));
+}
+function lineGeometry(lines: Position[][]): THREE.BufferGeometry | null {
+  const positions:number[]=[], coords:Position[]=[];
+  for(const line of lines) {
+    let prev:Position|null=null;
+    for(const p of line) {
+      if(!valid(p)){prev=null;continue;}
+      if(prev && Math.abs(p[0]-prev[0])<=180) {
+        positions.push(...geoPosition(prev),...geoPosition(p)); coords.push(prev,p);
       }
-      if (previous && Math.abs(longitude - previous[0]) > 180) previous = null;
-      if (previous) {
-        for (const p of [previous, point]) {
-          const lon = THREE.MathUtils.degToRad(p[0]);
-          const lat = THREE.MathUtils.degToRad(p[1]);
-          positions.push(-Math.cos(lat) * Math.sin(lon) * RADIUS, Math.sin(lat) * RADIUS, Math.cos(lat) * Math.cos(lon) * RADIUS);
-          geo.push(p[0], p[1]);
-        }
-      }
-      previous = point;
+      prev=p;
     }
   }
-  return { positions, geo };
+  if(!coords.length)return null;
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));addGeoAttribute(g,coords);return g;
 }
-
-function pointArrays(points: Position[]): { positions: number[]; geo: number[] } {
-  const positions: number[] = [];
-  const geo: number[] = [];
-  for (const point of points) {
-    const lonDeg = point[0], latDeg = point[1];
-    if (!Number.isFinite(lonDeg) || !Number.isFinite(latDeg) || latDeg < -90 || latDeg > 90) continue;
-    const lon = THREE.MathUtils.degToRad(lonDeg), lat = THREE.MathUtils.degToRad(latDeg);
-    positions.push(-Math.cos(lat) * Math.sin(lon) * RADIUS, Math.sin(lat) * RADIUS, Math.cos(lat) * Math.cos(lon) * RADIUS);
-    geo.push(lonDeg, latDeg);
+function polygonGeometry(polygons: Position[][][]): THREE.BufferGeometry | null {
+  const positions:number[]=[], coords:Position[]=[];
+  for(const rings of polygons) {
+    if(!rings.length)continue;
+    const clean=rings.map(r=>r.filter(valid).filter((p,i,a)=>i===0||Math.abs(p[0]-a[i-1][0])<=180));
+    const outer=clean[0]; if(outer.length<3)continue;
+    // Avoid triangulating polygons that cross the date line; the data-preparation step
+    // must split those features into antimeridian-safe pieces.
+    if(outer.some((p,i)=>Math.abs(p[0]-outer[(i+1)%outer.length][0])>180))continue;
+    const contour=outer.map(p=>new THREE.Vector2(p[0],p[1]));
+    const holes=clean.slice(1).filter(r=>r.length>=3).map(r=>r.map(p=>new THREE.Vector2(p[0],p[1])));
+    const faces=THREE.ShapeUtils.triangulateShape(contour,holes);
+    const flattened=[...outer,...clean.slice(1).filter(r=>r.length>=3).flat()];
+    for(const face of faces)for(const index of face){const p=flattened[index];positions.push(...geoPosition(p,.008));coords.push(p);}
   }
-  return { positions, geo };
+  if(!coords.length)return null;
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));addGeoAttribute(g,coords);g.computeVertexNormals();return g;
 }
-
-function collectLines(geometry: GeoJsonGeometry, output: Position[][]): void {
-  switch (geometry.type) {
-    case "LineString": output.push(geometry.coordinates); break;
-    case "MultiLineString": output.push(...geometry.coordinates); break;
-    case "Polygon": output.push(...geometry.coordinates); break;
-    case "MultiPolygon": for (const polygon of geometry.coordinates) output.push(...polygon); break;
-    case "GeometryCollection": for (const child of geometry.geometries) collectLines(child, output); break;
-    default: break;
-  }
-}
-
-function collectPoints(geometry: GeoJsonGeometry, output: Position[]): void {
-  switch (geometry.type) {
-    case "Point": output.push(geometry.coordinates); break;
-    case "MultiPoint": output.push(...geometry.coordinates); break;
-    case "GeometryCollection": for (const child of geometry.geometries) collectPoints(child, output); break;
-    default: break;
+function collect(geometry: Geometry, lines: Position[][], polygons: Position[][][], points: Position[]) {
+  switch(geometry.type) {
+    case "LineString": lines.push(geometry.coordinates);break;
+    case "MultiLineString": lines.push(...geometry.coordinates);break;
+    case "Polygon": polygons.push(geometry.coordinates);break;
+    case "MultiPolygon": polygons.push(...geometry.coordinates);break;
+    case "Point": points.push(geometry.coordinates);break;
+    case "MultiPoint": points.push(...geometry.coordinates);break;
+    case "GeometryCollection": for(const child of geometry.geometries)collect(child,lines,polygons,points);break;
   }
 }
-
-/**
- * Loads optional, locally bundled GeoJSON overlays. Missing files are treated as
- * absent optional layers; malformed data is reported and does not break the globe.
- * Geometry is kept in geographic coordinates so the same features morph with the
- * globe's sphere-to-equirectangular transition.
- */
+function classVisible(id:MapLayerId,props:Record<string,string|number|boolean|null>|undefined,zoom:number):boolean {
+  const cls=String(props?.class??props?.featurecla??props?.type??"").toLowerCase();
+  if(id==="roads") return zoom>=.22 && (!/(residential|unclassified|service|track|path|footway)/.test(cls)||zoom>=.78);
+  if(id==="railways") return zoom>=.38;
+  if(id==="settlements") {
+    const rank=Number(props?.scalerank??props?.rank??props?.labelrank??99);
+    const pop=Number(props?.pop_max??props?.population??0);
+    return zoom>=.04 && (zoom>=.68 || rank<=4 || pop>=500000 || /capital/.test(cls));
+  }
+  return true;
+}
+function labelText(props:Record<string,string|number|boolean|null>|undefined):string {
+  const raw=props?.name_en??props?.name??props?.nameascii??props?.NAME;
+  return typeof raw==="string"?raw.trim():"";
+}
+function makeLabel(text:string,color:number):THREE.Sprite {
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d")!;
+  const font="600 28px Segoe UI, Microsoft YaHei, sans-serif";ctx.font=font;
+  canvas.width=Math.min(512,Math.ceil(ctx.measureText(text).width+22));canvas.height=48;
+  ctx.font=font;ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="rgba(248,251,253,.82)";ctx.strokeStyle="rgba(248,251,253,.82)";ctx.lineWidth=8;ctx.lineJoin="round";
+  ctx.strokeText(text,canvas.width/2,24);ctx.fillStyle=`#${color.toString(16).padStart(6,"0")}`;ctx.fillText(text,canvas.width/2,24);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:true});
+  const sprite=new THREE.Sprite(material);sprite.scale.set(canvas.width/900,canvas.height/900,1);sprite.userData.label=true;return sprite;
+}
 export class MapLayerRenderer {
-  readonly group = new THREE.Group();
-  private materials = new Map<MapLayerId, THREE.ShaderMaterial>();
-  private objects = new Map<MapLayerId, THREE.Object3D>();
-  private visible = new Map<MapLayerId, boolean>();
-  private loaded = new Set<MapLayerId>();
-  private disposed = false;
-
-  constructor(private globe: THREE.Group) {
-    this.group.name = "geographic-overlays";
-    this.globe.add(this.group);
-    for (const definition of DEFINITIONS) {
-      const material = new THREE.ShaderMaterial({
-        vertexShader: overlayVertexShader,
-        fragmentShader: overlayFragmentShader,
-        transparent: definition.opacity < 1,
-        depthWrite: false,
-        uniforms: {
-          uMapBlend: { value: 0 },
-          uColor: { value: new THREE.Color(definition.color) },
-          uOpacity: { value: definition.opacity }
-        }
-      });
-      this.materials.set(definition.id, material);
-      this.visible.set(definition.id, true);
+  readonly group=new THREE.Group();
+  private materials=new Map<MapLayerId,THREE.ShaderMaterial>();
+  private objects=new Map<MapLayerId,THREE.Group>();
+  private visible=new Map<MapLayerId,boolean>();
+  private loaded=new Set<MapLayerId>();
+  private zoom=0;
+  private disposed=false;
+  constructor(private globe:THREE.Group) {
+    this.group.name="geographic-overlays";this.globe.add(this.group);
+    for(const d of DEFINITIONS){
+      this.materials.set(d.id,new THREE.ShaderMaterial({vertexShader:VERTEX,fragmentShader:FRAGMENT,transparent:d.opacity<1,depthWrite:false,side:d.id==="water"?THREE.DoubleSide:THREE.FrontSide,uniforms:{uMapBlend:{value:0},uColor:{value:new THREE.Color(d.color)},uOpacity:{value:d.opacity}}}));
+      this.visible.set(d.id,true);
     }
   }
-
-  async load(): Promise<void> {
-    await Promise.all(DEFINITIONS.map(definition => this.loadLayer(definition)));
-  }
-
-  private async loadLayer(definition: LayerDefinition): Promise<void> {
-    try {
-      const response = await fetch(`/data/map/layers/${definition.file}`);
-      if (!response.ok) {
-        if (response.status !== 404) console.warn(`Map layer ${definition.id} failed: HTTP ${response.status}`);
-        return;
-      }
-      const data = await response.json() as GeoJsonCollection;
-      if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) {
-        throw new Error("Expected a GeoJSON FeatureCollection");
-      }
-
-      const lines: Position[][] = [];
-      const points: Position[] = [];
-      for (const feature of data.features) {
-        if (!feature || feature.type !== "Feature" || !feature.geometry) continue;
-        collectLines(feature.geometry, lines);
-        collectPoints(feature.geometry, points);
-      }
-      const geometries: THREE.BufferGeometry[] = [];
-      if (lines.length) {
-        const arrays = lineArrays(lines);
-        if (arrays.geo.length >= 4) {
-          const geometry = new THREE.BufferGeometry();
-          geometry.setAttribute("position", new THREE.Float32BufferAttribute(arrays.positions, 3));
-          geometry.setAttribute("aGeo", new THREE.Float32BufferAttribute(arrays.geo, 2));
-          geometries.push(geometry);
+  async load():Promise<void>{await Promise.all(DEFINITIONS.map(d=>this.loadLayer(d)));}
+  private async loadLayer(d:Definition):Promise<void>{
+    try{
+      const response=await fetch(`/data/map/layers/${d.file}`);if(!response.ok){if(response.status!==404)console.warn(`Layer ${d.id}: HTTP ${response.status}`);return;}
+      const data=await response.json() as Collection;if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
+      const root=new THREE.Group(),labels:{sprite:THREE.Sprite;priority:number;point:Position}[]=[];
+      for(const feature of data.features){
+        if(!feature?.geometry||!classVisible(d.id,feature.properties,this.zoom))continue;
+        const lines:Position[][]=[],polygons:Position[][][]=[],points:Position[]=[];collect(feature.geometry,lines,polygons,points);
+        let geometry:THREE.BufferGeometry|null=null;
+        if(d.id==="water")geometry=polygonGeometry(polygons);
+        else if(d.id==="settlements"){
+          for(const p of points.filter(valid)){
+            const pos=geoPosition(p,.018);const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
+            dot.position.set(...pos);dot.userData.geo=p;root.add(dot);
+            const name=labelText(feature.properties);
+            if(name){const sprite=makeLabel(name,d.color);sprite.position.set(...geoPosition(p,.025));const rank=Number(feature.properties?.scalerank??feature.properties?.rank??10);labels.push({sprite,priority:100-rank,point:p});}
+          }
+        } else geometry=lineGeometry(lines);
+        if(geometry){
+          const material=this.materials.get(d.id)!;
+          const object=d.id==="water"?new THREE.Mesh(geometry,material):new THREE.LineSegments(geometry,material);
+          object.renderOrder=d.id==="water"?1:d.id==="rivers"?2:3;root.add(object);
         }
       }
-      if (points.length && definition.id === "settlements") {
-        const valid = points.filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] >= -90 && p[1] <= 90);
-        const arrays = pointArrays(valid);
-        if (arrays.geo.length) {
-          const geometry = new THREE.BufferGeometry();
-          geometry.setAttribute("position", new THREE.Float32BufferAttribute(arrays.positions, 3));
-          geometry.setAttribute("aGeo", new THREE.Float32BufferAttribute(arrays.geo, 2));
-          geometries.push(geometry);
-        }
-      }
-      if (!geometries.length) return;
-      const group = new THREE.Group();
-      for (const geometry of geometries) {
-        const object = definition.id === "settlements"
-          ? new THREE.Points(geometry, this.materials.get(definition.id)!)
-          : new THREE.LineSegments(geometry, this.materials.get(definition.id)!);
-        group.add(object);
-      }
-      group.visible = this.visible.get(definition.id) ?? true;
-      this.objects.set(definition.id, group);
-      this.group.add(group);
-      this.loaded.add(definition.id);
-    } catch (error) {
-      console.warn(`Map layer ${definition.id} could not be loaded.`, error);
-    }
+      // Greedy label decluttering in geographic space; priority first, then spacing.
+      labels.sort((a,b)=>b.priority-a.priority);const accepted:typeof labels=[];
+      for(const item of labels){const [lon,lat]=item.point;if(accepted.some(a=>Math.abs(a.point[0]-lon)<5&&Math.abs(a.point[1]-lat)<3))continue;accepted.push(item);root.add(item.sprite);}
+      if(root.children.length){root.visible=this.visible.get(d.id)??true;this.objects.set(d.id,root);this.group.add(root);this.loaded.add(d.id);}
+      this.applyZoom();
+    }catch(error){console.warn(`Map layer ${d.id} failed to load`,error);}
   }
-
-  setProjectionBlend(value: number): void {
-    const blend = THREE.MathUtils.clamp(value, 0, 1);
-    for (const material of this.materials.values()) material.uniforms.uMapBlend.value = blend;
+  setProjectionBlend(value:number):void{const blend=THREE.MathUtils.clamp(value,0,1);for(const m of this.materials.values())m.uniforms.uMapBlend.value=blend;}
+  setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
+  private applyZoom():void{
+    for(const d of DEFINITIONS){const root=this.objects.get(d.id);if(root)root.visible=(this.visible.get(d.id)??true)&&this.zoom>=d.minZoom&&this.zoom<=d.maxZoom;}
   }
-
-  setLayerVisible(id: MapLayerId, value: boolean): void {
-    this.visible.set(id, value);
-    const object = this.objects.get(id);
-    if (object) object.visible = value;
-  }
-
-  isLayerLoaded(id: MapLayerId): boolean { return this.loaded.has(id); }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    for (const object of this.objects.values()) {
-      object.traverse(child => {
-        const renderable = child as THREE.Line | THREE.Points;
-        if (renderable.geometry) renderable.geometry.dispose();
-      });
-    }
-    for (const material of this.materials.values()) material.dispose();
-    this.group.removeFromParent();
-    this.objects.clear();
-    this.materials.clear();
+  setLayerVisible(id:MapLayerId,value:boolean):void{this.visible.set(id,value);this.applyZoom();}
+  isLayerLoaded(id:MapLayerId):boolean{return this.loaded.has(id);}
+  dispose():void{
+    if(this.disposed)return;this.disposed=true;
+    this.group.traverse(child=>{
+      const renderable=child as THREE.Mesh|THREE.Line|THREE.Sprite;
+      if(renderable.geometry)renderable.geometry.dispose();
+      const material=renderable.material;
+      if(material){for(const m of Array.isArray(material)?material:[material]){if(m instanceof THREE.SpriteMaterial)m.map?.dispose();m.dispose();}}
+    });
+    this.group.removeFromParent();this.objects.clear();this.materials.clear();
   }
 }
