@@ -47,6 +47,7 @@ const geoNamesShardCache=new Map<number,SearchPlace[]>();
 const pendingGeoNamesShards=new Map<number,Promise<void>>();
 const MAX_CACHED_GEO_NAMES_SHARDS=8;
 let placeSearchSequence=0;
+let placeIndexReady:Promise<void>=Promise.resolve();
 const placeInput=byId<HTMLInputElement>("place-query");
 const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
 const placeSearchStatus=byId<HTMLSpanElement>("place-search-status");
@@ -207,6 +208,8 @@ async function updatePlaceSuggestions() {
   const request=++placeSearchSequence;
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
+  await placeIndexReady;
+  await placeIndexReady;
   try{await loadGeoNamesShard(Array.from(query)[0]);}
   catch(error){console.warn("GeoNames search shard failed to load",error);}
   if(request!==placeSearchSequence||query!==normalizePlaceQuery(placeInput.value))return;
@@ -260,7 +263,7 @@ async function focusSearchedPlace() {
 placeInput.addEventListener("input",()=>{void updatePlaceSuggestions();});
 placeInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();void focusSearchedPlace();}});
 byId("place-search-button").addEventListener("click",()=>{void focusSearchedPlace();});
-void loadPlaceIndex();
+placeIndexReady=loadPlaceIndex();
 
 
 let paused = false;
