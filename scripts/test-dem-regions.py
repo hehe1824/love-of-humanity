@@ -33,8 +33,8 @@ class RegionalDemBuilderTests(unittest.TestCase):
                     tiles[(item["x"], item["y"])] = np.frombuffer(raw, dtype="<u2").reshape(item["height"], item["width"])
                 np.testing.assert_array_equal(tiles[(0, 0)][:, -1], tiles[(255, 0)][:, 0])
                 np.testing.assert_array_equal(tiles[(0, 0)][-1, :], tiles[(0, 255)][0, :])
-                self.assertEqual(tiles[(0, 0)][0, 0], BUILDER.encode(elevation[:1, :1]).__len__() * 0 +
-                                 np.frombuffer(BUILDER.encode(elevation[:1, :1]), dtype="<u2")[0])
+                expected_first = np.frombuffer(BUILDER.encode(elevation[:1, :1]), dtype="<u2")[0]
+                self.assertEqual(tiles[(0, 0)][0, 0], expected_first)
             finally:
                 BUILDER.OUT_ROOT = old_root
 
