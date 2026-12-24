@@ -1,7 +1,7 @@
-# Love of Humanity — Product and interaction specification
+# A World in a Grain（一沙一世界） — Product and interaction specification
 
 ## Product premise
-A quiet, persistent Windows desktop companion. The globe is a distinct 3D object placed visually on the wallpaper plane, with a restrained soft contact shadow. The wallpaper itself remains a flat background; do not simulate a monitor, physical desk, pedestal, or room.
+A quiet, persistent Windows desktop companion for observing the world through a living globe and brief cross-disciplinary knowledge moments. The product name is inspired by William Blake's line “To see a world in a grain of sand.” Love of Humanity remains the project's humanistic principle, rather than the user-facing software title. The globe is a distinct 3D object placed visually on the wallpaper plane, with a restrained soft contact shadow. The wallpaper itself remains a flat background; do not simulate a monitor, physical desk, pedestal, or room.
 
 ## Visual direction
 - The globe and terrain use blue and white as the dominant palette: snow white, ice blue, pale cartographic blue, slate blue, and restrained deep blue for depth.
