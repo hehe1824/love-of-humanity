@@ -80,7 +80,6 @@ function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof wo
   const boundary = mesh(topology as never, topology.objects.countries as never, (a, b) => a !== b) as MultiLineString | null;
   const positions: number[] = [];
   const uvs: number[] = [];
-  const mapPositions: number[] = [];
   if (boundary) {
     for (const line of boundary.coordinates) {
       for (let i = 1; i < line.length; i += 1) {
@@ -96,8 +95,6 @@ function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof wo
             radius * Math.sin(polar) * Math.sin(azimuth)
           );
           uvs.push((longitude + 180) / 360, (latitude + 90) / 180);
-          const projected = mapEngine.project(longitude, latitude);
-          mapPositions.push(projected.x, projected.y, 0.004);
         }
       }
     }
@@ -105,14 +102,12 @@ function createCountryBoundaryGeometry(mapEngine: MapEngine, topology: typeof wo
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setAttribute("aMapPosition", new THREE.Float32BufferAttribute(mapPositions, 3));
   return geometry;
 }
 
 function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
   const graticule = mapEngine.graticule() as { coordinates: number[][][] };
   const positions: number[] = [];
-  const mapPositions: number[] = [];
   for (const line of graticule.coordinates) {
     for (let i = 1; i < line.length; i += 1) {
       for (const coordinate of [line[i - 1], line[i]]) {
@@ -126,8 +121,6 @@ function createGraticuleGeometry(mapEngine: MapEngine): THREE.BufferGeometry {
           radius * Math.cos(polar),
           radius * Math.sin(polar) * Math.sin(azimuth)
         );
-        const projected = mapEngine.project(longitude, latitude);
-        mapPositions.push(projected.x, projected.y, 0.002);
       }
     }
   }
@@ -184,7 +177,7 @@ export class GlobeView {
     this.boundaryMaterial = new THREE.ShaderMaterial({
       vertexShader: boundaryVertexShader,
       fragmentShader: boundaryFragmentShader,
-      uniforms: { uMapBlend: { value: 0 } },
+      uniforms: {},
       transparent: true,
       depthWrite: false
     });
@@ -233,30 +226,13 @@ export class GlobeView {
 
   private attachProjectedMapPositions(geometry: THREE.BufferGeometry) {
     const uv = geometry.getAttribute("uv") as THREE.BufferAttribute;
-    const positions = new Float32Array(uv.count * 3);
-    for (let i = 0; i < uv.count; i += 1) {
-      const longitude = uv.getX(i) * 360 - 180;
-      const latitude = uv.getY(i) * 180 - 90;
-      const projected = this.mapEngine.project(longitude, latitude);
-      positions[i * 3] = projected.x;
-      positions[i * 3 + 1] = projected.y;
-      positions[i * 3 + 2] = 0;
-    }
-    geometry.setAttribute("aMapPosition", new THREE.BufferAttribute(positions, 3));
+    // Geographic coordinates stay on the sphere; no flat-map vertex positions are attached.
   }
 
   /** Change the mathematical world projection without changing geographic source coordinates. */
   setProjection(name: MapProjectionName) {
     this.mapEngine.setProjection(name);
-    this.vectorLayers.setProjection();
-    const globeMesh = this.globe.children.find(child => child instanceof THREE.Mesh) as THREE.Mesh | undefined;
-    if (globeMesh) this.attachProjectedMapPositions(globeMesh.geometry);
-    const previous = this.boundaryLines.geometry;
-    this.boundaryLines.geometry = createCountryBoundaryGeometry(this.mapEngine);
-    previous.dispose();
-    const oldGraticule = this.graticuleLines.geometry;
-    this.graticuleLines.geometry = createGraticuleGeometry(this.mapEngine);
-    oldGraticule.dispose();
+    // Projection preferences are retained for future flat-map tools only. The primary globe stays spherical.
   }
 
   private loadElevationMap() {
