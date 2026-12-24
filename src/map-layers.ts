@@ -99,7 +99,7 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
   if(id==="railways")return .42;
   if(id==="boundaries")return /(admin-1|province|state)/.test(cls)? .48 : 0;
   if(id==="settlements") {
-    const rank=Number(property(props,"scalerank","rank","labelrank")??99);
+    const rank=Number(property(props,"scalerank","labelrank","rank","rank_max")??99);
     const pop=Number(property(props,"pop_max","population")??0);
     if(rank<=4||pop>=500000||/capital/.test(cls))return .04;
     if(rank<=7||pop>=100000)return .38;
