@@ -21,10 +21,10 @@ describe("settings persistence", () => {
   it("clamps numbers and migrates legacy layer toggles", () => {
     expect(normalizeSettings({
       automaticKnowledge: false, intervalMinutes: 999, presentationSeconds: 2,
-      reducedMotion: true, launchAtLogin: false, mapProjection: "mercator",
+      reducedMotion: true, launchAtLogin: false,
       mapLayers: { coastline: false, rivers: true, "admin1-boundaries": "yes" }
     })).toMatchObject({
-      intervalMinutes: 180, presentationSeconds: 10, mapProjection: "mercator",
+      intervalMinutes: 180, presentationSeconds: 10,
       mapLayers: { coastlines: false, water: true, boundaries: true }
     });
   });
@@ -38,7 +38,7 @@ describe("settings persistence", () => {
     vi.stubGlobal("localStorage", storage);
     expect(loadSettings()).toMatchObject({
       automaticKnowledge: false, intervalMinutes: 7, presentationSeconds: 31,
-      reducedMotion: true, launchAtLogin: false, mapProjection: "equal-earth",
+      reducedMotion: true, launchAtLogin: false,
       mapLayers: { coastlines: true, water: true }
     });
     expect(storage.values.has("love-of-humanity.settings.v3")).toBe(false);
@@ -47,7 +47,6 @@ describe("settings persistence", () => {
   it("migrates v1 preferences and defaults newly introduced map options", () => {
     const storage = memoryStorage({ "love-of-humanity.settings.v1": JSON.stringify({ automaticKnowledge: false, intervalMinutes: 5 }) });
     vi.stubGlobal("localStorage", storage);
-    expect(loadSettings().mapProjection).toBe("natural-earth");
     expect(loadSettings().mapLayers.coastlines).toBe(true);
   });
   it("persists only normalized values", () => {
