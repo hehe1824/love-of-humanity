@@ -180,12 +180,12 @@ export class MapLayerRenderer {
           for(const p of points.filter(valid)){
             const position=geoPosition(p,.018);
             const dot=new THREE.Mesh(new THREE.CircleGeometry(.006,8),new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false}));
-            dot.position.set(position[0],position[1],position[2]);dot.userData.geo=p;dot.userData.kind="symbol";dot.userData.minZoom=minZoom;
+            dot.position.set(position[0],position[1],position[2]);dot.userData.geo=p;dot.userData.kind="symbol";dot.userData.lift=.018;dot.userData.minZoom=minZoom;
             const normal=new THREE.Vector3(position[0],position[1],position[2]).normalize();dot.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);root.add(dot);
             const name=labelText(feature.properties);
             if(name){
               const sprite=makeLabel(name,d.color),labelPos=geoPosition(p,.025);
-              sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=p;sprite.userData.minZoom=minZoom;
+              sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=p;sprite.userData.lift=.025;sprite.userData.minZoom=minZoom;
               labels.push({sprite,priority:100-minZoom*100,point:p,minZoom});
             }
           }
@@ -219,7 +219,7 @@ export class MapLayerRenderer {
     for(const material of this.materials.values())material.uniforms.uMapBlend.value=blend;
     for(const root of this.objects.values())root.traverse(child=>{
       const geo=child.userData.geo as Position|undefined;if(!geo)return;
-      const sphere=geoPosition(geo,.025),flat=[(geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
+      const sphere=geoPosition(geo,Number(child.userData.lift??.025)),flat=[(geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
       child.position.set(
         THREE.MathUtils.lerp(sphere[0],flat[0],blend),
         THREE.MathUtils.lerp(sphere[1],flat[1],blend),
