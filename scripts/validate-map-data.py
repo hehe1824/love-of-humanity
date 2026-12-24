@@ -231,7 +231,16 @@ def main():
             or ("reynisfjara" not in black_beach_aliases and black_beach_english != "reynisfjara")):
         raise SystemExit("Reynisfjara must support Chinese descriptive and English-name search")
     great_barrier = by_name["大堡礁"]
-    if great_barrier.get("wikidata_id") != "Q7343" or great_barrier.get("category") != "reef" or not {"Great Barrier Reef", "澳大利亚珊瑚礁"}.issubset(set(great_barrier["aliases"])):
+    # Searchable fields include the primary name, English name, and aliases.
+    # Requiring name_en to be duplicated in aliases rejects valid records.
+    great_barrier_terms = {
+        unicodedata.normalize("NFKC", value).casefold().strip()
+        for value in (great_barrier.get("name"), great_barrier.get("name_en"), *(great_barrier.get("aliases") or []))
+        if isinstance(value, str)
+    }
+    if (great_barrier.get("wikidata_id") != "Q7343"
+            or great_barrier.get("category") != "reef"
+            or not {"大堡礁", "great barrier reef", "澳大利亚珊瑚礁"}.issubset(great_barrier_terms)):
         raise SystemExit("Great Barrier Reef must remain searchable by Chinese and English names")
     if len(poi["features"]) > 10000:
         raise SystemExit("Global curated attraction index exceeds the 10,000-record budget")
