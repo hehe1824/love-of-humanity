@@ -144,6 +144,11 @@ export class MapLayerRenderer {
   private loaded=new Set<MapLayerId>();
   private loading=new Set<MapLayerId>();
   private failed=new Set<MapLayerId>();
+  private settlementRoot:THREE.Group|null=null;
+  private settlementLabels:{text:string;priority:number;point:Position;minZoom:number}[]=[];
+  private settlementLabelCursor=0;
+  private occupiedLabels=new Map<string,Position[]>();
+  private settlementLabelCount=0;
   private zoom=0;
   private disposed=false;
   constructor(private globe:THREE.Group) {
@@ -231,27 +236,19 @@ export class MapLayerRenderer {
           root.add(instances);
         }
       }
-      labels.sort((a,b)=>b.priority-a.priority);
-      const occupied=new Map<string,Position[]>();
-      for(const item of labels){
-        const [lon,lat]=item.point,gx=Math.floor((lon+180)/5),gy=Math.floor((lat+90)/3);
-        let collision=false;
-        for(let dx=-1;dx<=1&&!collision;dx++)for(let dy=-1;dy<=1&&!collision;dy++){
-          for(const p of occupied.get(`${gx+dx}:${gy+dy}`)??[]){
-            if(Math.abs(p[0]-lon)<5&&Math.abs(p[1]-lat)<3){collision=true;break;}
-          }
-        }
-        if(collision)continue;
-        const key=`${gx}:${gy}`,bucket=occupied.get(key)??[];bucket.push(item.point);occupied.set(key,bucket);
-        const sprite=makeLabel(item.text,d.color),labelPos=geoPosition(item.point,.004);
-        sprite.scale.multiplyScalar(item.minZoom<.1?1.15:item.minZoom<.5?1:.85);
-        sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=item.point;sprite.userData.lift=.025;sprite.userData.minZoom=item.minZoom;
-        root.add(sprite);
+      if(d.id==="settlements"){
+        labels.sort((a,b)=>b.priority-a.priority);
+        this.settlementRoot=root;
+        this.settlementLabels=labels;
+        this.settlementLabelCursor=0;
+        this.occupiedLabels.clear();
+        this.settlementLabelCount=0;
       }
       if(this.disposed){root.traverse(child=>{const item=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};item.geometry?.dispose();const material=item.material;if(material)for(const entry of Array.isArray(material)?material:[material])entry.dispose();});return;}
       this.loaded.add(d.id);
       if(root.children.length){
         this.objects.set(d.id,root);this.group.add(root);this.applyZoom();
+        if(d.id==="settlements")this.buildSettlementLabelsForZoom();
       }
     }catch(error){
       this.failed.add(d.id);
@@ -259,8 +256,36 @@ export class MapLayerRenderer {
     }
     finally{this.loading.delete(d.id);}
   }
+  private buildSettlementLabelsForZoom():void {
+    if(this.disposed||this.visible.get("settlements")===false||!this.settlementRoot)return;
+    const maxLabels=1200;
+    while(this.settlementLabelCursor<this.settlementLabels.length&&this.settlementLabelCount<maxLabels){
+      const item=this.settlementLabels[this.settlementLabelCursor];
+      if(item.minZoom>this.zoom)break;
+      this.settlementLabelCursor++;
+      const [lon,lat]=item.point,gx=Math.floor((lon+180)/5),gy=Math.floor((lat+90)/3);
+      let collision=false;
+      for(let dx=-1;dx<=1&&!collision;dx++)for(let dy=-1;dy<=1&&!collision;dy++){
+        for(const p of this.occupiedLabels.get(gx+dx+":"+ (gy+dy))??[]){
+          if(Math.abs(p[0]-lon)<5&&Math.abs(p[1]-lat)<3){collision=true;break;}
+        }
+      }
+      if(collision)continue;
+      const key=gx+":"+gy,bucket=this.occupiedLabels.get(key)??[];
+      bucket.push(item.point);this.occupiedLabels.set(key,bucket);
+      const sprite=makeLabel(item.text,DEFINITIONS.find(d=>d.id==="settlements")!.color);
+      const labelPos=geoPosition(item.point,.004);
+      sprite.scale.multiplyScalar(item.minZoom<.1?1.15:item.minZoom<.5?1:.85);
+      sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);
+      sprite.userData.geo=item.point;sprite.userData.lift=.004;sprite.userData.minZoom=item.minZoom;
+      this.settlementRoot.add(sprite);
+      this.settlementLabelCount++;
+    }
+  }
+
   setZoom(value:number):void{
     this.zoom=THREE.MathUtils.clamp(value,0,1);
+    this.buildSettlementLabelsForZoom();
     for(const d of DEFINITIONS){
       if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)&&!this.failed.has(d.id)){
         void this.loadLayer(d);
@@ -277,6 +302,7 @@ export class MapLayerRenderer {
   }
   setLayerVisible(id:MapLayerId,value:boolean):void{
     this.visible.set(id,value);
+    if(id==="settlements"&&value)this.buildSettlementLabelsForZoom();
     const definition=DEFINITIONS.find(item=>item.id===id);
     if(value&&definition){
       // An explicit user toggle is the retry action for a previously failed
@@ -301,5 +327,6 @@ export class MapLayerRenderer {
       }
     });
     this.group.removeFromParent();this.objects.clear();this.materials.clear();this.loaded.clear();this.loading.clear();this.failed.clear();
+    this.settlementRoot=null;this.settlementLabels=[];this.occupiedLabels.clear();this.settlementLabelCount=0;
   }
 }
