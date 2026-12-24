@@ -27,7 +27,16 @@
             <p id="card-body">Let a place become the beginning of an idea.</p>
             <div class="card-meta" id="card-meta">LOVE OF HUMANITY</div>
           </div>
-          <div class="bottom-controls">
+          <details class="layer-panel">
+  <summary>Map layers</summary>
+  <label><input type="checkbox" data-map-layer="water" checked /> Water bodies</label>
+  <label><input type="checkbox" data-map-layer="rivers" checked /> Rivers</label>
+  <label><input type="checkbox" data-map-layer="boundaries" checked /> Administrative boundaries</label>
+  <label><input type="checkbox" data-map-layer="roads" checked /> Roads</label>
+  <label><input type="checkbox" data-map-layer="railways" checked /> Railways</label>
+  <label><input type="checkbox" data-map-layer="settlements" checked /> Settlements</label>
+</details>
+<div class="bottom-controls">
             <button class="quiet-button" id="discover">Discover something</button>
             <button class="quiet-button" id="pause">Pause rotation</button>
             <span class="hint">Drag to explore · Scroll to approach</span>
