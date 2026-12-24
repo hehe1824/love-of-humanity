@@ -180,6 +180,30 @@ const features: MapFeature[] = [
     description: "《故都的秋》描写的城市级空间，不对应单一可考证的故址。"
   },
   {
+    id: "xilin-temple",
+    name: "庐山西林寺",
+    aliases: ["题西林壁", "西林寺", "苏轼题西林壁"],
+    geometry: { type: "Point", coordinates: [115.96, 29.57] },
+    focus: [115.96, 29.57],
+    description: "苏轼《题西林壁》的题写地点关联，位于庐山西林寺一带。"
+  },
+  {
+    id: "west-lake-hangzhou",
+    name: "杭州西湖",
+    aliases: ["饮湖上初晴后雨", "西湖", "苏轼西湖"],
+    geometry: { type: "Point", coordinates: [120.15, 30.24] },
+    focus: [120.15, 30.24],
+    description: "苏轼《饮湖上初晴后雨》描写的西湖景观。"
+  },
+  {
+    id: "tianmen-mountain-yangtze",
+    name: "长江天门山段",
+    aliases: ["望天门山", "天门山李白", "李白天门山"],
+    geometry: { type: "Point", coordinates: [118.36, 31.58] },
+    focus: [118.36, 31.58],
+    description: "李白《望天门山》描写的长江与天门山景观区域。"
+  },
+  {
     id: "shu-road-route",
     name: "秦岭—蜀道通道（概略）",
     aliases: ["蜀道难", "蜀道", "秦蜀古道"],
