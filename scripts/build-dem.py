@@ -89,11 +89,12 @@ def main() -> None:
             raise RuntimeError("ETOPO longitude axis must be monotonic")
         wrap_longitude = lon[0] >= 0 and lon[-1] > 180
         split = int(np.searchsorted(lon, 180.0)) if wrap_longitude else 0
-        reduced = np.empty((HEIGHT, WIDTH), dtype=np.float32)
-        # Process only five source rows at a time. The previous implementation
-        # materialized the entire ~1.8 GB global grid plus a float32 copy.
-        # This keeps working memory close to one 5-row stripe (~4 MB).
-        for out_y in range(HEIGHT):
+        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+        partial_output = OUTPUT.with_suffix(".u16.part")
+        # Stream each reduced output row directly to disk. This avoids both
+        # the ~37 MB float32 output raster and a second full encoded copy.
+        with partial_output.open("wb") as output:
+          for out_y in range(HEIGHT):
             if lat_descending:
                 row_start = out_y * 5
             else:
@@ -108,15 +109,17 @@ def main() -> None:
                 stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
             if stripe.shape[1] < WIDTH * 5:
                 raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
-            reduced[out_y, :] = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
+            reduced_row = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
+            encoded_row = np.rint((np.clip(reduced_row, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
+                                  / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
+            output.write(encoded_row.tobytes())
             if (out_y + 1) % 360 == 0:
                 print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
-    encoded = np.rint((np.clip(reduced, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
-                      / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    encoded.tofile(OUTPUT)
-    if OUTPUT.stat().st_size != WIDTH * HEIGHT * 2:
+    expected_bytes = WIDTH * HEIGHT * 2
+    if partial_output.stat().st_size != expected_bytes:
+        partial_output.unlink(missing_ok=True)
         raise RuntimeError("Encoded DEM has an unexpected byte length")
+    partial_output.replace(OUTPUT)
     manifest_path = ROOT / "public" / "data" / "map" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     manifest["dem"] = {
