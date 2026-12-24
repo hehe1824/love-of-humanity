@@ -91,7 +91,29 @@ def record_search_initials(record: dict) -> set[str]:
     return initials
 
 
+def cached_shards_are_complete() -> bool:
+    manifest_path = OUTPUT_DIR / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("shard_count") != SHARD_COUNT or manifest.get("shard_algorithm") != "multiplicative-hash-v1":
+            return False
+        shards = manifest.get("shards")
+        if not isinstance(shards, list) or len(shards) != SHARD_COUNT:
+            return False
+        for shard in shards:
+            path = OUTPUT_DIR / str(shard.get("file", ""))
+            if not path.is_file() or path.stat().st_size != shard.get("bytes"):
+                return False
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def main() -> None:
+    if os.environ.get("LOVE_HUMANITY_REBUILD_GEONAMES") != "1" and cached_shards_are_complete():
+        print("GeoNames shard cache is complete; skipping the multi-million-record rebuild")
+        return
+
     all_zip = CACHE / "allCountries.zip"
     alt_zip = CACHE / "alternateNamesV2.zip"
     download(ALL_URL, all_zip)
