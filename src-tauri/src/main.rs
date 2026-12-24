@@ -26,12 +26,12 @@ fn main() {
             let next = MenuItem::with_id(app, "next", "下一条知识", true, None::<&str>)?;
             let immersive = MenuItem::with_id(app, "immersive", "切换沉浸模式", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "退出 Love of Humanity", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "退出 A World in a Grain", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_hide, &pause, &next, &immersive, &settings, &quit])?;
 
             let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Love of Humanity")
+                .tooltip("A World in a Grain")
                 .on_menu_event(|app, event| {
                     match event.id().as_ref() {
                         "show_hide" => { let _ = app.emit("tray://toggle-wallpaper", ()); }
@@ -60,5 +60,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running Love of Humanity");
+        .expect("error while running A World in a Grain");
 }
