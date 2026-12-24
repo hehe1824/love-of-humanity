@@ -15,7 +15,7 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 ## Spherical navigation and scale-dependent detail
 - The globe remains spherical at every zoom level. Do not morph it into a plane or switch to a flat projection; zooming closer is the map interaction.
 - Use exponential globe/camera scaling so the camera approaches the surface without passing through it. Dragging and focus navigation remain available at close zoom.
-- The compact global NOAA ETOPO 2022 5-arc-minute DEM is the fallback relief source. Optional 1-arc-minute regional packs provide a higher-resolution data format, but runtime GPU streaming/LOD is still an acceptance gate.
+- The compact global NOAA ETOPO 2022 5-arc-minute DEM is the fallback relief source. Optional 1-arc-minute regional packs are loaded into a bounded GPU texture at close zoom when installed; no regional pack is bundled by default, and real GPU/edge testing remains an acceptance gate.
 - Oceans, lakes, and major river centerlines share one blue water visibility layer. Coastlines are a separate vector stroke. Small waterways are deliberately omitted from the global base.
 - Reveal denser vector context only as zoom increases. The current implementation loads dense global overlays by zoom threshold; geographic vector tiling remains future work.
 - Topic coordinates orient the spherical globe approximately; the product does not claim building-level, survey-grade, or turn-by-turn precision.
