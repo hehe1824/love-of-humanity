@@ -87,8 +87,8 @@ function rebuildSearchBuckets():void {
   const next=new Map<string,SearchPlace[]>();
   const add=(places:SearchPlace[])=>{
     for(const place of places){
-      const terms=[place.label,place.name,...place.aliases];
-      place.searchText=terms.map(normalizePlaceQuery).filter(Boolean).join("\\u0000");
+      const terms=place.kind==="geonames"?[place.name,...place.aliases]:[place.label,place.name,...place.aliases];
+      place.searchText=[place.label,...terms].map(normalizePlaceQuery).filter(Boolean).join("\\u0000");
       for(const initial of searchInitials(terms)){
         const bucket=next.get(initial)??[];
         bucket.push(place);
