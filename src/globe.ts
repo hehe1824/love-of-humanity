@@ -134,7 +134,8 @@ export class GlobeView {
   private camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100000);
   private globe = new THREE.Group();
   private material: THREE.ShaderMaterial;
-  private frame = 0;
+  private frame: number | undefined;
+  private idleTimer: number | undefined;
   private running = true;
   private reduced: boolean;
   private observer: ResizeObserver;
@@ -185,7 +186,7 @@ export class GlobeView {
     this.bindInput();
     this.resize();
     document.addEventListener("visibilitychange", this.onVisibility);
-    this.animate(0);
+    this.wake();
     void this.loadElevationData();
   }
 
@@ -211,6 +212,7 @@ export class GlobeView {
       this.material.uniforms.uHasElevation.value = 1;
       old.dispose();
       this.elevationTexture = texture;
+      this.wake();
     } catch (error) {
       console.info("Real elevation data unavailable; retaining procedural fallback.", error);
     }
@@ -222,11 +224,17 @@ export class GlobeView {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    this.wake();
   };
 
   private bindInput() {
     const el = this.renderer.domElement;
-    el.addEventListener("pointerdown", e => { this.dragging = true; this.lastPointer.set(e.clientX,e.clientY); el.setPointerCapture(e.pointerId); });
+    el.addEventListener("pointerdown", e => {
+      this.dragging = true;
+      this.lastPointer.set(e.clientX,e.clientY);
+      el.setPointerCapture(e.pointerId);
+      this.wake();
+    });
     el.addEventListener("pointermove", e => {
       if (!this.dragging) return;
       const dx=e.clientX-this.lastPointer.x, dy=e.clientY-this.lastPointer.y;
@@ -234,22 +242,26 @@ export class GlobeView {
       this.targetRotation.y = THREE.MathUtils.clamp(this.targetRotation.y+dy*0.004,-1.1,1.1);
       this.lastPointer.set(e.clientX,e.clientY);
     });
-    const end=()=>{this.dragging=false;};
+    const end=()=>{this.dragging=false;this.wake();};
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
       this.targetZoom=THREE.MathUtils.clamp(this.targetZoom-Math.sign(e.deltaY)*0.075,0,1);
+      this.wake();
     },{passive:false});
   }
 
   setTarget(latitude:number,longitude:number) {
     this.targetRotation.x = THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
+    this.wake();
   }
 
   focusLocation(latitude:number,longitude:number,zoom=0.56) {
-    this.setTarget(latitude,longitude);
+    this.targetRotation.x = THREE.MathUtils.degToRad(longitude);
+    this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
     this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.98);
+    this.wake();
   }
 
   private updateZoom(delta:number) {
@@ -264,24 +276,64 @@ export class GlobeView {
     this.globe.scale.setScalar(scale);
     this.camera.position.set(0,0,scale*(1.28+altitude));
   }
-  setRunning(value:boolean) { this.running=value; }
-  setReducedMotion(value:boolean) { this.reduced=value; }
+  setRunning(value:boolean) { this.running=value; this.wake(); }
+  setReducedMotion(value:boolean) { this.reduced=value; this.wake(); }
   resetView() {
     this.targetZoom=0;
     this.targetRotation.set(0,0);
+    this.wake();
   }
   async setLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean): Promise<void> {
     if(id==="water")this.material.uniforms.uWaterVisible.value=visible?1:0;
     this.mapLayers.setLayerVisible(id, visible);
+    this.wake();
   }
   setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) {
     void this.setLayerVisible(id, visible);
   }
-  private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
+
+  private needsContinuousFrames():boolean {
+    const yawDelta=Math.atan2(Math.sin(this.targetRotation.x-this.globe.rotation.y),Math.cos(this.targetRotation.x-this.globe.rotation.y));
+    const pitchDelta=this.targetRotation.y-this.globe.rotation.x;
+    const zoomDelta=this.targetZoom-this.zoom;
+    const idleSpin=!this.reduced&&this.running&&!this.dragging&&this.zoom<0.25;
+    return this.dragging||idleSpin||Math.abs(yawDelta)>0.0005||Math.abs(pitchDelta)>0.0005||Math.abs(zoomDelta)>0.0005;
+  }
+
+  private scheduleNextFrame():void {
+    if(this.disposed||document.hidden)return;
+    if(this.needsContinuousFrames()){
+      this.frame=requestAnimationFrame(this.animate);
+    }else{
+      // Static wallpaper scenes need only occasional repainting; wake() restores
+      // full-rate frames immediately for user input, focus, resize or state changes.
+      this.idleTimer=window.setTimeout(()=>{
+        this.idleTimer=undefined;
+        if(!this.disposed&&!document.hidden)this.frame=requestAnimationFrame(this.animate);
+      },400);
+    }
+  }
+
+  private wake():void {
+    if(this.disposed||document.hidden)return;
+    if(this.idleTimer!==undefined){window.clearTimeout(this.idleTimer);this.idleTimer=undefined;}
+    if(this.frame!==undefined){cancelAnimationFrame(this.frame);this.frame=undefined;}
+    this.lastTime=0;
+    this.frame=requestAnimationFrame(this.animate);
+  }
+
+  private onVisibility = () => {
+    if(document.hidden){
+      if(this.frame!==undefined){cancelAnimationFrame(this.frame);this.frame=undefined;}
+      if(this.idleTimer!==undefined){window.clearTimeout(this.idleTimer);this.idleTimer=undefined;}
+    }else{
+      this.wake();
+    }
+  };
 
   private animate = (time:number) => {
-    if (document.hidden) return;
-    this.frame=requestAnimationFrame(this.animate);
+    this.frame=undefined;
+    if(document.hidden||this.disposed)return;
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
     this.updateZoom(delta);
@@ -298,11 +350,14 @@ export class GlobeView {
       this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
     }
     this.renderer.render(this.scene,this.camera);
+    this.scheduleNextFrame();
   };
 
   dispose() {
     this.disposed = true;
-    cancelAnimationFrame(this.frame); this.observer.disconnect();
+    if(this.frame!==undefined)cancelAnimationFrame(this.frame);
+    if(this.idleTimer!==undefined)window.clearTimeout(this.idleTimer);
+    this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
     this.mapLayers.dispose();
     this.material.dispose();
