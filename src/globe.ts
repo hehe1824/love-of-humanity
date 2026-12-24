@@ -66,12 +66,54 @@ void main() {
   gl_FragColor = vec4(color, 1.0);
 }`;
 
+const atmosphereVertexShader = `
+varying vec3 vWorldNormal;
+varying vec3 vWorldPosition;
+
+void main() {
+  vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+  vWorldPosition = worldPosition.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
+}`;
+
+const atmosphereFragmentShader = `
+precision highp float;
+varying vec3 vWorldNormal;
+varying vec3 vWorldPosition;
+uniform vec3 uSunDirection;
+uniform float uMapBlend;
+
+void main() {
+  vec3 normal = normalize(vWorldNormal);
+  vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
+  vec3 sunDirection = normalize(uSunDirection);
+
+  float viewCosine = clamp(dot(normal, viewDirection), 0.0, 1.0);
+  float limb = 1.0 - viewCosine;
+  float horizon = pow(limb, 2.35);
+  float thinRim = pow(limb, 6.0);
+
+  float sunFacing = max(dot(normal, sunDirection), 0.0);
+  float daylight = 0.24 + 0.76 * smoothstep(-0.12, 0.72, dot(normal, sunDirection));
+  float forwardScatter = pow(max(dot(viewDirection, sunDirection), 0.0), 5.0);
+
+  vec3 horizonBlue = vec3(0.22, 0.55, 0.86);
+  vec3 sunlightBlue = vec3(0.58, 0.78, 0.96);
+  vec3 scatterColor = mix(horizonBlue, sunlightBlue, smoothstep(0.05, 0.85, sunFacing));
+  scatterColor += vec3(0.08, 0.10, 0.12) * forwardScatter;
+
+  float alpha = (horizon * 0.245 + thinRim * 0.12) * daylight;
+  alpha *= 1.0 - smoothstep(0.18, 0.82, uMapBlend);
+  gl_FragColor = vec4(scatterColor, clamp(alpha, 0.0, 0.42));
+}`;
+
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private globe = new THREE.Group();
-  private material: THREE.ShaderMaterial;
+  private material: THREE.ShaderMaterial;\n  private atmosphereMaterial: THREE.ShaderMaterial;
   private frame = 0;
   private running = true;
   private reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -94,7 +136,30 @@ export class GlobeView {
       uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 } }
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 128, 96), this.material);
+    sphere.renderOrder = 0;
     this.globe.add(sphere);
+
+    // A thin, view-dependent scattering shell; it rotates with the globe and fades in map mode.
+    this.atmosphereMaterial = new THREE.ShaderMaterial({
+      vertexShader: atmosphereVertexShader,
+      fragmentShader: atmosphereFragmentShader,
+      uniforms: {
+        uSunDirection: { value: new THREE.Vector3(-0.48, 0.62, 0.78).normalize() },
+        uMapBlend: { value: 0 }
+      },
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      toneMapped: false
+    });
+    const atmosphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.335, 96, 64),
+      this.atmosphereMaterial
+    );
+    atmosphere.renderOrder = 2;
+    this.globe.add(atmosphere);
     this.scene.add(this.globe);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
@@ -129,7 +194,7 @@ export class GlobeView {
       this.zoom=THREE.MathUtils.clamp(this.zoom+Math.sign(e.deltaY)*0.075,0,1);
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
-      this.material.uniforms.uMapBlend.value=blend;
+      this.material.uniforms.uMapBlend.value=blend;\n      this.atmosphereMaterial.uniforms.uMapBlend.value=blend;
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
@@ -161,7 +226,7 @@ export class GlobeView {
   dispose() {
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
-    this.material.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.material.dispose(); this.atmosphereMaterial.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }
