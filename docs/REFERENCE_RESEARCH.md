@@ -192,3 +192,28 @@ Product constraint (2026-12-24): Love of Humanity is a lightweight desktop idle/
 - The app must remain responsive and visually stable on ordinary integrated-GPU Windows hardware.
 
 This lightweight budget supersedes the earlier suggestion to treat a global 10 m imagery pack as a normal deliverable. The product target is a compact offline globe with selective high-detail regions, not a global offline Google Earth clone.
+
+## Compact relief-map approach: DEM-derived normals plus contour bands
+
+User clarification (2026-12-24): the desired relief treatment is the previously supplied visual reference: restrained layered elevation bands/contour curves, not high-resolution terrain meshes or photogrammetry. Prefer a small global height dataset and derive the visual layers from it.
+
+### Selected approach
+- Retain a compact global DEM/height raster as the single source of truth. The existing NOAA ETOPO 2022 60-arc-second preparation path is a suitable prototype source; downsample to a measured resolution appropriate for the globe rather than keeping a large raw source. Candidate output: 2048x1024, 16-bit height + validity mask (~8 MiB uncompressed); benchmark 1024x512 (~2 MiB) as the lighter base. Do not commit to the larger size until visual comparison proves it necessary.
+- Generate a normal map from neighboring height samples (or derive normals in the shader from the height texture). A separate high-resolution normal download is unnecessary; the normal map is a derivative, not an independent geographic dataset.
+- Generate contour isolines/bands from the same DEM. For the initial globe, prefer shader-based contour bands/lines using height samples and configurable interval/line width; alternatively generate a compact contour vector/texture offline if shader artifacts or polar seams are unacceptable.
+- Apply a restrained hypsometric palette and thin pale contour lines inspired by the supplied reference. This is a cartographic relief style, not satellite imagery. Keep it as a toggleable overlay so satellite imagery remains the primary surface appearance.
+- No high-resolution DEM, local terrain mesh, global 3D building model, or per-region high-detail pack is required for the first release.
+
+### Rendering and data rules
+1. Keep one compact DEM texture with explicit min/max elevation and validity mask; use 16-bit samples to preserve useful height precision.
+2. Derive normals using geodesically-aware neighbor spacing (longitude spacing shrinks with latitude); avoid treating the equirectangular grid as uniform in both axes.
+3. Contours must come from measured DEM values, not procedural random noise. Set interval/opacity so lines remain subtle at global scale and do not shimmer while rotating.
+4. Handle no-data, poles, and the longitude wrap seam explicitly. Do not draw contour lines across missing-data regions.
+5. The relief layer must be independent of imagery, atmosphere, and camera controls. It must work offline and remain low cost on integrated GPUs.
+6. Keep the compact data budget: compare 1024x512 and 2048x1024 assets, include dimensions/bytes in the manifest, and choose the smallest version that still produces acceptable visible relief at the normal desktop globe size.
+
+### Revised priority
+P0: compact global height raster + normal derivation + subtle contour overlay + offline globe.
+P1: compact global imagery only if it fits the base installer budget; otherwise use a separate small optional imagery pack.
+P2: optional regional imagery detail only if there is a demonstrated user need.
+Defer high-resolution terrain meshes, global 3D buildings, and photogrammetry.
