@@ -290,7 +290,7 @@ const features: MapFeature[] = [
     id: "south-asian-monsoon", name: "南亚季风区", aliases: ["南亚季风区", "印度季风区", "南亚季风", "Indian Monsoon"],
     geometry: { type: "Polygon", coordinates: [[[60.0,5.0],[68.0,28.0],[80.0,31.0],[94.0,28.0],[100.0,20.0],[91.0,5.0],[75.0,2.0],[60.0,5.0]]] },
     focus: [80.0,20.0], description: "南亚季风影响区教学示意范围，季风降水和风场边界随季节变化。"
-  }
+  },
   {
     id: "history-qin-xianyang", name: "秦都咸阳", aliases: ["秦统一六国 咸阳", "秦都咸阳", "秦朝咸阳"],
     geometry: { type: "Point", coordinates: [108.71, 34.33] }, focus: [108.71, 34.33],
