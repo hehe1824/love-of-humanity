@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { MapLayerRenderer } from "./map-layers";
+import { RegionalDemLoader, type RegionalDemBounds } from "./regional-dem";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -28,6 +29,10 @@ uniform float uZoom;
 uniform sampler2D uElevation;
 uniform float uHasElevation;
 uniform float uWaterVisible;
+uniform sampler2D uRegionalElevation;
+uniform float uHasRegionalElevation;
+uniform vec4 uRegionalBounds;
+uniform vec2 uRegionalTexel;
 uniform vec2 uDemTexel;
 uniform float uReliefExaggeration;
 
@@ -55,9 +60,24 @@ float fbm(vec3 p) {
   }
   return sum / total;
 }
-float demMeters(vec2 uv) {
-  // DEM is stored west-to-east, north-to-south in geographic order.
+float globalDemMeters(vec2 uv) {
+  // Global DEM is stored west-to-east, north-to-south in geographic order.
   return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
+}
+float regionalMask(float longitudeDegrees,float latitudeDegrees) {
+  float inside = step(uRegionalBounds.x,longitudeDegrees) * step(longitudeDegrees,uRegionalBounds.y)
+               * step(uRegionalBounds.z,latitudeDegrees) * step(latitudeDegrees,uRegionalBounds.w);
+  return inside * uHasRegionalElevation;
+}
+float demMeters(vec2 uv,float longitudeDegrees,float latitudeDegrees) {
+  float globalMeters=globalDemMeters(uv);
+  if(uHasRegionalElevation<0.5)return globalMeters;
+  vec2 localUv=vec2(
+    (longitudeDegrees-uRegionalBounds.x)/max(uRegionalBounds.y-uRegionalBounds.x,0.000001),
+    (uRegionalBounds.w-latitudeDegrees)/max(uRegionalBounds.w-uRegionalBounds.z,0.000001)
+  );
+  float regionalMeters=texture2D(uRegionalElevation,clamp(localUv,0.0,1.0)).r*20000.0-11000.0;
+  return mix(globalMeters,regionalMeters,regionalMask(longitudeDegrees,latitudeDegrees));
 }
 void main() {
   vec3 sphereCoord = normalize(vSphereCoord);
@@ -67,8 +87,10 @@ void main() {
   float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
   vec2 demUv = vec2((longitude + 3.14159265359) / 6.28318530718,
                     (1.57079632679 - latitude) / 3.14159265359);
-  float meters = demMeters(demUv);
-  float hasDem = uHasElevation;
+  float longitudeDegrees=degrees(longitude);
+  float latitudeDegrees=degrees(latitude);
+  float meters = demMeters(demUv,longitudeDegrees,latitudeDegrees);
+  float hasDem = max(uHasElevation,regionalMask(longitudeDegrees,latitudeDegrees));
   float terrain01 = mix(procedural, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
 
   vec3 snow = vec3(0.965, 0.978, 0.985);
@@ -103,13 +125,18 @@ void main() {
   vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
   // east × up points toward geographic north for the globe's lon/lat basis.
   vec3 north = normalize(cross(east, up));
-  float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0));
-  float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0));
+  float regionalWeight=regionalMask(longitudeDegrees,latitudeDegrees);
+  float regionalLonStep=radians(uRegionalBounds.y-uRegionalBounds.x)*uRegionalTexel.x;
+  float regionalLatStep=radians(uRegionalBounds.w-uRegionalBounds.z)*uRegionalTexel.y;
+  float lonStep=mix(6.28318530718*uDemTexel.x,regionalLonStep,regionalWeight);
+  float latStep=mix(3.14159265359*uDemTexel.y,regionalLatStep,regionalWeight);
+  float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0),longitudeDegrees-degrees(lonStep),latitudeDegrees);
+  float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0),longitudeDegrees+degrees(lonStep),latitudeDegrees);
   // DEM V increases southward: north is a smaller V coordinate.
-  float upH = demMeters(demUv - vec2(0.0, uDemTexel.y));
-  float downH = demMeters(demUv + vec2(0.0, uDemTexel.y));
-  float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
-  float latAngle = 3.14159265359 * uDemTexel.y;
+  float upH = demMeters(demUv - vec2(0.0, uDemTexel.y),longitudeDegrees,latitudeDegrees+degrees(latStep));
+  float downH = demMeters(demUv + vec2(0.0, uDemTexel.y),longitudeDegrees,latitudeDegrees-degrees(latStep));
+  float lonAngle = lonStep * max(cos(radians(latitudeDegrees)), 0.025);
+  float latAngle = latStep;
   float slopeEast = ((rightH - leftH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
   float slopeNorth = ((upH - downH) / 6371000.0) / max(2.0 * latAngle, 0.000001) * uReliefExaggeration;
   vec3 terrainNormal = normalize(vNormal - (normalize(normalMatrix * east) * slopeEast + normalize(normalMatrix * north) * slopeNorth) * hasDem);
