@@ -96,7 +96,8 @@ void main() {
   vec3 up = normalize(vPosition);
   vec3 eastCandidate = vec3(-up.z, 0.0, up.x);
   vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
-  vec3 north = normalize(cross(up, east));
+  // east × up points toward geographic north for the globe's lon/lat basis.
+  vec3 north = normalize(cross(east, up));
   float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0));
   float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0));
   // DEM V increases southward: north is a smaller V coordinate.
