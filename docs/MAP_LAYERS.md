@@ -18,7 +18,7 @@ The globe is a layered geographic viewer, not a baked map image. Every overlay i
 - Natural Earth is deliberately generalized: it is suitable for global and continental views, not street navigation or complete local road coverage.
 
 ### Optional regional detail packs
-- **OpenStreetMap** regional extracts can supply denser local roads, waterways, settlements, railways and administrative boundaries. Treat this as an optional installable/offline regional pack, not a mandatory global download. Retain OSM attribution and comply with ODbL share-alike/database obligations.
+- **OpenStreetMap** regional extracts can supply denser local roads, settlements, railways and administrative boundaries. Small waterways are excluded from the product even in regional views. Treat OSM as an optional installable/offline regional pack, not a mandatory global download. Retain OSM attribution and comply with ODbL share-alike/database obligations.
 - **HydroSHEDS / HydroRIVERS** can be evaluated for hydrologically consistent river networks and flow-derived layers. Check the license and citation for each exact product before bundling; HydroSHEDS products can have differing source/license conditions. Do not assume every HydroSHEDS layer has identical terms.
 - Keep the first global build small. Do not bundle full-resolution global OSM or multi-gigabyte hydrography grids. A user can add selected regional packs later.
 
@@ -35,8 +35,8 @@ The globe is a layered geographic viewer, not a baked map image. Every overlay i
 ## Scale and clutter rules
 
 - Global view: country boundaries, major rivers/lakes, capitals and major cities, primary transport corridors, sparse major contours.
-- Continental/regional view: first-order administrative boundaries, more settlements, major rivers and major roads. Small waterways remain excluded unless a separately installed regional dataset is explicitly enabled in a future version.
-- Local view: only if a regional detail pack is installed, show lower-level administrative units, local streets and smaller waterways.
+- Continental/regional view: first-order administrative boundaries, more settlements, major rivers and major roads.
+- Local view: only if a regional detail pack is installed, show lower-level administrative units and local streets. Small waterways remain excluded at every zoom level.
 - Do not draw all vector features at all zoom levels. Use scale-dependent geometry and label filtering to keep frame time and visual hierarchy stable.
 
 ## Acceptance checks
