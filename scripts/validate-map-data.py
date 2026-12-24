@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Validate the generated offline map pack before it is bundled."""
+import hashlib
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "public" / "data" / "map"
 LAYERS = ("water", "coastlines", "boundaries", "roads", "railways", "settlements")
 SUPPORTED = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
+
 
 def walk_geometry(geometry):
     if geometry is None:
@@ -16,6 +18,59 @@ def walk_geometry(geometry):
     if kind == "GeometryCollection":
         for child in geometry.get("geometries", []):
             walk_geometry(child)
+
+
+def validate_regional_dem():
+    folder = ROOT.parent / "dem-regions"
+    manifest_path = folder / "manifest.json"
+    if not folder.exists() and not manifest_path.exists():
+        print("No optional regional DEM packs configured; global 5' DEM remains the fallback")
+        return
+    if not manifest_path.is_file():
+        raise SystemExit("Regional DEM directory exists without manifest.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("dataset") != "NOAA ETOPO 2022 global relief model" or not isinstance(manifest.get("regions"), list) or not manifest["regions"]:
+        raise SystemExit("Regional DEM manifest has invalid dataset metadata or no regions")
+    region_names = set()
+    total_tiles = 0
+    for region in manifest["regions"]:
+        name = region.get("name")
+        if not isinstance(name, str) or not name or name in region_names:
+            raise SystemExit(f"Invalid or duplicate regional DEM name: {name}")
+        region_names.add(name)
+        if region.get("resolution") != "1 arc-minute" or region.get("encoding") != "little-endian uint16; -11000m to +9000m":
+            raise SystemExit(f"Unsupported regional DEM format for {name}")
+        width, height = region.get("dimensions", [0, 0])
+        if not isinstance(width, int) or not isinstance(height, int) or width < 2 or height < 2:
+            raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        tiles = region.get("tiles")
+        if not isinstance(tiles, list) or not tiles:
+            raise SystemExit(f"Regional DEM {name} contains no tiles")
+        tile_names = set()
+        for tile in tiles:
+            filename = tile.get("file")
+            if not isinstance(filename, str) or Path(filename).name != filename or filename in tile_names:
+                raise SystemExit(f"Invalid/duplicate tile filename in region {name}")
+            tile_names.add(filename)
+            tw, th = tile.get("width"), tile.get("height")
+            if not isinstance(tw, int) or not isinstance(th, int) or not (2 <= tw <= 256 and 2 <= th <= 256):
+                raise SystemExit(f"Invalid tile dimensions for {name}/{filename}")
+            if not isinstance(tile.get("x"), int) or not isinstance(tile.get("y"), int) or tile["x"] < 0 or tile["y"] < 0:
+                raise SystemExit(f"Invalid tile offsets for {name}/{filename}")
+            if tile["x"] + tw > width or tile["y"] + th > height:
+                raise SystemExit(f"Tile exceeds regional grid bounds: {name}/{filename}")
+            expected = tw * th * 2
+            if tile.get("bytes") != expected:
+                raise SystemExit(f"Tile byte metadata mismatch: {name}/{filename}")
+            path = folder / name / filename
+            if not path.is_file() or path.stat().st_size != expected:
+                raise SystemExit(f"Missing/invalid regional DEM tile: {path}")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != tile.get("sha256"):
+                raise SystemExit(f"Regional DEM tile checksum mismatch: {path}")
+            total_tiles += 1
+    print(f"Regional DEM packs valid: {len(region_names)} region(s), {total_tiles} tile(s)")
+
 
 def main():
     folder = ROOT / "layers"
@@ -58,14 +113,12 @@ def main():
         if key in seen:
             raise SystemExit(f"Duplicate attraction record: {item['name']}")
         seen.add(key)
-    # Regression checks for distinct landmarks that must not collapse into one search result.
     by_name = {item["name"]: item for item in poi["features"]}
     required = ("天安门城楼", "天安门广场", "吉萨金字塔群", "胡夫金字塔", "雷尼斯黑沙滩", "大堡礁")
     missing = [name for name in required if name not in by_name]
     if missing:
         raise SystemExit(f"Missing landmark search regression records: {', '.join(missing)}")
-    gate = by_name["天安门城楼"]
-    square = by_name["天安门广场"]
+    gate, square = by_name["天安门城楼"], by_name["天安门广场"]
     if "天安门" not in gate["aliases"] or (gate["latitude"], gate["longitude"]) == (square["latitude"], square["longitude"]):
         raise SystemExit("Tiananmen Gate and Square must remain separately searchable")
     if "胡夫金字塔" in by_name["吉萨金字塔群"]["aliases"]:
@@ -81,10 +134,10 @@ def main():
     if attractions.stat().st_size > 2 * 1024 * 1024:
         raise SystemExit("Global curated attraction index exceeds the 2 MiB bundle budget")
     print(f"Offline attraction index valid: {len(poi['features'])} attractions")
-    manifest = ROOT / "manifest.json"
-    if not manifest.is_file():
+    manifest_path = ROOT / "manifest.json"
+    if not manifest_path.is_file():
         raise SystemExit("Missing map data provenance manifest")
-    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
     if metadata.get("license") != "Public domain" or not metadata.get("release"):
         raise SystemExit("Map data manifest is missing release/license metadata")
     attraction_manifest = metadata.get("attractions", {})
@@ -96,8 +149,10 @@ def main():
         raise SystemExit(f"Missing/invalid real DEM: expected {expected_dem_bytes} bytes at {dem}")
     if not isinstance(metadata.get("dem"), dict) or metadata["dem"].get("dimensions") != [4320, 2160]:
         raise SystemExit("DEM provenance metadata is missing or invalid")
+    validate_regional_dem()
     print("Offline map pack valid:", ", ".join(f"{k}={v}" for k, v in counts.items()),
           f"DEM={dem.stat().st_size} bytes")
+
 
 if __name__ == "__main__":
     main()
