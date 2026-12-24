@@ -72,7 +72,13 @@ def select_region_grid(lat: np.ndarray, lon: np.ndarray, region: dict):
     # Keep the normalized full source axis separate from the selected
     # coordinates. lon_idx always refers to the original NetCDF columns;
     # indexing an already-filtered array with it corrupts the selection.
-    normalized_lon = (lon + 180.0) % 360.0 - 180.0
+    # Preserve source precision when the axis is already in the canonical
+    # range; normalize only 0..360 (or otherwise wrapped) source axes.
+    normalized_lon = np.where(
+        (lon >= -180.0) & (lon <= 180.0),
+        lon,
+        (lon + 180.0) % 360.0 - 180.0,
+    )
     lon_idx = np.flatnonzero((normalized_lon >= region["west"] - 1e-9) &
                              (normalized_lon <= region["east"] + 1e-9))
     # Sort in the conventional -180..180 frame. This handles both NOAA
