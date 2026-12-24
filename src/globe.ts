@@ -12,7 +12,7 @@ void main() {
   vUv = uv;
   vSphereCoord = normalize(position);
   vec3 spherePosition = position;
-  vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
+  vec3 mapPosition = vec3((0.5 - uv.x) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
   vec3 p = mix(spherePosition, mapPosition, uMapBlend);
   vec3 sphereNormal = normalize(normalMatrix * normal);
   vec3 mapNormal = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
@@ -59,7 +59,7 @@ float fbm(vec3 p) {
   return sum / total;
 }
 float demMeters(vec2 uv) {
-  return texture2D(uElevation, vec2(fract(uv.x), clamp(1.0 - uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
+  return texture2D(uElevation, vec2(fract(1.0 - uv.x), clamp(1.0 - uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
 }
 void main() {
   vec3 sphereCoord = normalize(vSphereCoord);
@@ -162,7 +162,7 @@ export class GlobeView {
     fallbackTexture.minFilter = THREE.LinearFilter;
     fallbackTexture.wrapS = THREE.RepeatWrapping;
     fallbackTexture.wrapT = THREE.ClampToEdgeWrapping;
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 192, 128), this.material);
+    const sphereGeometry = new THREE.SphereGeometry(1.28, 192, 128);\n    sphereGeometry.rotateY(-Math.PI / 2);\n    const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
     this.mapLayers = new MapLayerRenderer(this.globe);
