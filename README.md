@@ -55,7 +55,7 @@ Implemented foundations:
 Not yet production-complete:
 - Windows CI generates and validates the NOAA ETOPO 5-arc-minute global texture, Natural Earth vector layers, and sharded offline GeoNames index before packaging. The GeoNames index is split into 256 deterministic gzip shards and only query-relevant shards are loaded, with an eight-shard cache. Optional 1-arc-minute regional DEM packs can be loaded at close zoom, checksum-verified, stitched into a bounded GPU texture and feathered into the global fallback; no regional pack is bundled by default.
 - Geographic vector tile subdivision and regional OSM detail packs; current global vector overlays are loaded by zoom threshold, not by geographic tile.
-- Runtime regional DEM tile streaming, regional pack installation/management, and GPU LOD selection.
+- Regional pack installation/management, true per-tile GPU LOD and geographic vector tiles; the current regional DEM runtime loads one selected pack as a bounded texture.
 - Real administrative boundaries and scale-dependent label placement.
 - Cartographic validation and local/regional navigation acceptance; the current interaction intentionally remains spherical rather than switching to a flat projection.
 - Desktop icon exclusion has a native opt-in Windows Shell implementation with an undo journal. It is not yet release-accepted: Auto Arrange must be OFF, and Explorer recovery, mixed-DPI/multi-monitor, right-click, drag/drop and file operations require real-device verification.
