@@ -10,7 +10,7 @@ Status: IMPLEMENTED IN CODE / WINDOWS CI AND DEVICE VERIFICATION PENDING
 - The globe's exclusion rectangle is derived from the rendered globe host bounds and passed in physical screen pixels.
 - The feature is opt-in and defaults OFF.
 - Before moving icons, a JSON undo journal is persisted in the application's per-user data directory.
-- Restore matches the original child PIDL and only moves an item back when it is still at the exact position assigned by this transaction. Renamed, deleted, or manually moved items are skipped.
+- Restore matches the original child PIDL and only moves an item back when it is still at the exact position assigned by this transaction. Renamed, deleted, or manually moved items are skipped; still-blocked entries remain in the undo journal for a later retry.
 - Restore is attempted when the globe is hidden, when the feature is disabled, during orderly tray exit, and on the next app startup.
 - The app does not change Explorer folder flags, rename/delete files, modify file contents, or continuously poll/reposition icons.
 
@@ -18,7 +18,7 @@ Status: IMPLEMENTED IN CODE / WINDOWS CI AND DEVICE VERIFICATION PENDING
 
 - **Auto Arrange must be OFF.** Explorer owns placement in this mode; the app refuses to move icons rather than changing a Windows preference behind the user's back.
 - **Align to Grid may remain ON.** Candidate positions use Explorer's reported grid spacing and are selected only when their full cell does not overlap another icon or the exclusion rectangle.
-- If Explorer's process identity, view mode, grid spacing, or desktop view size changes after the transaction, automatic restore is refused and the journal is preserved.
+- An Explorer PID change alone does not block recovery: after an Explorer restart, the app revalidates each item by stable PIDL and exact applied position. If view mode, grid spacing, layout flags, or desktop view size changed, automatic restore is refused and the journal is preserved.
 - If a user moves, renames, or deletes an affected item, restoration skips it rather than overwriting the newer user action.
 - Mixed-DPI and multi-monitor coordinate mapping still require physical-device verification. If the supplied rectangle does not fit inside the active desktop view, the operation fails closed.
 
