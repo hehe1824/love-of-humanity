@@ -39,7 +39,7 @@ describe("settings persistence", () => {
     expect(loadSettings()).toMatchObject({
       automaticKnowledge: false, intervalMinutes: 7, presentationSeconds: 31,
       reducedMotion: true, launchAtLogin: false, mapProjection: "equal-earth",
-      mapLayers: { coastlines: true, water: false }
+      mapLayers: { coastlines: true, water: true }
     });
     expect(storage.values.has("love-of-humanity.settings.v3")).toBe(false);
     expect(JSON.parse(storage.values.get(SETTINGS_STORAGE_KEY) ?? "null")).toMatchObject({ intervalMinutes: 7 });
