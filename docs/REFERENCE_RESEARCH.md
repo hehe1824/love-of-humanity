@@ -12,7 +12,7 @@ Selected base:
 - NOAA ETOPO 2022, resampled to a 4320 × 2160 (5-arc-minute) uint16 global height/bathymetry texture, about 17.8 MiB.
 - Natural Earth v5.1.2 global vector context: coastlines, administrative boundaries, lakes, major river centerlines, selected roads, railways and settlements.
 - GeoNames offline gazetteer built into 256 gzip shards and loaded by query with a bounded eight-shard cache.
-- Optional 1-arc-minute regional DEM packs have a build/validation format, but runtime GPU streaming is not yet implemented.
+- Optional 1-arc-minute regional DEM packs have a build/validation format and a runtime loader that stitches one selected region into a bounded GPU texture at close zoom; no default pack is bundled.
 
 Do not bundle a global 10 m Sentinel-2 mosaic, hundreds of GB of imagery, full-resolution global OSM, or unnecessary high-resolution terrain meshes. Small and useful is preferable to technically impressive but oversized data.
 
