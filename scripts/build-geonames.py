@@ -173,11 +173,15 @@ def main() -> None:
                 zipped.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
                 first = False
             zipped.write(b"]}")
-    # Verify the completed gzip/JSON stream before replacing a previous good index.
-    with gzip.open(temp, "rt", encoding="utf-8") as check:
-        parsed = json.load(check)
-    if len(parsed.get("features", [])) != len(records):
-        raise RuntimeError("GeoNames output record count does not match generated metadata")
+    # Verify gzip CRC/trailer by streaming to EOF; never json.load() this
+    # multi-million-record index into a second in-memory object.
+    with gzip.open(temp, "rb") as check:
+        first_bytes = check.read(64)
+        tail = b""
+        while chunk := check.read(4 * 1024 * 1024):
+            tail = (tail + chunk)[-2:]
+        if not first_bytes.startswith(b'{"dataset"') or tail != b"]}":
+            raise RuntimeError("GeoNames output failed its streaming integrity check")
     temp.replace(OUTPUT)
     print(f"GeoNames index: {len(records):,} places; {OUTPUT.stat().st_size / 1024 / 1024:.1f} MiB gzip")
 
