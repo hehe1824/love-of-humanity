@@ -10,21 +10,16 @@ const vertexShader = `
 varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec2 vUv;
-uniform float uMapBlend;
 uniform sampler2D uElevationMap;
 uniform float uHasElevation;
-attribute vec3 aMapPosition;
 
 void main() {
   vUv = uv;
   vec2 elevationSample = texture2D(uElevationMap, uv).rg;
   float elevationMeters = mix(-11000.0, 9000.0, elevationSample.r);
-  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * elevationSample.g * (1.0 - uMapBlend);
-  vec3 spherePosition = position + normal * radialDisplacement;
-  vec3 p = mix(spherePosition, aMapPosition, uMapBlend);
-  vec3 sphereNormal = normalize(normalMatrix * normal);
-  vec3 mapNormal = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
-  vNormal = normalize(mix(sphereNormal, mapNormal, uMapBlend));
+  float radialDisplacement = clamp(elevationMeters / 2000000.0, -0.0055, 0.0045) * uHasElevation * elevationSample.g;
+  vec3 p = position + normal * radialDisplacement;
+  vNormal = normalize(normalMatrix * normal);
   vPosition = p;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
@@ -43,31 +38,21 @@ void main() {
   vec2 measuredSample = texture2D(uElevationMap, vUv).rg;
   float hasMeasuredElevation = step(0.5, uHasElevation) * step(0.5, measuredSample.g);
 
-  // ETOPO R stores elevation normalized from -11,000 m to +9,000 m.
-  // Never synthesize contours from procedural noise: no data means no contours.
+  // Use the measured elevation only for broad land/ocean relief shading.
+  // Contour decoration is intentionally deferred until the base map is validated.
   float elevationMeters = measuredSample.r * 20000.0 - 11000.0;
-  float height = mix(0.5, measuredSample.r, hasMeasuredElevation);
+  float land = step(0.0, elevationMeters) * hasMeasuredElevation;
+  float oceanDepth = smoothstep(-11000.0, 0.0, elevationMeters);
+  float landHeight = smoothstep(0.0, 9000.0, elevationMeters);
 
-  float majorDistance = abs(fract(elevationMeters / 1000.0 + 0.5) - 0.5);
-  float minorDistance = abs(fract(elevationMeters / 200.0 + 0.5) - 0.5);
-  float majorWidth = max(fwidth(elevationMeters) / 1000.0 * 0.8, 0.012);
-  float minorWidth = max(fwidth(elevationMeters) / 200.0 * 0.65, 0.009);
-  float contour = (1.0 - smoothstep(majorWidth, majorWidth * 2.0, majorDistance)) * hasMeasuredElevation;
-  float fineContour = (1.0 - smoothstep(minorWidth, minorWidth * 2.0, minorDistance)) * hasMeasuredElevation;
-
-  vec3 snow = vec3(0.965, 0.978, 0.985);
-  vec3 ice = vec3(0.790, 0.855, 0.910);
-  vec3 paleBlue = vec3(0.600, 0.710, 0.820);
-  vec3 slateBlue = vec3(0.365, 0.485, 0.635);
-  vec3 deepBlue = vec3(0.235, 0.345, 0.505);
-
-  float elevation = smoothstep(0.24, 0.82, height);
-  vec3 color = mix(deepBlue, paleBlue, elevation);
-  color = mix(color, ice, smoothstep(0.48, 0.88, height));
-  color = mix(color, snow, smoothstep(0.76, 0.98, height));
-  color = mix(color, snow, contour * 0.42);
-  color = mix(color, vec3(0.92, 0.96, 0.985), fineContour * 0.16);
-  color = mix(vec3(0.78, 0.85, 0.92), color, hasMeasuredElevation);
+  vec3 deepOcean = vec3(0.27, 0.40, 0.55);
+  vec3 shallowOcean = vec3(0.62, 0.76, 0.86);
+  vec3 lowland = vec3(0.77, 0.84, 0.88);
+  vec3 highland = vec3(0.96, 0.975, 0.98);
+  vec3 oceanColor = mix(deepOcean, shallowOcean, oceanDepth);
+  vec3 landColor = mix(lowland, highland, smoothstep(0.12, 0.78, landHeight));
+  vec3 color = mix(oceanColor, landColor, land);
+  color = mix(vec3(0.76, 0.84, 0.91), color, hasMeasuredElevation);
 
   vec3 normal = normalize(vNormal);
   float diffuse = 0.78 + 0.22 * max(dot(normal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
@@ -83,11 +68,8 @@ const fallbackElevationTexture = new THREE.DataTexture(new Uint8Array([128, 128,
 fallbackElevationTexture.needsUpdate = true;
 
 const boundaryVertexShader = `
-uniform float uMapBlend;
-attribute vec3 aMapPosition;
 void main() {
-  vec3 p = mix(position, aMapPosition, uMapBlend);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const boundaryFragmentShader = `
 void main() {
@@ -192,7 +174,7 @@ export class GlobeView {
     this.camera.position.set(0, 0, 4.65);
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
-      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 }, uElevationMap: { value: fallbackElevationTexture }, uHasElevation: { value: 0 } }
+      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uElevationMap: { value: fallbackElevationTexture }, uHasElevation: { value: 0 } }
     });
     this.loadElevationMap();
     const sphereGeometry = new THREE.SphereGeometry(1.28, 256, 192);
@@ -278,7 +260,7 @@ export class GlobeView {
   }
 
   private loadElevationMap() {
-    void fetch("/terrain/etopo-height-u16.bin")
+    void fetch(new URL("terrain/etopo-height-u16.bin", document.baseURI))
       .then(response => {
         if (!response.ok || this.disposed) throw new Error("NOAA height texture is not bundled");
         return response.arrayBuffer();
@@ -303,9 +285,9 @@ export class GlobeView {
         this.material.uniforms.uElevationMap.value = texture;
         this.material.uniforms.uHasElevation.value = 1;
       })
-      .catch(() => {
-        // A generated NOAA height texture is optional; keep the procedural relief fallback.
+      .catch(error => {
         this.material.uniforms.uHasElevation.value = 0;
+        console.error("[Love of Humanity] Local ETOPO terrain failed to load; using the neutral globe surface.", error);
       });
   }
 
@@ -321,7 +303,7 @@ export class GlobeView {
     const el = this.renderer.domElement;
     el.addEventListener("pointerdown", e => { this.dragging = true; this.lastPointer.set(e.clientX,e.clientY); el.setPointerCapture(e.pointerId); });
     el.addEventListener("pointermove", e => {
-      if (!this.dragging || this.zoom > 0.72) return;
+      if (!this.dragging) return;
       const dx=e.clientX-this.lastPointer.x, dy=e.clientY-this.lastPointer.y;
       this.targetRotation.x += dx*0.004;
       this.targetRotation.y = THREE.MathUtils.clamp(this.targetRotation.y+dy*0.004,-1.1,1.1);
@@ -331,17 +313,14 @@ export class GlobeView {
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
-      this.zoom=THREE.MathUtils.clamp(this.zoom+Math.sign(e.deltaY)*0.075,0,1);
-      const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
-      this.material.uniforms.uZoom.value=this.zoom;
-      this.material.uniforms.uMapBlend.value=blend;
-      this.boundaryMaterial.uniforms.uMapBlend.value=blend;
-      this.graticuleMaterial.uniforms.uMapBlend.value=blend;
-      this.vectorLayers.setMapBlend(blend);
-      this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
-      if (this.zoom > 0.82) this.loadDetailedBoundaries();
+      // Keep the globe spherical at every zoom level. Zoom by moving the camera
+      // toward the surface, never by morphing vertices into a flat projection.
+      this.zoom = THREE.MathUtils.clamp(this.zoom - Math.sign(e.deltaY) * 0.075, 0, 1);
+      this.material.uniforms.uZoom.value = this.zoom;
+      const minDistance = 1.34;
+      this.camera.position.z = 4.65 * Math.pow(minDistance / 4.65, this.zoom);
+      if (this.zoom > 0.78) this.loadDetailedBoundaries();
       this.camera.updateProjectionMatrix();
-      this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
     },{passive:false});
   }
 
@@ -353,10 +332,6 @@ export class GlobeView {
   resetView() {
     this.zoom = 0;
     this.material.uniforms.uZoom.value = 0;
-    this.material.uniforms.uMapBlend.value = 0;
-    this.boundaryMaterial.uniforms.uMapBlend.value = 0;
-    this.graticuleMaterial.uniforms.uMapBlend.value = 0;
-    this.vectorLayers.setMapBlend(0);
     this.camera.position.z = 4.65;
     this.camera.updateProjectionMatrix();
     this.targetRotation.set(0, 0);
