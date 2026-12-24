@@ -22,6 +22,8 @@ pub struct IconLayoutReport {
     pub moved: usize,
     pub restored: usize,
     pub skipped: usize,
+    /// Entries still blocked from restoration and retained in the undo journal.
+    pub pending: usize,
     pub message: String,
 }
 
@@ -414,6 +416,7 @@ mod win {
                 moved: 0,
                 restored: 0,
                 skipped: 0,
+                pending: 0,
                 message: "No desktop icons need to move.".into(),
             });
         }
@@ -439,6 +442,7 @@ mod win {
                 moved: 0,
                 restored: 0,
                 skipped: 0,
+                pending: 0,
                 message: "The globe area is already clear.".into(),
             });
         }
@@ -566,6 +570,7 @@ mod win {
             moved: assignments.len(),
             restored: 0,
             skipped: 0,
+            pending: 0,
             message: format!("Moved {} desktop icon(s) outside the globe area. The original positions are saved for safe restoration.", assignments.len()),
         })
     }
@@ -577,6 +582,7 @@ mod win {
                 moved: 0,
                 restored: 0,
                 skipped: 0,
+                pending: 0,
                 message: "No saved desktop icon layout exists.".into(),
             });
         }
@@ -744,6 +750,7 @@ mod win {
             moved: 0,
             restored: selected.len(),
             skipped,
+            pending: deferred_count,
             message: format!("{restart_note}Restored {} icon(s); skipped {} changed, renamed, missing or blocked icon(s).{deferred}", selected.len(), skipped),
         })
     }
