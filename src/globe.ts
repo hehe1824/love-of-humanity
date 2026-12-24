@@ -81,6 +81,7 @@ export class GlobeView {
   private targetRotation = new THREE.Vector2(0, 0);
   private dragging = false;
   private lastPointer = new THREE.Vector2();
+  private knowledgeMarker?: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
@@ -140,6 +141,32 @@ export class GlobeView {
     this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
+  setMarker(latitude:number,longitude:number) {
+    this.clearMarker();
+    const lat=THREE.MathUtils.degToRad(latitude);
+    const lon=THREE.MathUtils.degToRad(longitude);
+    const direction=new THREE.Vector3(
+      Math.cos(lat)*Math.sin(lon),
+      Math.sin(lat),
+      Math.cos(lat)*Math.cos(lon)
+    ).normalize();
+    const geometry=new THREE.SphereGeometry(0.024,16,12);
+    const material=new THREE.MeshBasicMaterial({color:0xf0a66d,transparent:true,opacity:0.98,depthTest:true});
+    const marker=new THREE.Mesh(geometry,material);
+    marker.position.copy(direction.multiplyScalar(1.305));
+    marker.renderOrder=3;
+    this.knowledgeMarker=marker;
+    this.globe.add(marker);
+  }
+
+  clearMarker() {
+    if(!this.knowledgeMarker) return;
+    this.globe.remove(this.knowledgeMarker);
+    this.knowledgeMarker.geometry.dispose();
+    this.knowledgeMarker.material.dispose();
+    this.knowledgeMarker=undefined;
+  }
+
   setRunning(value:boolean) { this.running=value; }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
