@@ -12,7 +12,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
+      - name: Build offline global map layers
+        run: python scripts/build-map-data.py
+      - name: Validate offline map layers
+        run: python scripts/validate-map-data.py
       - name: Install frontend dependencies
         run: npm install
       - name: Build frontend
