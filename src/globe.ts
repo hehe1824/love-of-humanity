@@ -113,7 +113,8 @@ export class GlobeView {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private globe = new THREE.Group();
-  private material: THREE.ShaderMaterial;\n  private atmosphereMaterial: THREE.ShaderMaterial;
+  private material: THREE.ShaderMaterial;
+  private atmosphereMaterial: THREE.ShaderMaterial;
   private frame = 0;
   private running = true;
   private reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -194,7 +195,8 @@ export class GlobeView {
       this.zoom=THREE.MathUtils.clamp(this.zoom+Math.sign(e.deltaY)*0.075,0,1);
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
-      this.material.uniforms.uMapBlend.value=blend;\n      this.atmosphereMaterial.uniforms.uMapBlend.value=blend;
+      this.material.uniforms.uMapBlend.value=blend;
+      this.atmosphereMaterial.uniforms.uMapBlend.value=blend;
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
