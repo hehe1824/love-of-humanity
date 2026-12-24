@@ -44,7 +44,7 @@ Implemented foundations:
 - Tauri 2 shell with notification-area menu.
 - Desktop wallpaper-layer attach/detach integration.
 - Basic occlusion-aware rendering suspension.
-- Blue-white globe relief uses measured NOAA ETOPO 2022 elevation when the packaged texture is available; the procedural fallback is explicitly not described as measured terrain.
+- Blue-white globe relief uses measured NOAA ETOPO 2022 elevation. If the global texture is unavailable, the renderer shows a neutral globe with no invented terrain or contour lines.
 - Generated Natural Earth coastlines, administrative boundaries, major roads, railways, settlements, lakes and major river centerlines are rendered as independent spherical vector layers.
 - Persisted preferences for automatic knowledge, display interval, card duration, reduced motion, Windows launch-at-sign-in, unified spherical map layers, and opt-in desktop icon exclusion.
 - Runtime validation of the knowledge catalogue and unit tests for validation/scheduler behavior.
