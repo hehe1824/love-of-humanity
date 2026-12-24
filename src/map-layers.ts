@@ -118,10 +118,6 @@ function featureMinZoom(id:MapLayerId,props:Record<string,string|number|boolean|
     if(rank<=7||pop>=100000)return .38;
     return .72;
   }
-  if(id==="rivers") {
-    const rank=Number(property(props,"scalerank","labelrank","rank","rank_max")??99);
-    return rank<=4?0:rank<=7?.38:.72;
-  }
   return 0;
 
 }
@@ -146,6 +142,7 @@ export class MapLayerRenderer {
   private objects=new Map<MapLayerId,THREE.Group>();
   private visible=new Map<MapLayerId,boolean>();
   private loaded=new Set<MapLayerId>();
+  private loading=new Set<MapLayerId>();
   private zoom=0;
   private disposed=false;
   constructor(private globe:THREE.Group) {
@@ -159,8 +156,15 @@ export class MapLayerRenderer {
       this.visible.set(d.id,true);
     }
   }
-  async load():Promise<void>{await Promise.all(DEFINITIONS.map(d=>this.loadLayer(d)));}
+  async load():Promise<void>{
+    // Load only the global reference layers at startup. Dense overlays are
+    // fetched when their zoom threshold is reached or the user enables them.
+    const baseLayers=DEFINITIONS.filter(d=>d.id==="water"||d.id==="coastlines"||d.id==="boundaries");
+    await Promise.all(baseLayers.map(d=>this.loadLayer(d)));
+  }
   private async loadLayer(d:Definition):Promise<void>{
+    if(this.disposed||this.loaded.has(d.id)||this.loading.has(d.id))return;
+    this.loading.add(d.id);
     try{
       const response=await fetch(`/data/map/layers/${d.file}`);
       if(!response.ok){console.warn(`Map layer ${d.id} unavailable: HTTP ${response.status}`);return;}
@@ -240,12 +244,22 @@ export class MapLayerRenderer {
         root.add(sprite);
       }
       if(this.disposed){root.traverse(child=>{const item=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};item.geometry?.dispose();const material=item.material;if(material)for(const entry of Array.isArray(material)?material:[material])entry.dispose();});return;}
+      this.loaded.add(d.id);
       if(root.children.length){
-        this.objects.set(d.id,root);this.group.add(root);this.loaded.add(d.id);this.applyZoom();
+        this.objects.set(d.id,root);this.group.add(root);this.applyZoom();
       }
     }catch(error){console.warn(`Map layer ${d.id} failed to load`,error);}
+    finally{this.loading.delete(d.id);}
   }
-  setZoom(value:number):void{this.zoom=THREE.MathUtils.clamp(value,0,1);this.applyZoom();}
+  setZoom(value:number):void{
+    this.zoom=THREE.MathUtils.clamp(value,0,1);
+    for(const d of DEFINITIONS){
+      if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)){
+        void this.loadLayer(d);
+      }
+    }
+    this.applyZoom();
+  }
   private applyZoom():void{
     for(const d of DEFINITIONS){
       const root=this.objects.get(d.id);if(!root)continue;
@@ -253,7 +267,14 @@ export class MapLayerRenderer {
       root.children.forEach(child=>{child.visible=this.zoom>=Number(child.userData.minZoom??0);});
     }
   }
-  setLayerVisible(id:MapLayerId,value:boolean):void{this.visible.set(id,value);this.applyZoom();}
+  setLayerVisible(id:MapLayerId,value:boolean):void{
+    this.visible.set(id,value);
+    const definition=DEFINITIONS.find(item=>item.id===id);
+    if(value&&definition&&this.zoom>=definition.minZoom&&!this.loaded.has(id)&&!this.loading.has(id)){
+      void this.loadLayer(definition);
+    }
+    this.applyZoom();
+  }
   isLayerLoaded(id:MapLayerId):boolean{return this.loaded.has(id);}
   dispose():void{
     if(this.disposed)return;this.disposed=true;
@@ -266,6 +287,6 @@ export class MapLayerRenderer {
         item.dispose();
       }
     });
-    this.group.removeFromParent();this.objects.clear();this.materials.clear();this.loaded.clear();
+    this.group.removeFromParent();this.objects.clear();this.materials.clear();this.loaded.clear();this.loading.clear();
   }
 }
