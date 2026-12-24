@@ -309,3 +309,15 @@
 ### PR #9 独立分支结论
 
 PR #9 的 latest observed head `c66d708` 有 Windows CI success 记录，但该结果只证明其自身旧架构分支通过构建。它不能覆盖 PR #8 的当前 head，也不能消除 CR-013 的产品方向冲突。PR #9 保持独立，不并入 PR #8，直到其地图与桌面层改为基于当前球面 DEM 架构。
+
+
+### CR-016 — 已关闭图标避让偏好时，Explorer 重启不会重试遗留 journal
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: FIXED IN PR #8 / CI PENDING
+- Affected file: `src/main.ts`
+
+**Finding:** 启动流程会无条件尝试恢复 journal，但 Explorer reattach handler 原先只在 `desktopIconExclusion=true` 时恢复。用户关闭避让后若仍有被占位阻挡的 journal 条目，后续 Explorer 重启不会触发重试。
+
+**Fix in integration branch:** reattach 后只要 icon recovery 初始化完成，就先尝试恢复遗留 journal；仅当用户偏好仍为启用时才重新应用避让。设置界面保留恢复/避让操作的详细报告，不再被通用的 “Saved” 文案覆盖。
