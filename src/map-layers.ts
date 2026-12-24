@@ -276,7 +276,10 @@ export class MapLayerRenderer {
     }
     finally{
       this.loading.delete(d.id);
-   private buildSettlementLabelsForZoom():void {
+      releaseMapLayerData(d.file);
+    }
+  }
+  private buildSettlementLabelsForZoom():void {
     if(this.disposed||this.visible.get("settlements")===false||!this.settlementRoot)return;
     const maxLabels=1200;
     // Canvas texture creation is relatively expensive. Build a small batch per
