@@ -153,7 +153,7 @@ def validate_geonames_shards():
             lat, lon = item.get("lat"), item.get("lon")
             if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
                 raise SystemExit(f"Invalid GeoNames coordinates in {filename}")
-            terms = [item["n"], *(item.get("a") or []), item.get("c", "")]
+            terms = [item["n"], *(item.get("a") or [])]
             initials = set()
             for term in terms:
                 if not isinstance(term, str):
