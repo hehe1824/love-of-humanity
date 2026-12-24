@@ -200,20 +200,23 @@ export class MapLayerRenderer {
       }
       if(d.id==="settlements"){
         const symbolGeometry=new THREE.CircleGeometry(.006,8);
-        const symbolMaterial=new THREE.MeshBasicMaterial({color:d.color,side:THREE.DoubleSide,depthWrite:false});
+        const symbolColors=[0x344f6d,0x58728d,0x8a9caf];
+        const symbolScales=[1.45,1.05,.78];
         const thresholds=[.04,.38,.72];
         const dummy=new THREE.Object3D();
         for(let tier=0;tier<settlementBuckets.length;tier++){
           const bucket=settlementBuckets[tier];if(!bucket.length)continue;
+          const symbolMaterial=new THREE.MeshBasicMaterial({color:symbolColors[tier],side:THREE.DoubleSide,depthWrite:false});
           const instances=new THREE.InstancedMesh(symbolGeometry,symbolMaterial,bucket.length);
           for(let index=0;index<bucket.length;index++){
             const p=bucket[index],position=geoPosition(p,.018);
             dummy.position.set(position[0],position[1],position[2]);
             dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(position[0],position[1],position[2]).normalize());
+            dummy.scale.setScalar(symbolScales[tier]);
             dummy.updateMatrix();instances.setMatrixAt(index,dummy.matrix);
           }
           instances.instanceMatrix.needsUpdate=true;
-          instances.userData.geoPoints=bucket;instances.userData.kind="instancedSymbols";instances.userData.minZoom=thresholds[tier];
+          instances.userData.geoPoints=bucket;instances.userData.kind="instancedSymbols";instances.userData.minZoom=thresholds[tier];instances.userData.symbolScale=symbolScales[tier];
           root.add(instances);
         }
       }
@@ -230,6 +233,7 @@ export class MapLayerRenderer {
         if(collision)continue;
         const key=`${gx}:${gy}`,bucket=occupied.get(key)??[];bucket.push(item.point);occupied.set(key,bucket);
         const sprite=makeLabel(item.text,d.color),labelPos=geoPosition(item.point,.025);
+        sprite.scale.multiplyScalar(item.minZoom<.1?1.15:item.minZoom<.5?1:.85);
         sprite.position.set(labelPos[0],labelPos[1],labelPos[2]);sprite.userData.geo=item.point;sprite.userData.lift=.025;sprite.userData.minZoom=item.minZoom;
         root.add(sprite);
       }
@@ -249,7 +253,7 @@ export class MapLayerRenderer {
           const geo=points[index],sphere=geoPosition(geo,.018),flat=[(-geo[0]/360)*MAP_WIDTH,(geo[1]/180)*MAP_HEIGHT,.018];
           dummy.position.set(THREE.MathUtils.lerp(sphere[0],flat[0],blend),THREE.MathUtils.lerp(sphere[1],flat[1],blend),THREE.MathUtils.lerp(sphere[2],flat[2],blend));
           dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(sphere[0],sphere[1],sphere[2]).normalize());
-          dummy.quaternion.slerp(flatRotation,blend);dummy.updateMatrix();child.setMatrixAt(index,dummy.matrix);
+          dummy.quaternion.slerp(flatRotation,blend);dummy.scale.setScalar(Number(child.userData.symbolScale??1));dummy.updateMatrix();child.setMatrixAt(index,dummy.matrix);
         }
         child.instanceMatrix.needsUpdate=true;return;
       }
