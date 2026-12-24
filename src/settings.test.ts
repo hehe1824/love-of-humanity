@@ -28,6 +28,23 @@ describe("settings persistence", () => {
       mapLayers: { coastlines: false, water: true, boundaries: true }
     });
   });
+  it("migrates v4 projection settings into the spherical-only v5 schema", () => {
+    const storage = memoryStorage({
+      "love-of-humanity.settings.v4": JSON.stringify({
+        automaticKnowledge: false, intervalMinutes: 9, presentationSeconds: 28,
+        mapProjection: "mercator", mapLayers: { rivers: true, lakes: false }
+      })
+    });
+    vi.stubGlobal("localStorage", storage);
+    const migrated = loadSettings();
+    expect(migrated).toMatchObject({
+      automaticKnowledge: false, intervalMinutes: 9, presentationSeconds: 28,
+      mapLayers: { water: true }
+    });
+    expect("mapProjection" in migrated).toBe(false);
+    expect(storage.values.has("love-of-humanity.settings.v4")).toBe(false);
+    expect(storage.values.has(SETTINGS_STORAGE_KEY)).toBe(true);
+  });
   it("migrates v3 preferences without losing user choices", () => {
     const storage = memoryStorage({
       "love-of-humanity.settings.v3": JSON.stringify({
