@@ -62,6 +62,8 @@ jobs:
             public/data/map/attractions.json
             public/data/map/manifest.json
           key: love-humanity-offline-map-data-v2-${{ runner.os }}-${{ hashFiles('scripts/build-*.py', 'scripts/validate-map-data.py') }}
+          restore-keys: |
+            love-humanity-offline-map-data-v2-${{ runner.os }}-
 
       - name: Install geospatial dependencies
         shell: pwsh
