@@ -319,7 +319,79 @@ export class GlobeView {
     const altitude=3.37*Math.exp(-this.zoom*6.0);
     this.globe.scale.setScalar(scale);
     this.camera.position.set(0,0,scale*(1.28+altitude));
+    this.updateRegionalDem();
   }
+
+  private clearRegionalDem():void {
+    this.regionalRequestId++;
+    this.regionalDemName=null;
+    this.regionalBounds=null;
+    this.lastRegionalCheck=null;
+    this.material.uniforms.uHasRegionalElevation.value=0;
+    this.material.uniforms.uRegionalElevation.value=this.emptyRegionalTexture;
+    this.material.uniforms.uRegionalBounds.value.set(0,0,0,0);
+    this.material.uniforms.uRegionalTexel.value.set(1,1);
+    const previous=this.regionalDemTexture;
+    this.regionalDemTexture=null;
+    previous?.dispose();
+  }
+
+  private updateRegionalDem():void {
+    if(this.zoom<0.45){
+      if(this.regionalZoomActive||this.regionalDemTexture)this.clearRegionalDem();
+      this.regionalZoomActive=false;
+      return;
+    }
+    this.regionalZoomActive=true;
+    const latitude=THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(this.targetRotation.y),-90,90);
+    const longitude=((THREE.MathUtils.radToDeg(this.targetRotation.x)+180)%360+360)%360-180;
+    const contains=(bounds:RegionalDemBounds,lat:number,lon:number)=>
+      lon>=bounds.west&&lon<=bounds.east&&lat>=bounds.south&&lat<=bounds.north;
+    if(this.regionalBounds&&contains(this.regionalBounds,latitude,longitude))return;
+    if(this.regionalBounds)this.clearRegionalDem();
+    if(this.regionalCheckPending)return;
+    if(this.lastRegionalCheck&&Math.abs(latitude-this.lastRegionalCheck.latitude)<0.25&&
+       Math.abs(longitude-this.lastRegionalCheck.longitude)<0.25)return;
+    this.lastRegionalCheck={latitude,longitude};
+    const request=++this.regionalRequestId;
+    this.regionalPendingId=request;
+    this.regionalCheckPending=true;
+    void this.regionalDemLoader.loadForLocation(latitude,longitude).then(result=>{
+      if(!result)return;
+      if(this.disposed||request!==this.regionalRequestId){result.texture.dispose();return;}
+      const currentLatitude=THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(this.targetRotation.y),-90,90);
+      const currentLongitude=((THREE.MathUtils.radToDeg(this.targetRotation.x)+180)%360+360)%360-180;
+      if(!contains(result.region.sample_bounds,currentLatitude,currentLongitude)){
+        result.texture.dispose();
+        this.lastRegionalCheck=null;
+        return;
+      }
+      const maxTextureSize=this.renderer.capabilities.maxTextureSize;
+      if(result.texture.image.width>maxTextureSize||result.texture.image.height>maxTextureSize){
+        result.texture.dispose();
+        console.warn("Regional DEM exceeds this GPU's maximum texture size:",result.name);
+        return;
+      }
+      const previous=this.regionalDemTexture;
+      this.material.uniforms.uRegionalElevation.value=result.texture;
+      this.material.uniforms.uHasRegionalElevation.value=1;
+      this.material.uniforms.uRegionalBounds.value.copy(result.bounds);
+      this.material.uniforms.uRegionalTexel.value.copy(result.texel);
+      this.regionalDemTexture=result.texture;
+      this.regionalDemName=result.name;
+      this.regionalBounds=result.region.sample_bounds;
+      previous?.dispose();
+      this.wake();
+    }).catch(error=>{
+      console.warn("Optional regional DEM could not be loaded; global elevation remains active.",error);
+    }).finally(()=>{
+      if(this.regionalPendingId===request){
+        this.regionalCheckPending=false;
+        this.regionalPendingId=0;
+      }
+    });
+  }
+
   setRunning(value:boolean) { this.running=value; this.wake(); }
   setReducedMotion(value:boolean) { this.reduced=value; this.wake(); }
   resetView() {
@@ -404,6 +476,9 @@ export class GlobeView {
     this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
     this.mapLayers.dispose();
+    this.regionalRequestId++;
+    if(this.regionalDemTexture)this.regionalDemTexture.dispose();
+    this.emptyRegionalTexture.dispose();
     this.material.dispose();
     (this.material.uniforms.uElevation.value as THREE.DataTexture).dispose();
     this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
