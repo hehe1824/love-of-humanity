@@ -41,11 +41,12 @@ export const knowledge: KnowledgeItem[] = [
     id: "poetry-reading-method",
     subject: "语文",
     title: "古典诗歌：羁旅思乡诗的常见表达",
-    body: "羁旅思乡诗常借月、雁、秋风、驿路、孤灯等意象寄托乡关之思。分析时要结合诗中人物处境、时令和具体动作，不能把意象机械地对应成固定情感。",
+    body: "上海高中诗歌阅读可按题材辨析：即事（景）抒怀、羁旅远行、送别留别、咏物言志、山水田园、边塞征战、怀古咏史。分类只是进入文本的入口，最终仍须结合具体意象、语境和表达方式判断情感。",
     context: "诗歌鉴赏｜题材辨析 · 意象与情感",
     durationSeconds: 25,
     tags: ["古典诗歌", "羁旅", "思乡", "意象"],
-    examTags: ["诗歌题材", "意象作用", "情感分析"]
+    examTags: ["诗歌题材", "意象作用", "情感分析"],
+    sourceNotes: ["浦东新区教育发展研究院：诗歌阅读题材梳理与赏析角度（教研资料）https://jfy.pudong-edu.sh.cn/web/pdjfy/4560004-4560000016659.htm?Page=1055"]
   },
   {
     id: "peru-current",
