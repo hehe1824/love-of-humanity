@@ -211,7 +211,6 @@ async function updatePlaceSuggestions() {
   placeSuggestions.replaceChildren();
   if(query.length<2)return;
   await placeIndexReady;
-  await placeIndexReady;
   try{await loadGeoNamesShard(Array.from(query)[0]);}
   catch(error){console.warn("GeoNames search shard failed to load",error);}
   if(request!==placeSearchSequence||query!==normalizePlaceQuery(placeInput.value))return;
@@ -231,6 +230,7 @@ async function focusSearchedPlace() {
   const query=normalizePlaceQuery(placeInput.value);
   const request=++placeSearchSequence;
   if(!query)return;
+  await placeIndexReady;
   try{await loadGeoNamesShard(Array.from(query)[0]);}
   catch(error){console.warn("GeoNames search shard failed to load",error);}
   if(request!==placeSearchSequence||query!==normalizePlaceQuery(placeInput.value))return;
