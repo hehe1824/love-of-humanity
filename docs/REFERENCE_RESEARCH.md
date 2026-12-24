@@ -110,3 +110,41 @@ P3: contour lines and other cartographic decoration.
 
 This replaces any earlier interpretation that Google Earth-style photogrammetric 3D is the core deliverable.
 
+## Selected offline imagery stack and build pipeline
+
+Decision (2026-12-24): use an open-data-first stack; do not depend on Google/MapTiler/EOX runtime services or proprietary global imagery.
+
+### Selected source hierarchy
+
+1. **Base globe imagery: NASA Blue Marble: Next Generation (500 m).** Use a single consistent monthly or annual-style global natural-colour composite for the always-installed fallback, including oceans and land. It is deliberately a far-zoom layer, not a close-zoom detail source. NASA publishes global 500 m tiled imagery and GeoTIFF/JPEG downloads. Source: https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/.
+2. **Primary high-resolution land imagery: Copernicus Sentinel-2 L2A WorldCover Annual Cloudless Mosaic RGBNIR (10 m).** Start with the official 2020/2021 annual cloudless COG products documented by Copernicus Data Space. Use B04/B03/B02 as natural-colour RGB; retain B08 only if a future vegetation/NIR layer needs it. Sentinel data are free/open and may be reproduced, distributed, adapted and combined under the Copernicus Sentinel data licence, with appropriate source notice. This mosaic is land-focused and may still have data gaps in persistently cloudy tropical rainforest areas; do not silently fill gaps with fabricated/upscaled detail. Sources: https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel2.html and https://cds.climate.copernicus.eu/licences/ec-sentinel.
+3. **Gap-fill / alternate temporal source:** use Landsat Collection 2 Level-2 surface reflectance only where Sentinel-2 has persistent no-data and where a properly composited cloud-masked product can be built. Keep its actual ~30 m source resolution visible in metadata and scale labels; do not resample it and claim 10 m. USGS states Landsat archive products are available at no cost. Source: https://www.usgs.gov/landsat-missions/landsat-data-access.
+4. **Optional relief:** use Copernicus DEM GLO-30 where the exact public licence and distribution conditions are met; use GLO-90 as a lower-resolution fallback. This is a DSM (includes buildings/vegetation), not a bare-earth terrain model. Attribute the data as required. Source: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM.
+5. **Not selected as a required dependency:** EOX Cloudless/MapTiler commercial global mosaics, Google Photorealistic 3D Tiles, or any public online XYZ/WMTS endpoint. They may be evaluated later as optional licensed add-ons, but must not gate offline rendering or be bundled without rights review.
+
+### Packaging decision
+
+- Always-installed base: NASA Blue Marble global layer + low-resolution land/ocean mask + attribution and data manifest. This guarantees an offline global globe with a small predictable footprint.
+- Optional global high-resolution pack: Sentinel-2 10 m cloudless mosaic. Its true global storage footprint must be measured from the official source before promising a download size; offer it as a separate large package, not part of the Windows installer.
+- Regional high-resolution packs: same Sentinel-2 10 m source, clipped by user-selected geographic regions and emitted as independently installable packages. Start with Asia / China surroundings as a candidate pack only after user prioritizes it; do not assume it is already bundled.
+- Persistent-cloud gaps: show a no-data overlay or use explicitly labelled Landsat 30 m fallback where quality permits. Never stretch the 500 m base image to masquerade as local high-resolution imagery.
+- All packages include source/product ID, acquisition/composite year, resolution, CRS, geographic bounds, tile scheme, attribution, licence text, file count, byte count, SHA-256 and generation-tool versions.
+
+### Reproducible data preparation
+
+1. Acquire official Sentinel-2 annual cloudless COGs and Blue Marble source tiles in a pinned preparation job. Do not scrape rendered map websites or undocumented tile services.
+2. Inspect source metadata and coverage; build a coverage/no-data mask and validate RGB band order and radiometry.
+3. Reproject/warp to the chosen globe tile scheme with GDAL. Generate a multiresolution raster pyramid; preserve native resolution metadata and never generate synthetic higher zoom detail.
+4. Store offline raster tiles in a local package format. Prefer an indexed SQLite/MBTiles container for WebMercator regional packages where appropriate; for globe-native polar coverage, use a geodetic tile scheme or local COG/quadtree rather than forcing all data through EPSG:3857. GDAL supports MBTiles and raster tile generation; choose the exact tiling scheme after a prototype proves seamless spherical UV mapping.
+5. Add a local-only Rust/Tauri tile reader with bounded LRU memory cache, disk cache, parent-tile fallback, request cancellation, and progressive refinement. Runtime renderer must not fetch external URLs.
+6. Keep raster imagery independent from elevation geometry. Map the same RGB imagery to the sphere first; optionally drape it over local terrain tiles in a later stage.
+7. Automated validation: compare known coastlines/landmarks, check georeferencing and seams, sample representative tropical/cloudy regions, test pole/dateline handling, and run the packaged app with networking disabled.
+
+### Implementation milestones
+
+A. Build a data-only proof: package Blue Marble base + a small Sentinel-2 regional COG sample, render it on the current Three.js sphere with true camera zoom and parent fallback.
+B. Measure image quality, package size, cold-load latency, GPU/CPU/memory and tile seams on Windows.
+C. Implement the full offline tile manifest/installer and optional region-pack manager only after A passes.
+D. Add Copernicus DEM relief as a separate toggle; later add OSM-derived building extrusions as optional vector/3D Tiles content.
+
+Do not start with a world-sized 10 m download or a full renderer rewrite. Prove the end-to-end offline path with a bounded sample first.
