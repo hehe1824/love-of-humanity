@@ -216,8 +216,6 @@ export class MapLayerRenderer {
           instances.userData.geoPoints=bucket;instances.userData.kind="instancedSymbols";instances.userData.minZoom=thresholds[tier];
           root.add(instances);
         }
-        symbolGeometry.dispose();
-        symbolMaterial.dispose();
       }
       labels.sort((a,b)=>b.priority-a.priority);
       const occupied=new Map<string,Position[]>();
