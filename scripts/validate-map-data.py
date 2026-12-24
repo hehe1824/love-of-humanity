@@ -122,6 +122,7 @@ def validate_geonames_shards():
         raise SystemExit("GeoNames shard manifest metadata is invalid")
     seen_ids = set()
     total_memberships = 0
+    total_shard_bytes = 0
     for shard in manifest["shards"]:
         shard_id = shard.get("id")
         filename = shard.get("file")
@@ -133,6 +134,7 @@ def validate_geonames_shards():
         path = folder / filename
         if not path.is_file() or type(shard.get("bytes")) is not int or path.stat().st_size != shard["bytes"]:
             raise SystemExit(f"Missing or size-mismatched GeoNames shard: {path}")
+        total_shard_bytes += path.stat().st_size
         if type(shard.get("records")) is not int or shard["records"] < 0:
             raise SystemExit(f"Invalid record count in GeoNames shard: {filename}")
         try:
@@ -169,7 +171,10 @@ def validate_geonames_shards():
         raise SystemExit("GeoNames shard manifest does not cover all 256 shard ids")
     if total_memberships < manifest["generated_records"]:
         raise SystemExit("GeoNames shards contain fewer memberships than source records")
-    print(f"GeoNames shards valid: {manifest['generated_records']:,} source places across {total_memberships:,} searchable shard entries")
+    if manifest.get("total_bytes") != total_shard_bytes:
+        raise SystemExit("GeoNames shard total byte count does not match the manifest")
+    print(f"GeoNames shards valid: {manifest['generated_records']:,} source places, "
+          f"{total_memberships:,} searchable entries, {total_shard_bytes / 1024 / 1024:.1f} MiB compressed")
 
 
 def main():
