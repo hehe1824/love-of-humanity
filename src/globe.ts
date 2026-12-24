@@ -233,7 +233,7 @@ export class GlobeView {
   }
 
   setTarget(latitude:number,longitude:number) {
-    this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
+    this.targetRotation.x = THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
 
