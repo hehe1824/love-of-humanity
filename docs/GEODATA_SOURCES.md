@@ -21,7 +21,7 @@ The globe remains spherical at every zoom level. Zoom is implemented by camera/g
 
 The build-time source is downloaded by `scripts/build-dem.py`; the generated global texture is included in the Windows package. The validator checks its dimensions, exact byte count, and SHA-256 metadata. Retain NOAA attribution and verify the current product terms before redistribution.
 
-If the measured texture cannot load, the renderer retains its clearly identified procedural fallback. Do not describe procedural fallback noise as measured elevation.
+If the measured texture cannot load and no regional pack is active, the renderer shows a neutral globe without synthetic relief or contour lines. It never substitutes random noise for geographic data.
 
 ## Optional regional elevation packs
 
