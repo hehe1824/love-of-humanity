@@ -69,7 +69,32 @@ def fetch(name: str) -> dict:
     request = urllib.request.Request(BASE + name, headers={"User-Agent": "LoveOfHumanity-MapData/1.0"})
     with urllib.request.urlopen(request, timeout=90) as response:
         return json.loads(response.read().decode("utf-8"))
+def cached_layers_are_complete() -> bool:
+    manifest_path = OUT.parent / "manifest.json"
+    attraction_index = OUT.parent / "attractions.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("release") != TAG or not isinstance(manifest.get("layers"), dict):
+            return False
+        for layer in SOURCES:
+            info = manifest["layers"].get(layer)
+            target = OUT / f"{layer}.geojson"
+            if not isinstance(info, dict) or not target.is_file() or target.stat().st_size != info.get("bytes"):
+                return False
+        attraction_info = manifest.get("attractions", {})
+        if not attraction_index.is_file() or attraction_info.get("file") != "attractions.json":
+            return False
+        attraction_data = json.loads(attraction_index.read_text(encoding="utf-8"))
+        return (attraction_info.get("bytes") == attraction_index.stat().st_size
+                and attraction_info.get("features") == len(attraction_data.get("features", [])))
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def main() -> None:
+    if cached_layers_are_complete():
+        print("Natural Earth vector layer cache is complete; skipping source downloads")
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     manifest = {
         "dataset": "Natural Earth Vector",
