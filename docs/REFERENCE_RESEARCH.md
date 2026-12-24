@@ -46,6 +46,28 @@ Useful patterns:
 
 Adopted direction: keep terrain relief, contour decoration, coastlines, administrative boundaries, and labels as independent layers so style and LOD can be controlled separately.
 
+## Offline globe and local-data research
+
+### CesiumJS — https://github.com/CesiumGS/cesium
+
+CesiumJS is the strongest reference for the requested Google Earth-like interaction: a WGS84 globe, camera navigation, terrain providers, imagery layers, and 3D Tiles. Its repository includes an Offline Guide and explicitly supports user-provided local/offline content sources; Cesium ion is optional rather than mandatory. The renderer is Apache-2.0.
+
+Adoption decision: keep CesiumJS as the benchmark and fallback candidate, but do not replace the current renderer until a packaged Windows prototype proves that local terrain/imagery providers, Tauri asset serving, memory use, and desktop-layer integration work together. A wholesale engine swap now would add substantial integration risk.
+
+### three-globe — https://github.com/vasturiano/three-globe
+
+The Three.js globe library exposes a globe tile-engine callback with XYZ tile coordinates, zoom levels, and a tile cache, alongside separate globe imagery and bump/terrain imagery. This is a useful near-term reference because the application already uses Three.js.
+
+Adoption decision: borrow the tile-pyramid, cache, and level-of-detail design rather than adding a second globe abstraction immediately. Tile requests in this application must resolve to bundled files or an explicit local data package; no public tile URL may be a runtime dependency.
+
+### Offline data strategy
+
+- **Base install:** include a coarse global surface/land-water representation, global elevation at a modest resolution, country/coastline vectors, and attribution/manifest/checksums. The globe must remain useful with networking disabled.
+- **Regional detail packs:** distribute higher-resolution elevation, imagery, and optional vector detail as versioned offline packs. The app can install/update these packs when a network is available, then read them entirely from local storage.
+- **Build reproducibility:** generate assets in CI or a pinned data-preparation pipeline; record source version, license, bounds, dimensions, byte size, and SHA-256. Fail packaging if required baseline assets are absent.
+- **Rendering:** use a spherical quadtree/tile pyramid and camera-distance LOD. Keep the globe spherical at every scale; refine terrain geometry and imagery progressively as the camera approaches. Missing high-resolution tiles must retain the last valid parent tile.
+- **Network isolation:** the rendering path must never fetch public XYZ/WMTS URLs. Any future update service is separate from map rendering and must leave the installed offline data usable.
+
 ## Licensing and reuse policy
 
 - Prefer published APIs, documented algorithms, and small independently implemented patterns.
