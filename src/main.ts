@@ -13,6 +13,74 @@ import type { MapLayerId } from "./map-layers";
 const byId = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
 const globe = new GlobeView(byId<HTMLDivElement>("globe-host"));
 const scheduler = new KnowledgeScheduler(knowledge);
+interface SearchPlace { label:string; name:string; country:string; latitude:number; longitude:number; }
+let searchablePlaces:SearchPlace[]=[];
+const placeInput=byId<HTMLInputElement>("place-query");
+const placeSuggestions=byId<HTMLDataListElement>("place-suggestions");
+const placeSearchStatus=byId<HTMLSpanElement>("place-search-status");
+
+function readProperty(properties:Record<string,unknown>,...keys:string[]):string {
+  for(const key of keys){
+    const found=Object.keys(properties).find(candidate=>candidate.toLowerCase()===key.toLowerCase());
+    if(found){const value=properties[found];if(typeof value==="string"&&value.trim())return value.trim();}
+  }
+  return "";
+}
+
+async function loadPlaceIndex() {
+  try {
+    const response=await fetch("/data/map/layers/settlements.geojson");
+    if(!response.ok)throw new Error(`Place index unavailable: ${response.status}`);
+    const data=await response.json() as {features?:Array<{geometry?:{type?:string;coordinates?:number[]}|null;properties?:Record<string,unknown>}>};
+    searchablePlaces=(data.features??[]).flatMap(feature=>{
+      if(feature.geometry?.type!=="Point"||!feature.geometry.coordinates)return [];
+      const [longitude,latitude]=feature.geometry.coordinates;
+      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90)return [];
+      const props=feature.properties??{};
+      const name=readProperty(props,"name_en","name","nameascii","NAME");
+      if(!name)return [];
+      const country=readProperty(props,"adm0name","sov0name","admin","country");
+      return [{name,country,latitude,longitude,label:country?`${name} — ${country}`:name}];
+    });
+    placeSearchStatus.textContent=`${searchablePlaces.length.toLocaleString()} offline places`;
+  } catch(error) {
+    placeSearchStatus.textContent="离线地点索引暂不可用";
+    console.warn("Place search index failed to load",error);
+  }
+}
+
+function updatePlaceSuggestions() {
+  const query=placeInput.value.trim().toLocaleLowerCase();
+  placeSuggestions.replaceChildren();
+  if(query.length<2)return;
+  const matches=searchablePlaces.filter(place=>place.label.toLocaleLowerCase().includes(query)||place.name.toLocaleLowerCase().includes(query)).slice(0,24);
+  for(const place of matches){
+    const option=document.createElement("option");option.value=place.label;placeSuggestions.appendChild(option);
+  }
+  placeSearchStatus.textContent=matches.length?`${matches.length} 个匹配地点`:"未找到匹配地点";
+}
+
+function focusSearchedPlace() {
+  const query=placeInput.value.trim().toLocaleLowerCase();
+  if(!query)return;
+  const place=searchablePlaces.find(item=>item.label.toLocaleLowerCase()===query)
+    ??searchablePlaces.find(item=>item.name.toLocaleLowerCase()===query)
+    ??searchablePlaces.find(item=>item.label.toLocaleLowerCase().includes(query)||item.name.toLocaleLowerCase().includes(query));
+  if(!place){placeSearchStatus.textContent="没有找到该地点，请尝试英文地名";return;}
+  placeInput.value=place.label;
+  globe.focusLocation(place.latitude,place.longitude,0.56);
+  userActiveUntil=Date.now()+45_000;
+  byId("scene-title").textContent=place.name;
+  byId("scene-subtitle").textContent=place.country||"Selected location";
+  byId("status").textContent=`定位到 ${place.label}`;
+  placeSearchStatus.textContent="正在转动地球并放大…";
+}
+
+placeInput.addEventListener("input",updatePlaceSuggestions);
+placeInput.addEventListener("keydown",event=>{if(event.key==="Enter")focusSearchedPlace();});
+byId("place-search-button").addEventListener("click",focusSearchedPlace);
+void loadPlaceIndex();
+
 let paused = false;
 let wallpaperAttached = true;
 let timer: number | undefined;
