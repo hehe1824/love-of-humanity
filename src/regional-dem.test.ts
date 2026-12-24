@@ -6,7 +6,7 @@ const region:RegionalDemRegion={
   sample_bounds:{west:0,east:2,south:0,north:2},
   dimensions:[3,3],
   tiles:[
-    {file:"left.u16",x:0,y:0,width:2,height:3,bytes:12},
+    {file:"left.u16",x:0,y:0,width:2,height:3,bytes:12,sha256:"0".repeat(64)},
     {file:"right.u16",x:1,y:0,width:2,height:3,bytes:12}
   ]
 };
@@ -29,7 +29,7 @@ describe("regional DEM tile stitching",()=>{
   });
 
   it("rejects uncovered samples",()=>{
-    const single={...region.tiles[0],width:2,height:2,bytes:8};
+    const single={...region.tiles[0],width:2,height:2,bytes:8,sha256:"0".repeat(64)};
     expect(()=>stitchRegionTiles({...region,tiles:[single]},[
       {tile:single,samples:new Uint16Array([1,2,4,5])}
     ])).toThrow(/uncovered sample/);
