@@ -716,6 +716,27 @@
       "latitude": 40.6892,
       "longitude": -74.0445,
       "category": "attraction"
+    },
+    {
+      "name": "雷尼斯黑沙滩",
+      "name_en": "Reynisfjara",
+      "aliases": [
+        "冰岛黑沙滩",
+        "冰岛黑沙滩海岸",
+        "黑沙滩",
+        "Reynisfjara Black Sand Beach",
+        "Reynisfjara Beach",
+        "Black Sand Beach"
+      ],
+      "country": "冰岛",
+      "country_en": "Iceland",
+      "latitude": 63.404938,
+      "longitude": -19.064009,
+      "category": "beach",
+      "wikidata_id": "Q115641739",
+      "source": "Wikidata; coordinate sourced from National Land Survey of Iceland (IS 50V)",
+      "source_url": "https://www.wikidata.org/wiki/Q115641739",
+      "source_license": "CC0 (Wikidata structured data)"
     }
   ]
 }
