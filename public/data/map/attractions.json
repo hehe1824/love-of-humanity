@@ -200,9 +200,8 @@
       "latitude": 29.9792,
       "longitude": 31.1344,
       "category": "monument",
-      "source": "Wikidata/Wikipedia curated landmark coordinate",
-      "source_url": "https://www.wikidata.org/wiki/Qaq",
-      "source_license": "Coordinate reference; verify against authoritative geospatial source"
+      "source": "Project-curated landmark coordinate",
+      "source_license": "Coordinate reference only; not a surveyed entrance or navigation point"
     },
     {
       "name": "黄鹤楼",
