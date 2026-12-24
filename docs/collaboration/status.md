@@ -15,13 +15,14 @@
 
 ## PR 与 CI
 
-当前集成候选为 [PR #8](https://github.com/hehe1824/love-of-humanity/pull/8)，分支 `integration/unified-map-desktop`，最新核对 head：`0c837b0134620868dac79ee0f65a2d448fe90081`。
+当前集成候选为 [PR #8](https://github.com/hehe1824/love-of-humanity/pull/8)，分支 `integration/unified-map-desktop`，最新核对 head：`2145fc34fbe00573a2a2905dffae4bc6fbad30ab`。
 
-- 最新 head 对应 Windows Actions run `51634090041`：PENDING。
+- 最新 head 对应 Windows Actions run `51634391202`：PENDING。
 - 较早 head 的 run `51632918146`：IN_PROGRESS；不能代表最新代码。
 - 更早 head 的取消运行不作为验收证据。
 - PR #8 保持 OPEN DRAFT；CI 通过前不得合并。
 - PR #5/#6/#7 的产品基础与地图分支由 PR #8 作为统一集成候选；在 PR #8 通过前不关闭旧 PR，避免丢失可回溯工作。
+- PR #9（世界文学与文学地理）有自身 CI success 记录，但其 globe.ts 仍含平面 morph/程序噪声，并将知识库改为文学单科；与当前球面 DEM/九学科基线冲突，暂不并入 PR #8。
 - PR #2 为协作协议文档分支；PR #3/#4 为较早的生命周期/构建交付分支。
 
 | PR | 内容 | 状态 |
@@ -34,6 +35,7 @@
 | #6 | 真实 DEM 地形 | OPEN DRAFT；由 PR #8 整合 |
 | #7 | 球面地图、水层与区域 DEM 数据管线 | OPEN DRAFT；由 PR #8 整合 |
 | #8 | 球面 DEM、离线搜索与桌面生命周期统一集成 | OPEN DRAFT；最新 head CI PENDING |
+| #9 | 世界文学卡片与文学地点导航 | OPEN DRAFT；独立 CI 有通过记录，但地图架构与内容范围冲突，暂不集成 |
 
 ## 项目阶段
 
