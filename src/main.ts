@@ -28,28 +28,43 @@ async function showKnowledge() {
   card.classList.remove("visible");
 
   const item=scheduler.next();
-  // Resolve offline features before beginning the independent camera sequence.
+  // Every located knowledge item gets a camera sequence. Subject and geometry
+  // select its rhythm and framing; no location is invented for abstract topics.
   const mapResult = item.mapQuery ? searchMap(item.mapQuery) : null;
-  if (mapResult) {
-    globe.setMapFeatures(mapResult.features);
-    if (item.subject === "地理") {
-      await globe.focusTo(mapResult.focus[1], mapResult.focus[0]);
-    } else {
-      globe.releaseFocus();
-      globe.setTarget(mapResult.focus[1], mapResult.focus[0]);
-    }
-  } else if (item.location) {
-    globe.clearMapFeatures();
-    globe.releaseFocus();
-    globe.setTarget(item.location.latitude,item.location.longitude);
-    globe.setMarker(item.location.latitude,item.location.longitude);
+  const geometryTypes = new Set(mapResult?.features.map(feature => feature.geometry.type) ?? []);
+  const hasArea = geometryTypes.has("Polygon") || geometryTypes.has("MultiPolygon");
+  const hasRoute = geometryTypes.has("LineString") || geometryTypes.has("MultiLineString");
+  const hasManyPoints = geometryTypes.has("MultiPoint");
+  const choreography = {
+    distance: item.subject === "地理"
+      ? (hasArea ? 2.82 : hasRoute ? 3.02 : 3.22)
+      : item.subject === "历史"
+        ? (hasRoute || hasManyPoints ? 3.02 : 3.28)
+        : item.subject === "语文"
+          ? (item.placeRelation === "行旅路线" || hasRoute ? 3.24 : 3.48)
+          : (hasArea ? 3.02 : 3.3),
+    rotationSpeed: item.subject === "地理" ? 1.45 : item.subject === "历史" ? 1.12 : item.subject === "语文" ? 0.92 : 1.2,
+    cameraSpeed: item.subject === "地理" ? 2.55 : item.subject === "历史" ? 2.05 : 1.75,
+    revealDuration: item.subject === "地理" ? 900 : item.subject === "历史" ? 1050 : item.subject === "语文" ? 1250 : 1000
+  };
+  const focus = mapResult?.focus ?? (item.location
+    ? [item.location.longitude, item.location.latitude] as [number, number]
+    : null);
+
+  if (mapResult) globe.setMapFeatures(mapResult.features);
+  else globe.clearMapFeatures();
+
+  if (focus) {
+    await globe.focusTo(focus[1], focus[0], choreography);
+    if (mapResult) await globe.revealMapFeatures(choreography.revealDuration);
+    else globe.setMarker(focus[1], focus[0]);
   } else {
-    globe.clearMapFeatures();
+    // Keep abstract concepts global rather than assigning them a false place.
     globe.clearMarker();
     globe.releaseFocus();
   }
 
-  // A newer request may have superseded this camera animation.
+  // A newer request may have superseded either camera or overlay animation.
   if (generation !== displayGeneration) return;
 
   byId("card-subject").textContent=item.subject;
@@ -74,6 +89,11 @@ async function showKnowledge() {
     ...(mapResult ? [`地理关联 · ${mapResult.label}`, ...mapResult.features.map(feature => feature.description)] : [])
   ].join("  ·  ");
   byId("status").textContent=`Now exploring · ${item.subject}`;
+  card.classList.remove("scene-geography", "scene-literature", "scene-history", "scene-concept");
+  const sceneClass = item.subject === "地理" ? "scene-geography"
+    : item.subject === "语文" ? "scene-literature"
+    : item.subject === "历史" ? "scene-history" : "scene-concept";
+  card.classList.add(sceneClass);
   requestAnimationFrame(()=>{
     if (generation === displayGeneration) card.classList.add("visible");
   });
