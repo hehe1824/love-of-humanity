@@ -124,6 +124,8 @@ def main() -> None:
         manifest["attractions"] = {
             "file": "attractions.json",
             "dataset": attraction_data.get("dataset", "project-curated"),
+            "version": attraction_data.get("version", 1),
+            "build_source": attraction_data.get("build_source", "checked-in curated dataset"),
             "features": len(attraction_data.get("features", [])),
             "bytes": attraction_index.stat().st_size,
             "note": "Curated landmark focus coordinates; not turn-by-turn navigation coordinates."
