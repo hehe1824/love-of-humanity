@@ -219,7 +219,7 @@ export class GlobeView {
     const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
-    this.mapLayers = new MapLayerRenderer(this.globe);
+    this.mapLayers = new MapLayerRenderer(this.globe,()=>this.wake());
     // Main applies persisted layer visibility after construction; disabled
     // layers must not trigger unnecessary local asset reads here.
     this.observer = new ResizeObserver(() => this.resize());
