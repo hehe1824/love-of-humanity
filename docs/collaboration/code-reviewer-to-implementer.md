@@ -271,3 +271,41 @@
 3. 用真实区域包验证 5'→1' DEM 切换、纹理边界渐变、日期变更线与极区。
 4. 在真实 Windows 设备完成 Explorer 图标避让、重启恢复、多屏/DPI、拖放和文件操作测试。
 5. 在上述门槛通过前，PR #8 保持 DRAFT，不合并 main。
+
+
+### CR-013 — PR #9 重新引入球面到平面 morph 与程序噪声地形
+
+- Date: 2026-12-25
+- Severity: HIGH
+- Status: BLOCK MERGE AS-IS
+- Affected file: `feature/shanghai-curriculum-geospatial:src/globe.ts`
+
+**Finding:** PR #9 的 GlobeView 仍包含 `uMapBlend`、`mapPosition`、球面到平面插值，以及无测量数据来源的 `hash/noise` 地形与伪等高线。这与用户 2026-12-24 已确认的“始终保持球面、以缩放代替平面化”及“不用随机噪声冒充地形数据”直接冲突。
+
+**Required action:** 不得把 PR #9 的 `src/globe.ts` 或其旧版 `src/main.ts` 整体合入 PR #8。文学地理查询能力若要采用，应移植到 PR #8 的球面 DEM 渲染器和当前桌面生命周期之上。
+
+### CR-014 — PR #9 的线/面几何只用于选焦点，尚未渲染
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: DOCUMENTED LIMITATION
+- Affected file: `feature/shanghai-curriculum-geospatial:src/map-search.ts`
+
+**Finding:** `MapFeature` 支持 Point、LineString、Polygon 等几何，但 `searchMap()` 只返回代表性 focus。PR #9 的 main 仅对 Point 放置 marker，线/面并未作为地图覆盖层绘制。
+
+**Assessment:** PR #9 的说明已披露这一限制，因此不是虚假完成声明；但不得把线/面地理数据索引描述为已可视化。若后续实现，应复用 PR #8 的球面矢量层渲染体系，并保留示意几何与真实边界的来源/精度标记。
+
+### CR-015 — PR #9 将知识库改为文学单科，和当前九学科基线存在范围冲突
+
+- Date: 2026-12-25
+- Severity: MEDIUM
+- Status: USER SCOPE DECISION REQUIRED
+- Affected files: `feature/shanghai-curriculum-geospatial:src/content.ts`, `docs/KNOWLEDGE_CONTENT_GUIDE.md`
+
+**Finding:** PR #9 的内容集合改为文学优先/语文单科，而 PR #8 当前知识库与调度器仍以九个上海高中学科为基线。两者不能直接覆盖合并。
+
+**Required action:** 在用户明确首发范围前，保留 PR #8 的九学科内容与调度器；PR #9 的文学地理记录可作为独立内容包候选，不得静默替换九学科轮播。
+
+### PR #9 独立分支结论
+
+PR #9 的 latest observed head `c66d708` 有 Windows CI success 记录，但该结果只证明其自身旧架构分支通过构建。它不能覆盖 PR #8 的当前 head，也不能消除 CR-013 的产品方向冲突。PR #9 保持独立，不并入 PR #8，直到其地图与桌面层改为基于当前球面 DEM 架构。
