@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "prepare:map-data": "python -m pip install numpy netCDF4 && python scripts/build-map-data.py && python scripts/build-dem.py && python scripts/validate-map-data.py"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
