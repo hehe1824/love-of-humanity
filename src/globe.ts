@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MapLayerRenderer } from "./map-layers";
 
 const vertexShader = `
 varying vec3 vNormal;
@@ -135,6 +136,7 @@ export class GlobeView {
   private dragging = false;
   private lastPointer = new THREE.Vector2();
   private elevationTexture: THREE.DataTexture | null = null;
+  private mapLayers: MapLayerRenderer;
   private disposed = false;
 
   constructor(private host: HTMLElement) {
@@ -163,6 +165,8 @@ export class GlobeView {
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 192, 128), this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
+    this.mapLayers = new MapLayerRenderer(this.globe);
+    void this.mapLayers.load();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
@@ -225,6 +229,7 @@ export class GlobeView {
       const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
       this.material.uniforms.uZoom.value=this.zoom;
       this.material.uniforms.uMapBlend.value=blend;
+      this.mapLayers.setProjectionBlend(blend);
       this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
       this.camera.updateProjectionMatrix();
       this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
@@ -257,6 +262,7 @@ export class GlobeView {
     this.disposed = true;
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
+    this.mapLayers.dispose();
     this.material.dispose();
     (this.material.uniforms.uElevation.value as THREE.DataTexture).dispose();
     this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
