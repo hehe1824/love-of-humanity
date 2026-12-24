@@ -291,6 +291,91 @@ const features: MapFeature[] = [
     geometry: { type: "Polygon", coordinates: [[[60.0,5.0],[68.0,28.0],[80.0,31.0],[94.0,28.0],[100.0,20.0],[91.0,5.0],[75.0,2.0],[60.0,5.0]]] },
     focus: [80.0,20.0], description: "南亚季风影响区教学示意范围，季风降水和风场边界随季节变化。"
   }
+  {
+    id: "history-qin-xianyang", name: "秦都咸阳", aliases: ["秦统一六国 咸阳", "秦都咸阳", "秦朝咸阳"],
+    geometry: { type: "Point", coordinates: [108.71, 34.33] }, focus: [108.71, 34.33],
+    description: "秦都咸阳遗址相关区域定位；古代都城范围与现代城市中心并不完全重合。"
+  },
+  {
+    id: "history-silk-road", name: "陆上丝绸之路主要节点（概略）", aliases: ["丝绸之路", "陆上丝绸之路", "Silk Road"],
+    geometry: { type: "LineString", coordinates: [[108.94,34.34],[103.82,36.06],[98.49,39.73],[94.66,40.14],[75.99,39.47]] },
+    focus: [94.66, 40.14], description: "汉唐时期陆上丝绸之路部分节点的教学示意连线；历史上存在多条支线和不同时期的路线变化。"
+  },
+  {
+    id: "history-grand-canal", name: "中国大运河历史线路（概略）", aliases: ["中国大运河", "大运河历史线路", "Grand Canal China"],
+    geometry: { type: "LineString", coordinates: [[116.40,39.90],[117.20,39.13],[116.30,37.45],[115.70,36.85],[116.99,35.41],[119.41,32.39],[120.20,30.25]] },
+    focus: [119.41,32.39], description: "大运河若干历史河段和城市节点的教学概略连线；历代河道多次改线，非某一朝代的精确全线复原。"
+  },
+  {
+    id: "history-quanzhou-port", name: "宋元泉州港", aliases: ["宋元泉州海上贸易", "泉州港", "Quanzhou maritime trade"],
+    geometry: { type: "Point", coordinates: [118.59,24.92] }, focus: [118.59,24.92],
+    description: "宋元泉州港及相关遗产区的城市级定位。"
+  },
+  {
+    id: "history-zheng-he-route", name: "郑和下西洋主要航行区域（概略）", aliases: ["郑和下西洋航线", "郑和航线", "Zheng He voyages"],
+    geometry: { type: "LineString", coordinates: [[121.55,31.62],[103.82,1.29],[79.85,6.93],[75.78,11.26],[57.50,-20.16]] },
+    focus: [79.85,6.93], description: "郑和多次航行涉及的部分印度洋节点示意；不代表某一次航行的完整精确航迹。"
+  },
+  {
+    id: "history-opium-war-humen", name: "虎门及珠江口（鸦片战争相关区域）", aliases: ["鸦片战争 虎门", "虎门销烟", "鸦片战争珠江口"],
+    geometry: { type: "Point", coordinates: [113.67,22.82] }, focus: [113.67,22.82],
+    description: "虎门及珠江口历史地理定位；1839年虎门销烟与1840年鸦片战争是前后相关但不同的事件。"
+  },
+  {
+    id: "history-wuchang-uprising", name: "武昌起义相关区域", aliases: ["辛亥革命 武昌起义", "武昌起义", "辛亥革命"],
+    geometry: { type: "Point", coordinates: [114.30,30.55] }, focus: [114.30,30.55],
+    description: "1911年武昌起义相关区域定位；辛亥革命随后扩展至全国多地。"
+  },
+  {
+    id: "history-may-fourth-beijing", name: "北京五四运动相关空间", aliases: ["五四运动 北京", "五四运动", "May Fourth Movement"],
+    geometry: { type: "Point", coordinates: [116.397,39.904] }, focus: [116.397,39.904],
+    description: "1919年北京学生运动相关城市空间的概略定位，不代表唯一集会点。"
+  },
+  {
+    id: "history-long-march-route", name: "中央红军长征主要节点（概略）", aliases: ["红军长征路线", "长征路线", "Long March route"],
+    geometry: { type: "LineString", coordinates: [[116.02,25.87],[105.08,27.69],[102.23,26.89],[107.98,36.58]] },
+    focus: [105.08,27.69], description: "中央红军长征若干主要节点的概略连线；不同红军部队路线不同，实际行程远比直线复杂。"
+  },
+  {
+    id: "history-prc-founding", name: "北京天安门广场（开国大典地点）", aliases: ["中华人民共和国成立 天安门", "开国大典", "天安门广场"],
+    geometry: { type: "Point", coordinates: [116.397,39.903] }, focus: [116.397,39.903],
+    description: "1949年开国大典举行地点；此点用于定位仪式场所，不代表国家建立的全部历史进程。"
+  },
+  {
+    id: "history-athens", name: "古代雅典城邦中心", aliases: ["古代雅典民主", "雅典民主", "Ancient Athens"],
+    geometry: { type: "Point", coordinates: [23.7257,37.9715] }, focus: [23.7257,37.9715],
+    description: "古代雅典城邦的城市级定位；民主制度的参与范围受到公民身份限制。"
+  },
+  {
+    id: "history-florence-renaissance", name: "文艺复兴时期佛罗伦萨", aliases: ["文艺复兴 佛罗伦萨", "佛罗伦萨文艺复兴", "Renaissance Florence"],
+    geometry: { type: "Point", coordinates: [11.2558,43.7696] }, focus: [11.2558,43.7696],
+    description: "意大利文艺复兴的重要中心之一，不意味着文艺复兴只发生于佛罗伦萨。"
+  },
+  {
+    id: "history-french-revolution-paris", name: "法国大革命时期巴黎", aliases: ["法国大革命 巴黎", "法国大革命", "French Revolution Paris"],
+    geometry: { type: "Point", coordinates: [2.3522,48.8566] }, focus: [2.3522,48.8566],
+    description: "法国大革命核心城市空间的概略定位；革命进程涉及多个阶段与地点。"
+  },
+  {
+    id: "history-industrial-manchester", name: "工业革命时期曼彻斯特", aliases: ["英国工业革命 曼彻斯特", "工业革命曼彻斯特", "Industrial Revolution Manchester"],
+    geometry: { type: "Point", coordinates: [-2.2426,53.4808] }, focus: [-2.2426,53.4808],
+    description: "英国工业化的重要城市之一；工业革命并非只发生于曼彻斯特。"
+  },
+  {
+    id: "history-october-petrograd", name: "彼得格勒（今圣彼得堡）", aliases: ["十月革命 彼得格勒", "彼得格勒", "October Revolution Petrograd"],
+    geometry: { type: "Point", coordinates: [30.3351,59.9343] }, focus: [30.3351,59.9343],
+    description: "1917年十月革命的核心城市；当时城市名称为彼得格勒。"
+  },
+  {
+    id: "history-sarajevo", name: "萨拉热窝拉丁桥附近", aliases: ["萨拉热窝事件", "萨拉热窝", "Assassination of Franz Ferdinand"],
+    geometry: { type: "Point", coordinates: [18.4131,43.8563] }, focus: [18.4131,43.8563],
+    description: "1914年斐迪南大公夫妇遇刺事件的相关地点；该事件是第一次世界大战的直接导火线，而非唯一根源。"
+  },
+  {
+    id: "history-berlin-wall", name: "柏林墙遗址城市段（概略）", aliases: ["柏林墙", "柏林墙遗址", "Berlin Wall"],
+    geometry: { type: "MultiLineString", coordinates: [[[13.3777,52.5163],[13.3900,52.5180],[13.4050,52.5200]],[[13.3880,52.5070],[13.4000,52.5100],[13.4140,52.5130]]] },
+    focus: [13.397,52.514], description: "柏林墙遗址若干城市段的示意线，不是柏林墙全线的精确复原。"
+  },
 
 ];
 
