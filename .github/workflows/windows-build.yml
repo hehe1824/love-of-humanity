@@ -4,18 +4,124 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+# Do not cancel a build because another agent pushes a follow-up commit.
+# Serialize builds per branch. A newer pending run may replace an older pending
+# run, but an active build is never cancelled; this avoids duplicate 444 MB data builds.
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Generate deterministic dependency lockfiles
+        shell: pwsh
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Audit dependency vulnerabilities
+        shell: pwsh
+        run: |
+          npm audit --json | Set-Content -Encoding utf8 npm-audit.json
+          $auditExitCode = $LASTEXITCODE
+          if ($auditExitCode -ne 0) {
+            Write-Error "Dependency audit failed. Review npm-audit.json and update vulnerable packages."
+            exit $auditExitCode
+          }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache/geodata/ETOPO_2022_v1_60s_N90W180_surface.tif
+          key: etopo-2022-60s-global-v1
+
+      - uses: actions/cache@v4
+        with:
+          path: .cache/natural-earth
+          key: natural-earth-10m-v1
+
+      - name: Install geospatial dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --retries 5 --timeout 60 numpy==2.2.4 rasterio==1.4.3 pyshp==2.3.1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare NOAA global terrain texture
+        shell: pwsh
+        run: |
+          python tools/prepare-etopo-heightmap.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Prepare Natural Earth vector layers
+        shell: pwsh
+        run: |
+          python tools/prepare-natural-earth-layers.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate Python preparation scripts
+        run: python -m compileall -q tools
+
       - name: Build frontend
-        run: npm run build
+        run: npm run check
+
+      - name: Verify packaged terrain and map datasets
+        shell: pwsh
+        run: |
+          $terrain = Get-Item "dist/terrain/etopo-height-u16.bin" -ErrorAction Stop
+          if ($terrain.Length -ne 33554432) {
+            throw "ETOPO texture must be exactly 33,554,432 bytes; got $($terrain.Length)."
+          }
+          $metadata = Get-Content "dist/terrain/etopo-height-u16.json" -Raw | ConvertFrom-Json
+          if ($metadata.source -ne "NOAA NCEI ETOPO 2022" -or $metadata.width -ne 4096 -or $metadata.height -ne 2048 -or $metadata.byteLength -ne $terrain.Length) {
+            throw "ETOPO metadata does not match the packaged texture."
+          }
+          $layers = @("coastline", "admin0-boundaries", "admin1-boundaries", "rivers", "lakes", "populated-places")
+          foreach ($layer in $layers) {
+            $asset = Get-Item "dist/geodata/$layer.geojson.gz" -ErrorAction Stop
+            if ($asset.Length -lt 100) { throw "Map layer $layer is empty or truncated." }
+          }
+          $manifest = Get-Content "dist/geodata/manifest.json" -Raw | ConvertFrom-Json
+          if ($manifest.layers.Count -ne $layers.Count) { throw "Natural Earth manifest is incomplete." }
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Run Rust Clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
       - name: Build Windows installers
         run: npm run tauri build
+
+      - name: Upload installers and generated lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: Love-of-Humanity-Windows-Build
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+            package-lock.json
+            src-tauri/Cargo.lock
+            npm-audit.json
+          if-no-files-found: error
+          retention-days: 14

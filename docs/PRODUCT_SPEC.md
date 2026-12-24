@@ -30,7 +30,8 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - The everyday application is managed from the Windows notification-area/system-tray icon.
 - The visual globe surface can be shown or hidden independently of the process; closing a settings surface must not terminate the background process.
 - Tray actions should include show/hide, pause/resume, next knowledge, settings, immersive mode, and exit.
-- Do not replace Explorer or alter native file operations. The globe's exclusion zone for desktop icons is a separate Windows-shell integration task and must be implemented/tested without breaking drag/drop, context menus, or file operations.
+- Preferences persist across restarts: automatic knowledge enablement, interval, presentation duration, reduced-motion preference, map projection/layers, launch-at-sign-in, and optional desktop icon exclusion.
+- Do not replace Explorer or alter native file operations. The globe's exclusion zone is a separate opt-in Windows-shell integration implemented with a transactional icon-position journal. It remains unaccepted until tests prove that drag/drop, context menus, file operations, Explorer recovery and layout persistence remain safe.
 - Defer automatic knowledge during full-screen presentations/video and during active user interaction.
 - Normal desktop mode remains quiet; immersive mode is optional and explicit.
 
@@ -41,4 +42,4 @@ A quiet, persistent Windows desktop companion. The globe is a distinct 3D object
 - Rust is not assumed to make GPU rendering faster by itself; shader design, data layout, draw calls, and workload determine performance.
 
 ## Current prototype status
-The current Three.js prototype demonstrates a procedural relief globe, a blue-white contour wallpaper, basic topic scheduling, and a first-pass sphere-to-flat-mesh morph. It is not yet a production map: real coastlines, elevation datasets, administrative boundaries, robust map projection/camera framing, Windows tray lifecycle, desktop icon exclusion, full-screen detection, configuration UI, and curriculum verification remain to be implemented and tested.
+The current Three.js prototype demonstrates a procedural relief globe, blue-white contour wallpaper, world-atlas country boundaries, a d3-geo projection engine, generated Natural Earth 1:10m vector layers, an optional NOAA ETOPO height-texture path, topic scheduling, and persisted settings. The Tauri shell includes tray controls, wallpaper-layer attachment and an opt-in Windows Shell icon-exclusion transaction. This is not yet a production map or release-certified desktop app: land/water fill, terrain/vector LOD, cartographic validation, reliable multi-monitor and mixed-DPI behavior, Explorer restart recovery, full-screen acceptance, Windows file-operation testing and curriculum/source verification remain incomplete.

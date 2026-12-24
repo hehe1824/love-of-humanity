@@ -7,17 +7,27 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",
-    "tauri-plugin-wallpaper": "4.1.0",
-    "three": "^0.172.0"
+    "@tauri-apps/plugin-autostart": "^2.5.0",
+    "d3-geo": "^3.1.1",
+    "three": "^0.172.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "2.0.2",
+    "tauri-plugin-wallpaper": "4.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.0",
+    "@types/d3-geo": "^3.1.0",
     "@types/three": "^0.172.0",
+    "@types/topojson-client": "^3.1.5",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   }
 }
