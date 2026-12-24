@@ -35,7 +35,7 @@ async function loadPlaceIndex() {
     searchablePlaces=(data.features??[]).flatMap(feature=>{
       if(feature.geometry?.type!=="Point"||!feature.geometry.coordinates)return [];
       const [longitude,latitude]=feature.geometry.coordinates;
-      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90)return [];
+      if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return [];
       const props=feature.properties??{};
       const name=readProperty(props,"name_en","name","nameascii","NAME");
       if(!name)return [];
@@ -63,10 +63,18 @@ function updatePlaceSuggestions() {
 function focusSearchedPlace() {
   const query=placeInput.value.trim().toLocaleLowerCase();
   if(!query)return;
-  const place=searchablePlaces.find(item=>item.label.toLocaleLowerCase()===query)
-    ??searchablePlaces.find(item=>item.name.toLocaleLowerCase()===query)
-    ??searchablePlaces.find(item=>item.label.toLocaleLowerCase().includes(query)||item.name.toLocaleLowerCase().includes(query));
-  if(!place){placeSearchStatus.textContent="没有找到该地点，请尝试英文地名";return;}
+  const exactLabel=searchablePlaces.filter(item=>item.label.toLocaleLowerCase()===query);
+  const exactName=searchablePlaces.filter(item=>item.name.toLocaleLowerCase()===query);
+  const prefix=searchablePlaces.filter(item=>item.name.toLocaleLowerCase().startsWith(query));
+  const partial=searchablePlaces.filter(item=>item.label.toLocaleLowerCase().includes(query));
+  const candidates=exactLabel.length?exactLabel:exactName.length?exactName:prefix.length?prefix:partial;
+  if(!candidates.length){placeSearchStatus.textContent="没有找到该地点，请尝试英文地名";return;}
+  if(candidates.length>1){
+    updatePlaceSuggestions();
+    placeSearchStatus.textContent=`找到 ${candidates.length} 个同名或相似地点，请从建议中选择国家`;
+    return;
+  }
+  const place=candidates[0];
   placeInput.value=place.label;
   globe.focusLocation(place.latitude,place.longitude,0.56);
   userActiveUntil=Date.now()+45_000;
