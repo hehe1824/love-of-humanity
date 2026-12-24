@@ -98,8 +98,10 @@ void main() {
   vec3 north = normalize(cross(up, east));
   float leftH = demMeters(vUv - vec2(uDemTexel.x, 0.0));
   float rightH = demMeters(vUv + vec2(uDemTexel.x, 0.0));
-  float upH = demMeters(vUv - vec2(0.0, uDemTexel.y));
-  float downH = demMeters(vUv + vec2(0.0, uDemTexel.y));
+  // Sphere UV grows south-to-north; the north-first DEM texture uses
+  // increasing texture V from north to south, so the sample direction flips.
+  float upH = demMeters(vUv + vec2(0.0, uDemTexel.y));
+  float downH = demMeters(vUv - vec2(0.0, uDemTexel.y));
   float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
   float latAngle = 3.14159265359 * uDemTexel.y;
   float slopeEast = ((leftH - rightH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
