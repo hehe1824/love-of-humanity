@@ -34,8 +34,8 @@ export function stitchRegionTiles(region:RegionalDemRegion, tiles:RegionalDemTil
   const output=new Uint16Array(width*height);
   const covered=new Uint8Array(width*height);
   for(const {tile,samples} of tiles){
-    if(!Number.isInteger(tile.x)||!Number.isInteger(tile.y)||tile.x<0||tile.y<0||
-       tile.width<2||tile.height<2||tile.x+tile.width>width||tile.y+tile.height>height||
+    if(!Number.isInteger(tile.x)||!Number.isInteger(tile.y)||!Number.isInteger(tile.width)||!Number.isInteger(tile.height)||
+       tile.x<0||tile.y<0||tile.width<2||tile.height<2||tile.x+tile.width>width||tile.y+tile.height>height||
        samples.length!==tile.width*tile.height){
       throw new Error("Regional DEM tile dimensions or offsets are invalid: "+tile.file);
     }
