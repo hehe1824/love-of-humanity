@@ -148,3 +148,20 @@ C. Implement the full offline tile manifest/installer and optional region-pack m
 D. Add Copernicus DEM relief as a separate toggle; later add OSM-derived building extrusions as optional vector/3D Tiles content.
 
 Do not start with a world-sized 10 m download or a full renderer rewrite. Prove the end-to-end offline path with a bounded sample first.
+
+## Atmospheric shell and offline-first visual requirements
+
+Product decision (2026-12-24): add a subtle atmospheric-scattering shell around the globe to create a convincing space-view limb. This effect is procedural shader rendering and requires no network or external imagery data.
+
+Implementation notes:
+- Render a second concentric sphere just outside the planet surface, with a very small radial gap (initial prototype radius 1.315 vs planet radius 1.28).
+- Use a view-angle/Fresnel scattering term: strongest at the horizon/limb, rapidly fading toward the disk centre. Use restrained pale cyan/blue-white, low opacity, no neon outline, no thick opaque halo.
+- Keep depth testing enabled and depth writing disabled; use a transparent/additive-style material. Validate sorting and occlusion against the globe, country/coastline vectors, and any future satellite imagery.
+- The atmosphere must remain visually subordinate to the satellite imagery and should not wash out local detail when the camera zooms close to the surface. Fade or attenuate the shell as the camera enters local-map scale if necessary.
+- Keep the effect entirely local and deterministic; no atmospheric textures or network requests are required for the first version.
+
+Offline-first acceptance:
+- The application starts and displays its globe, base imagery, and atmospheric limb with networking physically disabled.
+- Atmospheric rendering does not depend on the elevation data being present.
+- Satellite imagery stays legible under the atmosphere at all zoom levels; close-up camera views do not show a giant translucent sphere or unexpected clipping.
+- GPU cost remains small on integrated graphics; pause/reduced-motion behavior remains unchanged.
