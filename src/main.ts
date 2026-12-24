@@ -396,6 +396,7 @@ function closeSettings() {
 }
 
 async function persistSettings() {
+  let operationMessage: string | undefined;
   const next: AppSettings = {
     automaticKnowledge: byId<HTMLInputElement>("setting-auto").checked,
     intervalMinutes: Number(byId<HTMLInputElement>("setting-interval").value),
@@ -420,7 +421,7 @@ async function persistSettings() {
     if (next.desktopIconExclusion && !exclusionWasEnabled) {
       try {
         const report = await applyIconExclusion();
-        byId("settings-status").textContent = report.message;
+        operationMessage = report.message;
       } catch (error) {
         settings = saveSettings({ ...settings, desktopIconExclusion: false });
         byId<HTMLInputElement>("setting-icon-exclusion").checked = false;
@@ -428,7 +429,10 @@ async function persistSettings() {
         return;
       }
     } else if (!next.desktopIconExclusion && exclusionWasEnabled) {
-      try { await restoreIconLayout(); }
+      try {
+        const report = await restoreIconLayout();
+        operationMessage = report.message;
+      }
       catch (error) {
         byId("settings-status").textContent = `Could not restore desktop icons: ${String(error)}`;
         return;
@@ -451,7 +455,7 @@ async function persistSettings() {
   scheduleAutomaticKnowledge();
   byId("settings-status").textContent = unavailableLayers.length
     ? `Saved · unavailable: ${unavailableLayers.join(", ")}`
-    : "Saved";
+    : operationMessage || "Saved";
   window.setTimeout(() => { byId("settings-status").textContent = ""; }, 2200);
 }
 
