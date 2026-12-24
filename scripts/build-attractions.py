@@ -31,7 +31,7 @@ CLASSES = {
 def query_wikidata() -> list[dict]:
     values = " ".join(f'(wd:{qid} "{category}")' for qid, category in CLASSES.items())
     query = f"""
-    SELECT DISTINCT ?item ?itemLabel ?zh ?en ?coord ?country ?countryLabel ?category
+    SELECT DISTINCT ?item ?itemLabel ?zh ?en ?coord ?country ?countryLabel ?countryZh ?category
     WHERE {{
       VALUES (?class ?category) {{ {values} }}
       {{
@@ -43,8 +43,8 @@ def query_wikidata() -> list[dict]:
       ?item wdt:P625 ?coord .
       OPTIONAL {{ ?item rdfs:label ?zh FILTER(LANG(?zh)="zh") }}
       OPTIONAL {{ ?item rdfs:label ?en FILTER(LANG(?en)="en") }}
-      OPTIONAL {{ ?item wdt:P17 ?country . }}
-      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "zh,en,mul". ?item rdfs:label ?itemLabel . ?country rdfs:label ?countryLabel . }}
+      OPTIONAL {{ ?item wdt:P17 ?country . OPTIONAL {{ ?country rdfs:label ?countryZh FILTER(LANG(?countryZh)="zh") }} }}
+      SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en,zh,mul". ?item rdfs:label ?itemLabel . ?country rdfs:label ?countryLabel . }}
     }}
     LIMIT {MAX_RECORDS}
     """
@@ -103,10 +103,10 @@ def main() -> None:
         if key in by_key:
             continue
         by_key.add(key)
-        country_en = row.get("countryLabel", {}).get("value", "").strip()
+        country_en = row.get("countryLabel", {}).get("value", "").strip()\n        country_zh = row.get("countryZh", {}).get("value", "").strip()
         additions.append({
             "name": name, "name_en": name_en, "aliases": [],
-            "country": country_en, "country_en": country_en,
+            "country": country_zh or country_en, "country_en": country_en,
             "latitude": round(lat, 6), "longitude": round(lon, 6),
             "category": row.get("category", {}).get("value", "tourist_attraction"),
             "wikidata_id": row.get("item", {}).get("value", "").rsplit("/", 1)[-1],
