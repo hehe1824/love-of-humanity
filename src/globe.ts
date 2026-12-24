@@ -237,7 +237,7 @@ export class GlobeView {
       this.elevationTexture = texture;
       this.wake();
     } catch (error) {
-      console.info("Real elevation data unavailable; retaining procedural fallback.", error);
+      console.info("Measured elevation data unavailable; rendering a neutral globe without synthetic terrain.", error);
     }
   }
 
