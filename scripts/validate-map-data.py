@@ -65,6 +65,9 @@ def main():
     metadata = json.loads(manifest.read_text(encoding="utf-8"))
     if metadata.get("license") != "Public domain" or not metadata.get("release"):
         raise SystemExit("Map data manifest is missing release/license metadata")
+    attraction_manifest = metadata.get("attractions", {})
+    if attraction_manifest.get("file") != "attractions.json" or attraction_manifest.get("features") != len(poi["features"]):
+        raise SystemExit("Attraction index provenance is missing or inconsistent")
     dem = ROOT.parent / "earth-dem-5min.u16"
     expected_dem_bytes = 4320 * 2160 * 2
     if not dem.is_file() or dem.stat().st_size != expected_dem_bytes:
