@@ -1,4 +1,7 @@
 name: Windows build
+concurrency:
+  group: offline-map-build-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main]
