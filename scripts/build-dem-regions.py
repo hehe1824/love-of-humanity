@@ -69,12 +69,13 @@ def select_region_grid(lat: np.ndarray, lon: np.ndarray, region: dict):
         raise RuntimeError("ETOPO coordinate axes contain duplicate samples")
     lat_idx = np.flatnonzero((lat >= region["south"] - 1e-9) & (lat <= region["north"] + 1e-9))
     lat_idx = lat_idx[np.argsort(lat[lat_idx])[::-1]]
-    lon_normalized = np.mod(lon, 360.0)
-    lon_idx = np.flatnonzero((lon_normalized >= region["west"] % 360.0 - 1e-9) &
-                             (lon_normalized <= region["east"] % 360.0 + 1e-9))
-    # The configured region cannot cross the antimeridian, so normalized
-    # longitude selection is a single increasing interval.
+    lon_normalized = (lon + 180.0) % 360.0 - 180.0
+    lon_idx = np.flatnonzero((lon_normalized >= region["west"] - 1e-9) &
+                             (lon_normalized <= region["east"] + 1e-9))
+    # Sort in the conventional -180..180 frame. This handles both NOAA
+    # -180..180 and 0..360 source axes, including regions around Greenwich.
     lon_idx = lon_idx[np.argsort(lon_normalized[lon_idx])]
+    lon_normalized = lon_normalized[lon_idx]
     if lat_idx.size < 2 or lon_idx.size < 2:
         raise ValueError(f"{region['name']}: bounds contain fewer than two source samples on an axis")
     selected_lat = lat[lat_idx]
