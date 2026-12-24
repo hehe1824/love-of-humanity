@@ -85,6 +85,25 @@ jobs:
       - name: Build frontend
         run: npm run check
 
+      - name: Verify packaged terrain and map datasets
+        shell: pwsh
+        run: |
+          $terrain = Get-Item "dist/terrain/etopo-height-u16.bin" -ErrorAction Stop
+          if ($terrain.Length -ne 33554432) {
+            throw "ETOPO texture must be exactly 33,554,432 bytes; got $($terrain.Length)."
+          }
+          $metadata = Get-Content "dist/terrain/etopo-height-u16.json" -Raw | ConvertFrom-Json
+          if ($metadata.source -ne "NOAA NCEI ETOPO 2022" -or $metadata.width -ne 4096 -or $metadata.height -ne 2048 -or $metadata.byteLength -ne $terrain.Length) {
+            throw "ETOPO metadata does not match the packaged texture."
+          }
+          $layers = @("coastline", "admin0-boundaries", "admin1-boundaries", "rivers", "lakes", "populated-places")
+          foreach ($layer in $layers) {
+            $asset = Get-Item "dist/geodata/$layer.geojson.gz" -ErrorAction Stop
+            if ($asset.Length -lt 100) { throw "Map layer $layer is empty or truncated." }
+          }
+          $manifest = Get-Content "dist/geodata/manifest.json" -Raw | ConvertFrom-Json
+          if ($manifest.layers.Count -ne $layers.Count) { throw "Natural Earth manifest is incomplete." }
+
       - name: Check Rust formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
