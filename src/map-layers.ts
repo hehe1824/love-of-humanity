@@ -36,7 +36,10 @@ void main() {
 const FRAGMENT = `
 uniform vec3 uColor; uniform float uOpacity;
 void main(){ gl_FragColor=vec4(uColor,uOpacity); }`;
-function valid(p: Position): boolean { return Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[1] >= -90 && p[1] <= 90; }
+function valid(p: Position): boolean {
+  return Number.isFinite(p[0]) && Number.isFinite(p[1]) &&
+    p[0] >= -180 && p[0] <= 180 && p[1] >= -90 && p[1] <= 90;
+}
 function geoPosition(p: Position, lift = LIFT): number[] {
   const lon=THREE.MathUtils.degToRad(p[0]), lat=THREE.MathUtils.degToRad(p[1]), r=RADIUS+lift;
   return [-Math.cos(lat)*Math.sin(lon)*r, Math.sin(lat)*r, Math.cos(lat)*Math.cos(lon)*r];
