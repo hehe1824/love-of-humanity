@@ -28,7 +28,7 @@ jobs:
       - name: Restore generated offline data
         id: data-cache
         if: ${{ inputs.rebuild_data != true }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             .cache/ETOPO_2022_v1_60s_surface.nc
@@ -63,7 +63,7 @@ jobs:
           python scripts/validate-map-data.py
       - name: Save generated data cache
         if: ${{ steps.data-cache.outputs.cache-hit != 'true' || inputs.rebuild_data == true }}
-        uses: actions/cache@v4
+        uses: actions/cache/save@v4
         with:
           path: |
             .cache/ETOPO_2022_v1_60s_surface.nc
