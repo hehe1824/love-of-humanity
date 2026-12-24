@@ -1,6 +1,8 @@
-# Love of Humanity
+# A World in a Grain（一沙一世界）
 
-A Windows desktop knowledge companion: a quietly rotating blue-white relief globe, temporary cross-disciplinary learning moments, and a tray-managed desktop presence.
+*A living atlas of knowledge, inspired by William Blake's “To see a world in a grain of sand.”*
+
+A Windows desktop knowledge companion: a quietly rotating blue-white relief globe, temporary cross-disciplinary learning moments, and a tray-managed desktop presence. The project keeps **Love of Humanity** as its underlying humanistic principle; **A World in a Grain** is the product name.
 
 ## Design principles
 
