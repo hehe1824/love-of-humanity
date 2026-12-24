@@ -301,4 +301,137 @@ export const knowledge: KnowledgeItem[] = [
     tags: ["世界文学", "日本文学", "松尾芭蕉", "俳句", "平泉"],
     examTags: ["短诗意境", "观察视角", "纪行文学"]
   }
+,
+{
+    id: "geography-himalaya-orogeny", subject: "地理",
+    title: "喜马拉雅山脉：板块碰撞与地壳抬升",
+    body: "印度板块持续向北运动并与欧亚板块汇聚碰撞，造成地壳缩短、褶皱和逆冲推覆，形成喜马拉雅山脉，并使青藏高原持续隆升。这里展示的是山系的大致延伸方向，不是单一断层线。",
+    location: { latitude: 28.0, longitude: 86.0, label: "南亚 · 喜马拉雅山系" },
+    mapQuery: "喜马拉雅山脉",
+    context: "自然地理 · 板块构造 · 山地形成",
+    durationSeconds: 28, tags: ["板块构造", "大陆碰撞", "褶皱山脉", "地壳运动"],
+    examTags: ["内力作用", "板块边界", "地貌形成机制"],
+    sourceNotes: ["USGS：板块构造与造山作用资料", "中国科学院青藏高原研究所：青藏高原形成与演化研究"]
+  },
+  {
+    id: "geography-tibetan-plateau", subject: "地理",
+    title: "青藏高原：高原地形与亚洲水塔",
+    body: "青藏高原平均海拔高，地形起伏复杂，是亚洲多条大江大河的重要源区。高海拔影响气温、冰川积雪和河流补给；其水资源变化还会通过河流系统影响下游人口与生态。图示为高原的概略范围，不代表统一的行政或地质边界。",
+    location: { latitude: 33.0, longitude: 88.0, label: "中国西部 · 青藏高原" },
+    mapQuery: "青藏高原",
+    context: "自然地理 · 地形与水文 · 区域联系",
+    durationSeconds: 29, tags: ["高原", "冰川", "河流源区", "亚洲水塔"],
+    examTags: ["地形特征", "河流补给", "自然环境整体性"],
+    sourceNotes: ["中国科学院青藏高原研究所：青藏高原综合科学考察", "中国水利部：主要河流水系资料"]
+  },
+  {
+    id: "geography-amazon-basin", subject: "地理",
+    title: "亚马孙流域：世界级河流流域与热带雨林",
+    body: "亚马孙河流域横跨南美洲北部，赤道附近高温多雨，支流密集，形成面积广阔的热带雨林。流域内水汽循环、森林蒸散与区域降水相互联系；森林变化可能影响碳循环和水循环。图示边界为教学概略范围。",
+    location: { latitude: -3.0, longitude: -62.0, label: "南美洲北部 · 亚马孙流域" },
+    mapQuery: "亚马孙流域",
+    context: "自然地理 · 流域地理 · 热带雨林",
+    durationSeconds: 29, tags: ["流域", "热带雨林", "水循环", "碳循环"],
+    examTags: ["气候与植被", "流域特征", "生态环境效应"],
+    sourceNotes: ["NASA Earth Observatory：Amazon rainforest and water cycle", "WWF：Amazon biome overview"]
+  },
+  {
+    id: "geography-sahara", subject: "地理",
+    title: "撒哈拉沙漠：副热带高压与干旱气候",
+    body: "撒哈拉大部位于北回归线附近，受副热带高压带下沉气流影响，空气增温干燥、云雨较少；大陆内部距海远和沿岸洋流等因素也会影响局地干旱程度。沙漠并非处处都是沙丘，还包括砾漠、岩漠和高原。",
+    location: { latitude: 23.0, longitude: 13.0, label: "北非 · 撒哈拉沙漠" },
+    mapQuery: "撒哈拉沙漠",
+    context: "自然地理 · 气候 · 干旱区",
+    durationSeconds: 27, tags: ["副热带高压", "下沉气流", "干旱气候", "荒漠地貌"],
+    examTags: ["气候成因", "影响降水的因素", "自然带分布"],
+    sourceNotes: ["WMO：气候与大气环流基础资料", "NASA Earth Observatory：Sahara"]
+  },
+  {
+    id: "geography-atacama", subject: "地理",
+    title: "阿塔卡马沙漠：寒流、下沉气流与雨影效应",
+    body: "阿塔卡马沙漠极端干旱，其成因具有复合性：副热带高压控制、秘鲁寒流稳定近海大气并抑制对流，安第斯山脉及沿岸地形还会造成水汽输送受限和雨影效应。不能把极端干旱简单归结为单一寒流。",
+    location: { latitude: -24.5, longitude: -69.2, label: "南美洲西岸 · 阿塔卡马沙漠" },
+    mapQuery: "阿塔卡马沙漠",
+    context: "自然地理 · 气候成因 · 洋流与地形",
+    durationSeconds: 29, tags: ["寒流", "副热带高压", "雨影效应", "极端干旱"],
+    examTags: ["综合分析气候成因", "洋流影响", "地形对降水的影响"],
+    sourceNotes: ["NASA Earth Observatory：Atacama Desert", "NOAA：东南太平洋海洋与大气资料"]
+  },
+  {
+    id: "geography-gulf-stream", subject: "地理",
+    title: "墨西哥湾暖流：北大西洋热量输送",
+    body: "墨西哥湾暖流是北大西洋西部边界流的一部分，流速较强，将低纬海域的热量向北输送，并与北大西洋漂流等海流共同影响海气热量交换。欧洲西部气候还受到盛行西风、海陆位置和大气环流影响，不能把温和气候只归因于暖流。",
+    location: { latitude: 35.0, longitude: -65.0, label: "北大西洋 · 墨西哥湾暖流系统" },
+    mapQuery: "墨西哥湾暖流",
+    context: "自然地理 · 洋流 · 海气相互作用",
+    durationSeconds: 28, tags: ["暖流", "西边界流", "热量输送", "北大西洋"],
+    examTags: ["洋流分布", "洋流对气候的影响", "综合因素分析"],
+    sourceNotes: ["NOAA：Gulf Stream overview", "NOAA Ocean Service：Ocean currents"]
+  },
+  {
+    id: "geography-kuroshio", subject: "地理",
+    title: "黑潮：西北太平洋的强暖流",
+    body: "黑潮是北太平洋副热带环流的西边界流，沿台湾以东、琉球群岛附近及日本南岸向东北流动，具有流速较强、温度较高等特征。它影响沿途海域的热量输送、渔场环境和海洋生态，但具体海况会随季节和年际变化。",
+    location: { latitude: 25.0, longitude: 128.0, label: "西北太平洋 · 黑潮" },
+    mapQuery: "黑潮",
+    context: "自然地理 · 洋流 · 西北太平洋",
+    durationSeconds: 27, tags: ["暖流", "黑潮", "西边界流", "海洋环流"],
+    examTags: ["洋流成因", "洋流分布规律", "海洋环境"],
+    sourceNotes: ["日本气象厅：Kuroshio Current information", "NOAA：North Pacific circulation"]
+  },
+  {
+    id: "geography-yangtze", subject: "地理",
+    title: "长江：上中下游的地形与水文差异",
+    body: "长江发源于青藏高原，向东注入东海。上游落差较大、峡谷和急流较多；中游河道弯曲、湖泊与支流联系密切；下游地势低平、江面展宽并形成河口三角洲。分段界线是综合地形和河流特征的概括，不是自然界中绝对突变的线。",
+    location: { latitude: 30.5, longitude: 112.5, label: "中国 · 长江流域" },
+    mapQuery: "长江",
+    context: "中国自然地理 · 河流 · 流域开发",
+    durationSeconds: 30, tags: ["长江", "上中下游", "河流地貌", "河口三角洲"],
+    examTags: ["河流水文特征", "流域综合开发", "地形对水系的影响"],
+    sourceNotes: ["长江水利委员会：长江流域概况", "中国水利部：长江水系资料"]
+  },
+  {
+    id: "geography-loess-plateau", subject: "地理",
+    title: "黄土高原：风成堆积与水土流失",
+    body: "黄土高原广泛分布的黄土主要与风力搬运、堆积作用有关。黄土土质疏松、垂直节理发育，在暴雨径流和不合理土地利用影响下容易发生侵蚀，形成沟壑地貌。水土保持需要工程措施、生物措施与合理生产方式结合。",
+    location: { latitude: 36.0, longitude: 109.0, label: "中国 · 黄土高原" },
+    mapQuery: "黄土高原",
+    context: "中国自然地理 · 风成地貌 · 水土保持",
+    durationSeconds: 29, tags: ["风成堆积", "黄土", "沟壑", "水土流失"],
+    examTags: ["外力作用", "地貌形成", "生态治理措施"],
+    sourceNotes: ["中国科学院：黄土高原地貌与环境研究", "黄河水利委员会：黄土高原水土保持资料"]
+  },
+  {
+    id: "geography-great-barrier-reef", subject: "地理",
+    title: "大堡礁：珊瑚礁生态系统与环境压力",
+    body: "澳大利亚东北沿海的大堡礁由大量珊瑚礁体组成，生物多样性高，依赖适宜的水温、光照和水质。海水热浪可导致珊瑚白化，白化并不等于珊瑚立即死亡，但持续或反复热胁迫会提高死亡风险。",
+    location: { latitude: -18.5, longitude: 147.0, label: "澳大利亚东北部 · 大堡礁" },
+    mapQuery: "大堡礁",
+    context: "自然地理 · 海洋生态 · 全球变化",
+    durationSeconds: 28, tags: ["珊瑚礁", "生物多样性", "海洋热浪", "珊瑚白化"],
+    examTags: ["生态系统", "环境变化影响", "保护措施"],
+    sourceNotes: ["Australian Institute of Marine Science：Great Barrier Reef", "UNESCO World Heritage Centre：Great Barrier Reef"]
+  },
+  {
+    id: "geography-east-african-rift", subject: "地理",
+    title: "东非大裂谷：大陆张裂与地形演化",
+    body: "东非裂谷系统形成于大陆岩石圈伸展变薄的构造环境，包含多个裂谷段、断陷盆地、火山和湖泊。它不是一条简单连续的地表裂缝，而是仍在演化的复杂裂谷系统。",
+    location: { latitude: -1.0, longitude: 35.5, label: "东非 · 东非裂谷系统" },
+    mapQuery: "东非大裂谷",
+    context: "自然地理 · 板块构造 · 断裂地貌",
+    durationSeconds: 28, tags: ["大陆裂谷", "张裂作用", "断陷盆地", "火山活动"],
+    examTags: ["内力作用", "板块运动", "地貌演化"],
+    sourceNotes: ["USGS：East African Rift System", "Smithsonian Global Volcanism Program"]
+  },
+  {
+    id: "geography-indian-monsoon", subject: "地理",
+    title: "南亚季风：海陆热力差异与季节性风向转换",
+    body: "南亚季风与海陆热力差异、太阳直射点季节移动、气压带风带季节性移动及青藏高原热力作用等因素有关。夏季西南季风带来大量水汽，是南亚降水的重要来源；季风强弱和到达时间年际变化明显，降水分布也受地形影响。",
+    location: { latitude: 20.0, longitude: 80.0, label: "南亚 · 印度季风区" },
+    mapQuery: "南亚季风区",
+    context: "自然地理 · 大气环流 · 季风气候",
+    durationSeconds: 30, tags: ["季风", "海陆热力差异", "水汽输送", "降水"],
+    examTags: ["季风成因", "大气环流", "降水时空分布"],
+    sourceNotes: ["India Meteorological Department：Monsoon information", "WMO：Monsoon climate resources"]
+  }
 ];
