@@ -134,6 +134,8 @@ def validate_geonames_shards():
         path = folder / filename
         if not path.is_file() or type(shard.get("bytes")) is not int or path.stat().st_size != shard["bytes"]:
             raise SystemExit(f"Missing or size-mismatched GeoNames shard: {path}")
+        if shard.get("sha256") != hashlib.sha256(path.read_bytes()).hexdigest():
+            raise SystemExit(f"GeoNames shard checksum mismatch: {path}")
         total_shard_bytes += path.stat().st_size
         if type(shard.get("records")) is not int or shard["records"] < 0:
             raise SystemExit(f"Invalid record count in GeoNames shard: {filename}")
