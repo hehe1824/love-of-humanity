@@ -242,8 +242,8 @@ export class MapLayerRenderer {
   dispose():void{
     if(this.disposed)return;this.disposed=true;
     this.group.traverse(child=>{
-      const renderable=child as THREE.Mesh|THREE.Line|THREE.Sprite;
-      if(renderable.geometry)renderable.geometry.dispose();
+      const renderable=child as THREE.Object3D & {geometry?:THREE.BufferGeometry;material?:THREE.Material|THREE.Material[]};
+      renderable.geometry?.dispose();
       const material=renderable.material;
       if(material)for(const item of Array.isArray(material)?material:[material]){
         if(item instanceof THREE.SpriteMaterial)item.map?.dispose();
