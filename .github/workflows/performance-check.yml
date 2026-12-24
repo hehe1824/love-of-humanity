@@ -44,6 +44,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Generate dependency lockfile without running package scripts
+        run: npm install --package-lock-only --ignore-scripts
+
       - name: Install frontend dependencies
         run: npm ci
 
