@@ -8,7 +8,7 @@ Knowledge cards are curriculum-oriented prompts for curiosity and retrieval, not
 
 The first content release is literature-only. Its primary display unit is a short poem excerpt or famous literary line, followed by concise context and a direct map jump to a strongly associated place. Geography and history records remain future content phases; they should not dilute the literature-first rotation.
 
-1. Chinese literature and poetry: classical/modern works, author and era, imagery, structure, rhetoric, emotional development, historical-literary context, and exam-style reading skills.
+1. World literature across languages and eras: Chinese and translated literature, poetry, novels, drama, essays, letters, diaries, travel writing, and other literary forms. Do not restrict quotations to poetry or to Chinese-language works. Preserve the original language where useful and provide a concise, clearly identified translation when needed.
 2. Geography: distinctive landforms, ocean currents, climate regions, ecosystems, resources, and representative locations.
 3. History: events, people, routes, battle regions, capitals, and changes in political geography.
 4. Other Shanghai high-school subjects can be expanded after these priorities have adequate coverage.
@@ -27,10 +27,10 @@ The first content release is literature-only. Its primary display unit is a shor
 ## Literary place-link rules
 
 - Each literature card should show a short quotation/excerpt first, then a concise explanation.
-- Every mapped literary record must state the relationship: depicted place, composition place, narrative setting, traditional association, or journey/route.
-- Prefer a strongly evidenced real place over a loose symbolic association. Do not force-map a line whose location is generic or uncertain.
+- Every mapped literary record must state the relationship: depicted place, composition place, narrative setting, traditional association, or journey/route. The collection should represent multiple literary cultures and genres, not only Chinese poetry.
+- Prefer a strongly evidenced real place over a loose symbolic association. Do not force-map a line whose location is generic or uncertain. Fictional settings must be labelled as fictional; real-world inspirations, memorial sites, author residences, and composition locations must not be conflated.
 - Distinguish the author's writing location from the place depicted in the work.
-- Mark traditional identifications and disputed sites as such; do not present them as proven exact locations.
+- Mark traditional identifications and disputed sites as such; do not present them as proven exact locations. For translated works, retain the original wording and identify the translation/source when known; avoid silently presenting a modern translation as the author's original text.
 - When the map record is a point, move the globe to it and show a surface marker. Routes and regions must retain their actual geometry and must not be described as visible until the renderer draws them.
 
 ## Geospatial rules
