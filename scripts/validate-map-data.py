@@ -12,15 +12,34 @@ LAYERS = ("water", "coastlines", "boundaries", "roads", "railways", "settlements
 SUPPORTED = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
 
 
-def walk_geometry(geometry):
+def walk_coordinates(coordinates, layer_name):
+    if not isinstance(coordinates, list) or not coordinates:
+        raise ValueError(f"{layer_name} contains an empty or malformed coordinate array")
+    if len(coordinates) >= 2 and type(coordinates[0]) in (int, float) and type(coordinates[1]) in (int, float):
+        lon, lat = coordinates[0], coordinates[1]
+        if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+            raise ValueError(f"{layer_name} contains out-of-range coordinates: {lon}, {lat}")
+        return
+    for child in coordinates:
+        walk_coordinates(child, layer_name)
+
+
+def walk_geometry(geometry, layer_name="GeoJSON"):
     if geometry is None:
         return
+    if not isinstance(geometry, dict):
+        raise ValueError(f"{layer_name} contains a malformed geometry object")
     kind = geometry.get("type")
     if kind not in SUPPORTED:
-        raise ValueError(f"Unsupported geometry type: {kind}")
+        raise ValueError(f"Unsupported geometry type in {layer_name}: {kind}")
     if kind == "GeometryCollection":
-        for child in geometry.get("geometries", []):
-            walk_geometry(child)
+        children = geometry.get("geometries")
+        if not isinstance(children, list):
+            raise ValueError(f"{layer_name} has a malformed GeometryCollection")
+        for child in children:
+            walk_geometry(child, layer_name)
+    else:
+        walk_coordinates(geometry.get("coordinates"), layer_name)
 
 
 def validate_regional_dem():
@@ -195,7 +214,7 @@ def main():
         for feature in features:
             if feature.get("type") != "Feature":
                 raise SystemExit(f"{path.name} contains a non-Feature item")
-            walk_geometry(feature.get("geometry"))
+            walk_geometry(feature.get("geometry"), path.name)
         counts[layer] = len(features)
     attractions = ROOT / "attractions.json"
     if not attractions.is_file():
