@@ -50,3 +50,20 @@ The globe is a layered geographic viewer, not a baked map image. Every overlay i
 - Labels do not overlap excessively and thin out at global zoom.
 - Missing optional regional data degrades gracefully; the global base still works offline.
 - Every bundled dataset has a recorded source, version/date, license, attribution and preparation command.
+
+
+## Implemented offline build pipeline
+
+The current branch builds the runtime package during CI rather than committing large generated binary assets:
+
+- `scripts/build-map-data.py` downloads the pinned Natural Earth Vector v5.1.2 source files and writes six independent GeoJSON files under `public/data/map/layers/`.
+- `scripts/build-dem.py` downloads the NOAA ETOPO 2022 60-arc-second global NetCDF grid and area-averages it to a 4320 × 2160, 5-arc-minute little-endian uint16 texture at `public/data/earth-dem-5min.u16`.
+- `scripts/validate-map-data.py` checks required GeoJSON layers, geometry types, provenance metadata and exact DEM byte length before packaging.
+- `npm run prepare:map-data` runs the complete local preparation process. Python 3.12, NumPy and netCDF4 are required; the NOAA source grid is a one-time large download per clean workspace.
+- The Windows workflow performs data preparation before Vite/Tauri packaging, so the packaged app contains the generated offline assets.
+
+## Current implementation boundaries
+
+The global base is intentionally generalized. Natural Earth 10m roads/railways are retained as global transport context; they are not a substitute for local street navigation. A user-selectable Geofabrik/OSM regional-pack installer and in-app region management are not yet implemented. The current global map renderer includes lake polygons, river/boundary/transport linework, settlement markers and name labels, feature-level zoom thresholds, independent layer visibility, and the shared sphere-to-equirectangular projection blend. Contours are derived from the same DEM shader as the relief.
+
+Do not describe the map as a turn-by-turn navigation product. It is an offline geographic atlas and terrain context layer. Before release, verify the generated DEM orientation against known coastlines/elevation samples and perform visual checks at the poles, date line, and projection transition on the target Windows device.
