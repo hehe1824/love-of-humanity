@@ -59,7 +59,7 @@ float fbm(vec3 p) {
   return sum / total;
 }
 float demMeters(vec2 uv) {
-  return texture2D(uElevation, vec2(fract(1.0 - uv.x), clamp(1.0 - uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
+  return texture2D(uElevation, vec2(fract(1.0 - uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
 }
 void main() {
   vec3 sphereCoord = normalize(vSphereCoord);
@@ -102,7 +102,7 @@ void main() {
   float downH = demMeters(vUv - vec2(0.0, uDemTexel.y));
   float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
   float latAngle = 3.14159265359 * uDemTexel.y;
-  float slopeEast = ((rightH - leftH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
+  float slopeEast = ((leftH - rightH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
   float slopeNorth = ((upH - downH) / 6371000.0) / max(2.0 * latAngle, 0.000001) * uReliefExaggeration;
   vec3 terrainNormal = normalize(vNormal - (normalize(normalMatrix * east) * slopeEast + normalize(normalMatrix * north) * slopeNorth) * hasDem);
 
