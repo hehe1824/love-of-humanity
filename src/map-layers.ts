@@ -262,7 +262,7 @@ export class MapLayerRenderer {
   setZoom(value:number):void{
     this.zoom=THREE.MathUtils.clamp(value,0,1);
     for(const d of DEFINITIONS){
-      if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)){
+      if(this.visible.get(d.id)!==false&&this.zoom>=d.minZoom&&!this.loaded.has(d.id)&&!this.loading.has(d.id)&&!this.failed.has(d.id)){
         void this.loadLayer(d);
       }
     }
