@@ -12,13 +12,16 @@ import csv
 import gzip
 import json
 import os
+import re
+import unicodedata
 import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / ".cache" / "geonames"
-OUTPUT = ROOT / "public" / "data" / "map" / "geonames-index.json.gz"
+OUTPUT_DIR = ROOT / "public" / "data" / "map" / "geonames"
+SHARD_COUNT = 256
 BASE = "https://download.geonames.org/export/dump/"
 ALL_URL = BASE + "allCountries.zip"
 ALT_URL = BASE + "alternateNamesV2.zip"
@@ -67,6 +70,25 @@ def read_countries() -> dict[str, str]:
             if len(cols) > 4 and cols[0]:
                 result[cols[0]] = cols[4]
     return result
+
+
+def shard_for_initial(initial: str) -> int:
+    """Stable 8-bit multiplicative hash shared with the TypeScript search client."""
+    codepoint = ord(initial[0])
+    return ((codepoint * 2654435761) & 0xFFFFFFFF) >> 24
+
+
+def record_search_initials(record: dict) -> set[str]:
+    initials: set[str] = set()
+    for value in [record["n"], *record["a"]]:
+        normalized = unicodedata.normalize("NFKC", value).casefold().strip()
+        if not normalized:
+            continue
+        initials.add(normalized[0])
+        # Index each word start as well as the full name, so users can search
+        # "York" inside "New York" without downloading the entire gazetteer.
+        initials.update(token[0] for token in re.split(r"[^\\w]+", normalized) if token)
+    return initials
 
 
 def main() -> None:
@@ -152,38 +174,63 @@ def main() -> None:
                 if line_no % 5000000 == 0:
                     print(f"Scanned {line_no:,} alternate names")
 
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    temp = OUTPUT.with_suffix(OUTPUT.suffix + ".part")
-    header = {
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    streams = []
+    zipped_streams = []
+    counts = [0] * SHARD_COUNT
+    for shard_id in range(SHARD_COUNT):
+        target = OUTPUT_DIR / f"shard-{shard_id:02x}.json.gz"
+        temporary = target.with_suffix(target.suffix + ".part")
+        raw = temporary.open("wb")
+        zipped = gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=6, mtime=0)
+        zipped.write(b'{"features":[')
+        streams.append((raw, temporary, target))
+        zipped_streams.append(zipped)
+
+    try:
+        for record in records.values():
+            record.pop("_ap", None)
+            shard_ids = {shard_for_initial(initial) for initial in record_search_initials(record)}
+            payload = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            for shard_id in shard_ids:
+                if counts[shard_id]:
+                    zipped_streams[shard_id].write(b",")
+                zipped_streams[shard_id].write(payload)
+                counts[shard_id] += 1
+        for zipped in zipped_streams:
+            zipped.write(b"]}")
+    finally:
+        for zipped in zipped_streams:
+            zipped.close()
+        for raw, _, _ in streams:
+            raw.close()
+
+    shards = []
+    for shard_id, (_, temporary, target) in enumerate(streams):
+        # Promote only complete gzip members after every stream has closed.
+        temporary.replace(target)
+        shards.append({
+            "id": shard_id,
+            "file": target.name,
+            "records": counts[shard_id],
+            "bytes": target.stat().st_size,
+        })
+
+    manifest = {
         "dataset": "GeoNames offline gazetteer",
         "source": "https://www.geonames.org/",
         "source_license": "Creative Commons Attribution 4.0 (CC BY 4.0)",
         "attribution": "GeoNames (https://www.geonames.org/), data modified and filtered for Love of Humanity.",
         "generated_records": len(records),
+        "shard_count": SHARD_COUNT,
+        "shard_algorithm": "multiplicative-hash-v1",
+        "shards": shards,
     }
-    with temp.open("wb") as file:
-        with gzip.GzipFile(fileobj=file, mode="wb", compresslevel=6, mtime=0) as zipped:
-            prefix = json.dumps(header, ensure_ascii=False, separators=(",", ":"))[:-1]
-            zipped.write((prefix + ',"features":[').encode("utf-8"))
-            first = True
-            for record in records.values():
-                record.pop("_ap", None)
-                if not first:
-                    zipped.write(b",")
-                zipped.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-                first = False
-            zipped.write(b"]}")
-    # Verify gzip CRC/trailer by streaming to EOF; never json.load() this
-    # multi-million-record index into a second in-memory object.
-    with gzip.open(temp, "rb") as check:
-        first_bytes = check.read(64)
-        tail = b""
-        while chunk := check.read(4 * 1024 * 1024):
-            tail = (tail + chunk)[-2:]
-        if not first_bytes.startswith(b'{"dataset"') or tail != b"]}":
-            raise RuntimeError("GeoNames output failed its streaming integrity check")
-    temp.replace(OUTPUT)
-    print(f"GeoNames index: {len(records):,} places; {OUTPUT.stat().st_size / 1024 / 1024:.1f} MiB gzip")
+    manifest_path = OUTPUT_DIR / "manifest.json"
+    manifest_temp = manifest_path.with_suffix(".json.part")
+    manifest_temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    manifest_temp.replace(manifest_path)
+    print(f"GeoNames index: {len(records):,} places across {SHARD_COUNT} lazy shards")
 
 
 if __name__ == "__main__":
