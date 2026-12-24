@@ -143,6 +143,7 @@ export class MapLayerRenderer {
   private visible=new Map<MapLayerId,boolean>();
   private loaded=new Set<MapLayerId>();
   private loading=new Set<MapLayerId>();
+  private failed=new Set<MapLayerId>();
   private zoom=0;
   private disposed=false;
   constructor(private globe:THREE.Group) {
@@ -163,11 +164,15 @@ export class MapLayerRenderer {
     await Promise.all(baseLayers.map(d=>this.loadLayer(d)));
   }
   private async loadLayer(d:Definition):Promise<void>{
-    if(this.disposed||this.loaded.has(d.id)||this.loading.has(d.id))return;
+    if(this.disposed||this.loaded.has(d.id)||this.loading.has(d.id)||this.failed.has(d.id))return;
     this.loading.add(d.id);
     try{
       const response=await fetch(`/data/map/layers/${d.file}`);
-      if(!response.ok){console.warn(`Map layer ${d.id} unavailable: HTTP ${response.status}`);return;}
+      if(!response.ok){
+        this.failed.add(d.id);
+        console.warn(`Map layer ${d.id} unavailable: HTTP ${response.status}`);
+        return;
+      }
       const data=await response.json() as Collection;
       if(this.disposed)return;
       if(data.type!=="FeatureCollection"||!Array.isArray(data.features))throw new Error("Invalid GeoJSON FeatureCollection");
@@ -248,7 +253,10 @@ export class MapLayerRenderer {
       if(root.children.length){
         this.objects.set(d.id,root);this.group.add(root);this.applyZoom();
       }
-    }catch(error){console.warn(`Map layer ${d.id} failed to load`,error);}
+    }catch(error){
+      this.failed.add(d.id);
+      console.warn(`Map layer ${d.id} failed to load`,error);
+    }
     finally{this.loading.delete(d.id);}
   }
   setZoom(value:number):void{
@@ -270,8 +278,13 @@ export class MapLayerRenderer {
   setLayerVisible(id:MapLayerId,value:boolean):void{
     this.visible.set(id,value);
     const definition=DEFINITIONS.find(item=>item.id===id);
-    if(value&&definition&&this.zoom>=definition.minZoom&&!this.loaded.has(id)&&!this.loading.has(id)){
-      void this.loadLayer(definition);
+    if(value&&definition){
+      // An explicit user toggle is the retry action for a previously failed
+      // optional local asset; ordinary animation frames never retry in a loop.
+      this.failed.delete(id);
+      if(this.zoom>=definition.minZoom&&!this.loaded.has(id)&&!this.loading.has(id)){
+        void this.loadLayer(definition);
+      }
     }
     this.applyZoom();
   }
@@ -287,6 +300,6 @@ export class MapLayerRenderer {
         item.dispose();
       }
     });
-    this.group.removeFromParent();this.objects.clear();this.materials.clear();this.loaded.clear();this.loading.clear();
+    this.group.removeFromParent();this.objects.clear();this.materials.clear();this.loaded.clear();this.loading.clear();this.failed.clear();
   }
 }
