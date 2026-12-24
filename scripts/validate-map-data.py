@@ -39,7 +39,7 @@ def main():
     if not attractions.is_file():
         raise SystemExit("Missing offline attraction search index")
     poi = json.loads(attractions.read_text(encoding="utf-8"))
-    if poi.get("dataset") != "Curated offline landmark and attraction index" or poi.get("version") not in (1, 2) or not isinstance(poi.get("features"), list):
+    if poi.get("dataset") not in ("Curated offline landmark and attraction index", "Curated and Wikidata global offline attraction index") or poi.get("version") not in (1, 2, 3) or not isinstance(poi.get("features"), list):
         raise SystemExit("Invalid offline attraction index metadata")
     if not poi["features"]:
         raise SystemExit("Offline attraction index is empty")
