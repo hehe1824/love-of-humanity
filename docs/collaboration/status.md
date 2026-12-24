@@ -15,9 +15,9 @@
 
 ## PR 与 CI
 
-当前集成候选为 [PR #8](https://github.com/hehe1824/love-of-humanity/pull/8)，分支 `integration/unified-map-desktop`，最新核对 head：`1565b06f27c4b5b193be8fbaf75420826384e1e2`。
+当前集成候选为 [PR #8](https://github.com/hehe1824/love-of-humanity/pull/8)，分支 `integration/unified-map-desktop`，最新核对 head：`e4dafe1a67c9a7e513ccb72bb9038cacccf07805`。
 
-- 当前 head 对应 Windows Actions run `51635326130`：PENDING；较早 head 的运行由最新提交策略取消。n `51632918146`：IN_PROGRESS；不能代表最新代码。
+- 当前 head 对应 Windows Actions run `51635443108`：PENDING；较早 head 的运行由最新提交策略取消。n `51632918146`：IN_PROGRESS；不能代表最新代码。
 - 更早 head 的取消运行不作为验收证据。
 - PR #8 保持 OPEN DRAFT；CI 通过前不得合并。
 - PR #5/#6/#7 的产品基础与地图分支由 PR #8 作为统一集成候选；在 PR #8 通过前不关闭旧 PR，避免丢失可回溯工作。
