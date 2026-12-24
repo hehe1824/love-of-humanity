@@ -1,58 +1,157 @@
 #!/usr/bin/env python3
 """Download NOAA ETOPO 2022 60-arc-second global relief and build the app's 5' DEM.
 
-The source is a single global NetCDF file. Only one sample per 5x5 source
-window is averaged into the 4320x2160 runtime texture (about 17.8 MiB).
+The source is a single global NetCDF file. Downloads are resumable and are
+promoted into the cache only after the NetCDF structure and grid are validated.
 """
 from __future__ import annotations
+
+import http.client
 import json
 import pathlib
+import re
 import time
 import urllib.error
 import urllib.request
+
 import numpy as np
 from netCDF4 import Dataset
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/60s_surface_elev_netcdf/ETOPO_2022_v1_60s_N90W180_surface.nc"
 DOWNLOAD = ROOT / ".cache" / "ETOPO_2022_v1_60s_surface.nc"
+PARTIAL = DOWNLOAD.with_suffix(".nc.part")
 OUTPUT = ROOT / "public" / "data" / "earth-dem-5min.u16"
 WIDTH, HEIGHT = 4320, 2160
 MIN_ELEVATION, MAX_ELEVATION = -11000.0, 9000.0
+CHUNK_SIZE = 1024 * 1024
+MAX_ATTEMPTS = 10
+
+
+def validate_source(path: pathlib.Path) -> tuple[str, str]:
+    """Open the file and verify the exact coordinate/grid contract we consume."""
+    try:
+        with Dataset(path, "r") as ds:
+            lat_name = next((n for n in ("lat", "latitude", "y") if n in ds.variables), None)
+            lon_name = next((n for n in ("lon", "longitude", "x") if n in ds.variables), None)
+            if not lat_name or not lon_name:
+                raise RuntimeError("ETOPO NetCDF has no recognizable latitude/longitude coordinates")
+            lat_var, lon_var = ds.variables[lat_name], ds.variables[lon_name]
+            if lat_var.ndim != 1 or lon_var.ndim != 1:
+                raise RuntimeError("ETOPO coordinate axes must be one-dimensional")
+            lat = np.asarray(lat_var[:], dtype=np.float64)
+            lon = np.asarray(lon_var[:], dtype=np.float64)
+            z_name = next((n for n in ("z", "elevation", "Band1") if n in ds.variables), None)
+            if not z_name:
+                candidates = [n for n, v in ds.variables.items() if getattr(v, "ndim", 0) == 2]
+                if len(candidates) != 1:
+                    raise RuntimeError(f"Cannot identify elevation grid variable: {candidates}")
+                z_name = candidates[0]
+            shape = tuple(ds.variables[z_name].shape)
+            if shape != (lat.size, lon.size):
+                raise RuntimeError(f"Unexpected ETOPO dimensions: {shape}, coordinates {(lat.size, lon.size)}")
+            if lat.size < HEIGHT * 5 or lon.size < WIDTH * 5:
+                raise RuntimeError(f"ETOPO grid is too small for 5-minute resampling: {shape}")
+            if not np.isfinite(lat).all() or not np.isfinite(lon).all():
+                raise RuntimeError("ETOPO coordinate axes contain non-finite values")
+            lat_step = float(np.median(np.abs(np.diff(lat))))
+            lon_step = float(np.median(np.abs(np.diff(lon))))
+            if abs(lat_step - 1 / 60) > 0.0002 or abs(lon_step - 1 / 60) > 0.0002:
+                raise RuntimeError(f"Expected 1-arc-minute ETOPO grid, got steps lat={lat_step}, lon={lon_step}")
+            if np.any(np.diff(lat) == 0) or np.any(np.diff(lon) <= 0):
+                raise RuntimeError("ETOPO coordinate axes are duplicated or non-monotonic")
+            return lat_name, lon_name
+    except Exception as error:
+        raise RuntimeError(f"ETOPO download is incomplete or invalid: {error}") from error
+
 
 def download() -> None:
     DOWNLOAD.parent.mkdir(parents=True, exist_ok=True)
-    if DOWNLOAD.exists() and DOWNLOAD.stat().st_size > 100_000_000:
-        return
-    partial = DOWNLOAD.with_suffix(".nc.part")
-    request = urllib.request.Request(SOURCE, headers={"User-Agent": "LoveOfHumanity-DEM/1.0"})
-    try:
-        for attempt in range(8):
-            try:
-                with urllib.request.urlopen(request, timeout=300) as response, partial.open("wb") as out:
-                    total = int(response.headers.get("Content-Length", "0"))
-                    received = 0
+    if DOWNLOAD.exists():
+        try:
+            validate_source(DOWNLOAD)
+            print(f"Using validated ETOPO cache: {DOWNLOAD.stat().st_size:,} bytes")
+            return
+        except RuntimeError as error:
+            print(f"Discarding invalid ETOPO cache: {error}")
+            DOWNLOAD.unlink(missing_ok=True)
+
+    for attempt in range(MAX_ATTEMPTS):
+        offset = PARTIAL.stat().st_size if PARTIAL.exists() else 0
+        headers = {"User-Agent": "LoveOfHumanity-DEM/1.1"}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        request = urllib.request.Request(SOURCE, headers=headers)
+        expected_response_bytes = None
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                status = getattr(response, "status", response.getcode())
+                if offset and status == 206:
+                    content_range = response.headers.get("Content-Range", "")
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", content_range)
+                    if not match or int(match.group(1)) != offset:
+                        raise RuntimeError(f"Invalid resume Content-Range: {content_range!r}")
+                    expected_response_bytes = int(match.group(2)) - offset + 1
+                    total_bytes = None if match.group(3) == "*" else int(match.group(3))
+                    mode = "ab"
+                else:
+                    # A server that ignores Range must never append a second
+                    # full response to the existing partial file.
+                    offset = 0
+                    mode = "wb"
+                    length = response.headers.get("Content-Length")
+                    expected_response_bytes = int(length) if length and length.isdigit() else None
+                    total_bytes = expected_response_bytes
+                received_this_response = 0
+                with PARTIAL.open(mode) as output:
                     while True:
-                        chunk = response.read(1024 * 1024)
+                        try:
+                            chunk = response.read(CHUNK_SIZE)
+                        except http.client.IncompleteRead as error:
+                            chunk = error.partial
+                            if chunk:
+                                output.write(chunk)
+                                received_this_response += len(chunk)
+                            output.flush()
+                            break
                         if not chunk:
                             break
-                        out.write(chunk)
-                        received += len(chunk)
-                        if total and received % (32 * 1024 * 1024) < len(chunk):
-                            print(f"ETOPO download: {received:,}/{total:,} bytes")
-                break
-            except urllib.error.HTTPError as error:
-                if error.code not in (429, 500, 502, 503, 504) or attempt == 7:
-                    raise
-                delay = min(15 * (2 ** attempt), 180)
-                print(f"ETOPO server returned HTTP {error.code}; retrying in {delay}s")
-                time.sleep(delay)
-        if partial.stat().st_size < 100_000_000:
-            raise RuntimeError("ETOPO source download is unexpectedly small")
-        partial.replace(DOWNLOAD)
-    except Exception:
-        partial.unlink(missing_ok=True)
-        raise
+                        output.write(chunk)
+                        received_this_response += len(chunk)
+                        if received_this_response and received_this_response % (32 * 1024 * 1024) < len(chunk):
+                            current = offset + received_this_response
+                            suffix = f"/{total_bytes:,}" if total_bytes else ""
+                            print(f"ETOPO download: {current:,}{suffix} bytes")
+                    output.flush()
+                if expected_response_bytes is not None and received_this_response != expected_response_bytes:
+                    raise http.client.IncompleteRead(b"", expected_response_bytes - received_this_response)
+                if total_bytes is not None and PARTIAL.stat().st_size != total_bytes:
+                    raise http.client.IncompleteRead(b"", total_bytes - PARTIAL.stat().st_size)
+            validate_source(PARTIAL)
+            PARTIAL.replace(DOWNLOAD)
+            print(f"Downloaded and validated ETOPO source: {DOWNLOAD.stat().st_size:,} bytes")
+            return
+        except urllib.error.HTTPError as error:
+            if error.code == 416 and PARTIAL.exists():
+                # A stale partial may already be complete; only trust it after
+                # structural validation, otherwise restart from byte zero.
+                try:
+                    validate_source(PARTIAL)
+                    PARTIAL.replace(DOWNLOAD)
+                    return
+                except RuntimeError:
+                    PARTIAL.unlink(missing_ok=True)
+            elif error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            reason = f"HTTP {error.code}"
+        except (http.client.IncompleteRead, http.client.RemoteDisconnected, TimeoutError, OSError, urllib.error.URLError, RuntimeError) as error:
+            reason = str(error)
+        if attempt + 1 >= MAX_ATTEMPTS:
+            raise RuntimeError(f"ETOPO download failed after {MAX_ATTEMPTS} attempts; resumable partial kept at {PARTIAL}: {reason}")
+        delay = min(5 * (2 ** attempt), 120)
+        print(f"ETOPO download interrupted ({reason}); keeping {PARTIAL.stat().st_size if PARTIAL.exists() else 0:,} bytes and retrying in {delay}s")
+        time.sleep(delay)
+
 
 def main() -> None:
     download()
@@ -71,52 +170,37 @@ def main() -> None:
             z_name = candidates[0]
         elevation_var = ds.variables[z_name]
         source_shape = tuple(elevation_var.shape)
-        if len(source_shape) != 2:
-            raise RuntimeError(f"Elevation variable must be 2D, got {source_shape}")
-        if source_shape == (lon.size, lat.size) and source_shape != (lat.size, lon.size):
-            raise RuntimeError("ETOPO elevation dimensions are transposed; refusing ambiguous implicit transpose")
         if source_shape != (lat.size, lon.size):
             raise RuntimeError(f"Unexpected ETOPO dimensions: {source_shape}, coordinates {(lat.size, lon.size)}")
-        if lat.size < HEIGHT * 5 or lon.size < WIDTH * 5:
-            raise RuntimeError(f"ETOPO grid is too small for 5-minute resampling: {source_shape}")
-        lat_step = float(np.median(np.abs(np.diff(lat))))
-        lon_step = float(np.median(np.abs(np.diff(lon))))
-        if abs(lat_step - 1.0 / 60.0) > 0.0002 or abs(lon_step - 1.0 / 60.0) > 0.0002:
-            raise RuntimeError(f"Expected 1-arc-minute ETOPO grid, got steps lat={lat_step}, lon={lon_step}")
         lat_descending = lat[0] > lat[-1]
-        lon_ascending = lon[0] < lon[-1]
-        if not lon_ascending:
-            raise RuntimeError("ETOPO longitude axis must be monotonic")
         wrap_longitude = lon[0] >= 0 and lon[-1] > 180
         split = int(np.searchsorted(lon, 180.0)) if wrap_longitude else 0
-        reduced = np.empty((HEIGHT, WIDTH), dtype=np.float32)
-        # Process only five source rows at a time. The previous implementation
-        # materialized the entire ~1.8 GB global grid plus a float32 copy.
-        # This keeps working memory close to one 5-row stripe (~4 MB).
-        for out_y in range(HEIGHT):
-            if lat_descending:
-                row_start = out_y * 5
-            else:
-                row_start = lat.size - (out_y + 1) * 5
-            stripe = np.ma.asarray(elevation_var[row_start:row_start + 5, :], dtype=np.float32)
-            if np.ma.getmaskarray(stripe).any():
-                raise RuntimeError(f"ETOPO source contains masked cells in output row {out_y}")
-            stripe = np.asarray(stripe.filled(np.nan), dtype=np.float32)
-            if not np.isfinite(stripe).all():
-                raise RuntimeError(f"ETOPO source contains non-finite cells in output row {out_y}")
-            if wrap_longitude:
-                stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
-            if stripe.shape[1] < WIDTH * 5:
-                raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
-            reduced[out_y, :] = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
-            if (out_y + 1) % 360 == 0:
-                print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
-    encoded = np.rint((np.clip(reduced, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
-                      / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    encoded.tofile(OUTPUT)
-    if OUTPUT.stat().st_size != WIDTH * HEIGHT * 2:
+        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+        partial_output = OUTPUT.with_suffix(".u16.part")
+        with partial_output.open("wb") as output:
+            for out_y in range(HEIGHT):
+                row_start = out_y * 5 if lat_descending else lat.size - (out_y + 1) * 5
+                stripe = np.ma.asarray(elevation_var[row_start:row_start + 5, :], dtype=np.float32)
+                if np.ma.getmaskarray(stripe).any():
+                    raise RuntimeError(f"ETOPO source contains masked cells in output row {out_y}")
+                stripe = np.asarray(stripe.filled(np.nan), dtype=np.float32)
+                if not np.isfinite(stripe).all():
+                    raise RuntimeError(f"ETOPO source contains non-finite cells in output row {out_y}")
+                if wrap_longitude:
+                    stripe = np.concatenate((stripe[:, split:], stripe[:, :split]), axis=1)
+                if stripe.shape[1] < WIDTH * 5:
+                    raise RuntimeError("ETOPO longitude coverage is incomplete after normalization")
+                reduced_row = stripe[:, :WIDTH * 5].reshape(5, WIDTH, 5).mean(axis=(0, 2), dtype=np.float32)
+                encoded_row = np.rint((np.clip(reduced_row, MIN_ELEVATION, MAX_ELEVATION) - MIN_ELEVATION)
+                                      / (MAX_ELEVATION - MIN_ELEVATION) * 65535.0).astype("<u2")
+                output.write(encoded_row.tobytes())
+                if (out_y + 1) % 360 == 0:
+                    print(f"Resampled DEM rows: {out_y + 1:,}/{HEIGHT:,}")
+    expected_bytes = WIDTH * HEIGHT * 2
+    if partial_output.stat().st_size != expected_bytes:
+        partial_output.unlink(missing_ok=True)
         raise RuntimeError("Encoded DEM has an unexpected byte length")
+    partial_output.replace(OUTPUT)
     manifest_path = ROOT / "public" / "data" / "map" / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     manifest["dem"] = {
@@ -132,6 +216,7 @@ def main() -> None:
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Built real DEM: {OUTPUT} ({OUTPUT.stat().st_size:,} bytes)")
+
 
 if __name__ == "__main__":
     main()

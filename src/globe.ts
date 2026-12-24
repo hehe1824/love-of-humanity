@@ -6,17 +6,13 @@ varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec3 vSphereCoord;
 varying vec2 vUv;
-uniform float uMapBlend;
 
 void main() {
   vUv = uv;
   vSphereCoord = normalize(position);
   vec3 spherePosition = position;
-  vec3 mapPosition = vec3((0.5 - uv.x) * 4.9, (uv.y - 0.5) * 2.45, 0.0);
-  vec3 p = mix(spherePosition, mapPosition, uMapBlend);
-  vec3 sphereNormal = normalize(normalMatrix * normal);
-  vec3 mapNormal = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
-  vNormal = normalize(mix(sphereNormal, mapNormal, uMapBlend));
+  vec3 p = spherePosition;
+  vNormal = normalize(normalMatrix * normal);
   vPosition = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
@@ -129,7 +125,7 @@ const DEM_URL = "/data/earth-dem-5min.u16";
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  private camera = new THREE.PerspectiveCamera(34, 1, 0.01, 100000);
   private globe = new THREE.Group();
   private material: THREE.ShaderMaterial;
   private frame = 0;
@@ -156,7 +152,7 @@ export class GlobeView {
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
       uniforms: {
-        uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 },
+        uTime: { value: 0 }, uZoom: { value: 0 },
         uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
         uHasElevation: { value: 0 },
         uDemTexel: { value: new THREE.Vector2(1 / DEM_WIDTH, 1 / DEM_HEIGHT) },
@@ -224,7 +220,7 @@ export class GlobeView {
     const el = this.renderer.domElement;
     el.addEventListener("pointerdown", e => { this.dragging = true; this.lastPointer.set(e.clientX,e.clientY); el.setPointerCapture(e.pointerId); });
     el.addEventListener("pointermove", e => {
-      if (!this.dragging || this.zoom > 0.72) return;
+      if (!this.dragging) return;
       const dx=e.clientX-this.lastPointer.x, dy=e.clientY-this.lastPointer.y;
       this.targetRotation.x += dx*0.004;
       this.targetRotation.y = THREE.MathUtils.clamp(this.targetRotation.y+dy*0.004,-1.1,1.1);
@@ -245,17 +241,20 @@ export class GlobeView {
 
   focusLocation(latitude:number,longitude:number,zoom=0.56) {
     this.setTarget(latitude,longitude);
-    this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.78);
+    this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.98);
   }
 
   private updateZoom(delta:number) {
     this.zoom=THREE.MathUtils.lerp(this.zoom,this.targetZoom,Math.min(1,delta*2.2));
-    const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
     this.material.uniforms.uZoom.value=this.zoom;
-    this.material.uniforms.uMapBlend.value=blend;
-    this.mapLayers.setProjectionBlend(blend);
     this.mapLayers.setZoom(this.zoom);
-    this.globe.scale.setScalar(1+this.zoom*2.5);
+    // Keep the globe spherical at every scale. Increase globe scale while moving
+    // the camera outward by the same factor, exponentially reducing altitude.
+    // This preserves a surface-facing camera and avoids flying through the globe.
+    const scale=Math.exp(this.zoom*6.0);
+    const altitude=3.37*Math.exp(-this.zoom*6.0);
+    this.globe.scale.setScalar(scale);
+    this.camera.position.set(0,0,scale*(1.28+altitude));
   }
   setRunning(value:boolean) { this.running=value; }
   setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) { this.mapLayers.setLayerVisible(id, visible); }

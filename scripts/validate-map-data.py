@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Validate the generated offline map pack before it is bundled."""
+import gzip
+import hashlib
 import json
+import re
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "public" / "data" / "map"
-LAYERS = ("water", "rivers", "boundaries", "roads", "railways", "settlements")
+LAYERS = ("water", "coastlines", "boundaries", "roads", "railways", "settlements")
 SUPPORTED = {"Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon", "GeometryCollection"}
+
 
 def walk_geometry(geometry):
     if geometry is None:
@@ -16,6 +21,156 @@ def walk_geometry(geometry):
     if kind == "GeometryCollection":
         for child in geometry.get("geometries", []):
             walk_geometry(child)
+
+
+def validate_regional_dem():
+    folder = ROOT.parent / "dem-regions"
+    manifest_path = folder / "manifest.json"
+    if not folder.exists() and not manifest_path.exists():
+        print("No optional regional DEM packs configured; global 5' DEM remains the fallback")
+        return
+    if not manifest_path.is_file():
+        raise SystemExit("Regional DEM directory exists without manifest.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("dataset") != "NOAA ETOPO 2022 global relief model" or not isinstance(manifest.get("regions"), list) or not manifest["regions"]:
+        raise SystemExit("Regional DEM manifest has invalid dataset metadata or no regions")
+    region_names = set()
+    total_tiles = 0
+    for region in manifest["regions"]:
+        name = region.get("name")
+        if not isinstance(name, str) or re.fullmatch(r"[a-z0-9_-]{1,64}", name) is None or name in region_names:
+            raise SystemExit(f"Invalid or duplicate regional DEM name: {name}")
+        region_names.add(name)
+        if region.get("resolution") != "1 arc-minute" or region.get("encoding") != "little-endian uint16; -11000m to +9000m":
+            raise SystemExit(f"Unsupported regional DEM format for {name}")
+        dimensions = region.get("dimensions")
+        if not isinstance(dimensions, list) or len(dimensions) != 2:
+            raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        width, height = dimensions
+        if type(width) is not int or type(height) is not int or width < 2 or height < 2:
+            raise SystemExit(f"Invalid regional DEM dimensions for {name}")
+        if region.get("tile_size") != 256 or region.get("tile_overlap_samples") != 1:
+            raise SystemExit(f"Unsupported regional DEM tile layout for {name}")
+        spacing = region.get("sample_spacing_degrees")
+        bounds = region.get("sample_bounds")
+        if not isinstance(spacing, list) or len(spacing) != 2 or any(not isinstance(v, (int, float)) or v <= 0 for v in spacing):
+            raise SystemExit(f"Invalid sample spacing for regional DEM {name}")
+        if not isinstance(bounds, dict) or not all(type(bounds.get(k)) in (int, float) for k in ("west", "east", "south", "north")):
+            raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
+        if not (-180 <= bounds["west"] < bounds["east"] <= 180 and -90 <= bounds["south"] < bounds["north"] <= 90):
+            raise SystemExit(f"Invalid actual sample bounds for regional DEM {name}")
+        tiles = region.get("tiles")
+        if not isinstance(tiles, list) or not tiles:
+            raise SystemExit(f"Regional DEM {name} contains no tiles")
+        stride = 255
+        expected_x = set(range(0, width - 1, stride))
+        expected_y = set(range(0, height - 1, stride))
+        tile_positions = set()
+        tile_names = set()
+        for tile in tiles:
+            if not isinstance(tile, dict):
+                raise SystemExit(f"Invalid tile entry in region {name}")
+            filename = tile.get("file")
+            if (not isinstance(filename, str) or re.fullmatch(r"y[0-9]{4}-x[0-9]{4}\.u16", filename) is None or filename in tile_names):
+                raise SystemExit(f"Invalid/duplicate tile filename in region {name}")
+            tile_names.add(filename)
+            tw, th = tile.get("width"), tile.get("height")
+            if not isinstance(tw, int) or not isinstance(th, int) or not (2 <= tw <= 256 and 2 <= th <= 256):
+                raise SystemExit(f"Invalid tile dimensions for {name}/{filename}")
+            if type(tile.get("x")) is not int or type(tile.get("y")) is not int or tile["x"] < 0 or tile["y"] < 0:
+                raise SystemExit(f"Invalid tile offsets for {name}/{filename}")
+            x0, y0 = tile["x"], tile["y"]
+            if x0 not in expected_x or y0 not in expected_y or (x0, y0) in tile_positions:
+                raise SystemExit(f"Unexpected/duplicate tile grid position: {name}/{filename}")
+            tile_positions.add((x0, y0))
+            if tw != min(256, width - x0) or th != min(256, height - y0):
+                raise SystemExit(f"Tile dimensions do not match the regional grid: {name}/{filename}")
+            expected = tw * th * 2
+            if tile.get("bytes") != expected:
+                raise SystemExit(f"Tile byte metadata mismatch: {name}/{filename}")
+            path = folder / name / filename
+            if not path.is_file() or path.stat().st_size != expected:
+                raise SystemExit(f"Missing/invalid regional DEM tile: {path}")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != tile.get("sha256"):
+                raise SystemExit(f"Regional DEM tile checksum mismatch: {path}")
+            total_tiles += 1
+        expected_positions = {(x, y) for y in expected_y for x in expected_x}
+        if tile_positions != expected_positions:
+            missing = len(expected_positions - tile_positions)
+            extra = len(tile_positions - expected_positions)
+            raise SystemExit(f"Regional DEM {name} tile coverage is incomplete (missing={missing}, extra={extra})")
+    print(f"Regional DEM packs valid: {len(region_names)} region(s), {total_tiles} tile(s)")
+
+
+def geonames_shard_for_initial(initial):
+    return ((ord(initial[0]) * 2654435761) & 0xFFFFFFFF) >> 24
+
+
+def validate_geonames_shards():
+    folder = ROOT / "geonames"
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        raise SystemExit("Missing on-demand GeoNames shard manifest")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (manifest.get("dataset") != "GeoNames offline gazetteer"
+            or manifest.get("shard_count") != 256
+            or manifest.get("shard_algorithm") != "multiplicative-hash-v1"
+            or not isinstance(manifest.get("generated_records"), int)
+            or not isinstance(manifest.get("shards"), list)
+            or len(manifest["shards"]) != 256):
+        raise SystemExit("GeoNames shard manifest metadata is invalid")
+    seen_ids = set()
+    total_memberships = 0
+    for shard in manifest["shards"]:
+        shard_id = shard.get("id")
+        filename = shard.get("file")
+        if type(shard_id) is not int or not 0 <= shard_id < 256 or shard_id in seen_ids:
+            raise SystemExit(f"Invalid or duplicate GeoNames shard id: {shard_id}")
+        seen_ids.add(shard_id)
+        if not isinstance(filename, str) or re.fullmatch(r"shard-[0-9a-f]{2}\.json\.gz", filename) is None:
+            raise SystemExit(f"Invalid GeoNames shard filename: {filename}")
+        path = folder / filename
+        if not path.is_file() or type(shard.get("bytes")) is not int or path.stat().st_size != shard["bytes"]:
+            raise SystemExit(f"Missing or size-mismatched GeoNames shard: {path}")
+        if type(shard.get("records")) is not int or shard["records"] < 0:
+            raise SystemExit(f"Invalid record count in GeoNames shard: {filename}")
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as stream:
+                data = json.load(stream)
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            raise SystemExit(f"GeoNames shard cannot be decoded: {filename}: {error}") from error
+        features = data.get("features") if isinstance(data, dict) else None
+        if not isinstance(features, list) or len(features) != shard["records"]:
+            raise SystemExit(f"GeoNames shard record count mismatch: {filename}")
+        ids = set()
+        for item in features:
+            if not isinstance(item, dict) or type(item.get("id")) is not int or not isinstance(item.get("n"), str) or not item["n"]:
+                raise SystemExit(f"Malformed GeoNames record in {filename}")
+            if item["id"] in ids:
+                raise SystemExit(f"Duplicate GeoNames record id in {filename}: {item['id']}")
+            ids.add(item["id"])
+            lat, lon = item.get("lat"), item.get("lon")
+            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise SystemExit(f"Invalid GeoNames coordinates in {filename}")
+            terms = [item["n"], *(item.get("a") or []), item.get("c", "")]
+            initials = set()
+            for term in terms:
+                if not isinstance(term, str):
+                    continue
+                normalized = unicodedata.normalize("NFKC", term).casefold().strip()
+                if normalized:
+                    initials.add(normalized[0])
+                    initials.update(token[0] for token in re.split(r"[^\w]+", normalized) if token)
+            if shard_id not in {geonames_shard_for_initial(initial) for initial in initials}:
+                raise SystemExit(f"GeoNames record is stored in the wrong search shard: {filename}/{item['id']}")
+        total_memberships += len(features)
+    if seen_ids != set(range(256)):
+        raise SystemExit("GeoNames shard manifest does not cover all 256 shard ids")
+    if total_memberships < manifest["generated_records"]:
+        raise SystemExit("GeoNames shards contain fewer memberships than source records")
+    print(f"GeoNames shards valid: {manifest['generated_records']:,} source places across {total_memberships:,} searchable shard entries")
+
 
 def main():
     folder = ROOT / "layers"
@@ -58,14 +213,12 @@ def main():
         if key in seen:
             raise SystemExit(f"Duplicate attraction record: {item['name']}")
         seen.add(key)
-    # Regression checks for distinct landmarks that must not collapse into one search result.
     by_name = {item["name"]: item for item in poi["features"]}
     required = ("天安门城楼", "天安门广场", "吉萨金字塔群", "胡夫金字塔", "雷尼斯黑沙滩", "大堡礁")
     missing = [name for name in required if name not in by_name]
     if missing:
         raise SystemExit(f"Missing landmark search regression records: {', '.join(missing)}")
-    gate = by_name["天安门城楼"]
-    square = by_name["天安门广场"]
+    gate, square = by_name["天安门城楼"], by_name["天安门广场"]
     if "天安门" not in gate["aliases"] or (gate["latitude"], gate["longitude"]) == (square["latitude"], square["longitude"]):
         raise SystemExit("Tiananmen Gate and Square must remain separately searchable")
     if "胡夫金字塔" in by_name["吉萨金字塔群"]["aliases"]:
@@ -78,17 +231,27 @@ def main():
             or ("reynisfjara" not in black_beach_aliases and black_beach_english != "reynisfjara")):
         raise SystemExit("Reynisfjara must support Chinese descriptive and English-name search")
     great_barrier = by_name["大堡礁"]
-    if great_barrier.get("wikidata_id") != "Q7343" or great_barrier.get("category") != "reef" or not {"Great Barrier Reef", "澳大利亚珊瑚礁"}.issubset(set(great_barrier["aliases"])):
+    # Searchable fields include the primary name, English name, and aliases.
+    # Requiring name_en to be duplicated in aliases rejects valid records.
+    great_barrier_terms = {
+        unicodedata.normalize("NFKC", value).casefold().strip()
+        for value in (great_barrier.get("name"), great_barrier.get("name_en"), *(great_barrier.get("aliases") or []))
+        if isinstance(value, str)
+    }
+    if (great_barrier.get("wikidata_id") != "Q7343"
+            or great_barrier.get("category") != "reef"
+            or not {"大堡礁", "great barrier reef", "澳大利亚珊瑚礁"}.issubset(great_barrier_terms)):
         raise SystemExit("Great Barrier Reef must remain searchable by Chinese and English names")
     if len(poi["features"]) > 10000:
         raise SystemExit("Global curated attraction index exceeds the 10,000-record budget")
     if attractions.stat().st_size > 2 * 1024 * 1024:
         raise SystemExit("Global curated attraction index exceeds the 2 MiB bundle budget")
     print(f"Offline attraction index valid: {len(poi['features'])} attractions")
-    manifest = ROOT / "manifest.json"
-    if not manifest.is_file():
+    validate_geonames_shards()
+    manifest_path = ROOT / "manifest.json"
+    if not manifest_path.is_file():
         raise SystemExit("Missing map data provenance manifest")
-    metadata = json.loads(manifest.read_text(encoding="utf-8"))
+    metadata = json.loads(manifest_path.read_text(encoding="utf-8"))
     if metadata.get("license") != "Public domain" or not metadata.get("release"):
         raise SystemExit("Map data manifest is missing release/license metadata")
     attraction_manifest = metadata.get("attractions", {})
@@ -100,8 +263,10 @@ def main():
         raise SystemExit(f"Missing/invalid real DEM: expected {expected_dem_bytes} bytes at {dem}")
     if not isinstance(metadata.get("dem"), dict) or metadata["dem"].get("dimensions") != [4320, 2160]:
         raise SystemExit("DEM provenance metadata is missing or invalid")
+    validate_regional_dem()
     print("Offline map pack valid:", ", ".join(f"{k}={v}" for k, v in counts.items()),
           f"DEM={dem.stat().st_size} bytes")
+
 
 if __name__ == "__main__":
     main()
