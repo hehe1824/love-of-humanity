@@ -126,14 +126,14 @@ def main() -> None:
         "build_source": "Wikidata Query Service; https://query-next.wikidata.org/sparql",
         "features": merged[:MAX_RECORDS]
     })
-    encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
-    # Never let long-tail expansion break the compact offline bundle.
+    # Enforce the budget against the exact pretty-printed file written to disk.
+    encoded = json.dumps(output, ensure_ascii=False, indent=2) + "\n"
     while len(encoded.encode("utf-8")) > MAX_BYTES and len(output["features"]) > len(curated):
         output["features"].pop()
-        encoded = json.dumps(output, ensure_ascii=False, separators=(",", ":")) + "\n"
+        encoded = json.dumps(output, ensure_ascii=False, indent=2) + "\n"
     if len(encoded.encode("utf-8")) > MAX_BYTES:
         raise SystemExit(f"Curated attraction index alone exceeds {MAX_BYTES} byte budget")
-    INDEX.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    INDEX.write_text(encoded, encoding="utf-8")
     print(f"Offline attraction index: {len(curated)} curated + {len(additions)} Wikidata = {len(output['features'])} records")
 
 if __name__ == "__main__":
