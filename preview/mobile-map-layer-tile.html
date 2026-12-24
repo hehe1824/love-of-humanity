@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eaf1f5"><title>Love of Humanity · 地图图层单区块预览</title>
+<style>
+:root{color-scheme:light;--ink:#30485e;--muted:#74899a;--line:#b8c8d2;--water:#91c7df;--water-deep:#65afd0;--land:#e8e8d9;--land-hi:#f4f1e5}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,"Noto Sans SC","Microsoft YaHei",sans-serif;background:#eaf1f5;color:var(--ink)}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.app{max-width:520px;margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:18px 14px 20px}
+header{display:flex;justify-content:space-between;align-items:center;padding:3px 4px 14px}
+.brand{font-size:10px;letter-spacing:.18em;font-weight:700;color:#627b8e}.tag{font-size:10px;color:#8195a4}
+h1{font:500 25px/1.2 Georgia,"Noto Serif SC",serif;margin:8px 4px 5px;letter-spacing:-.04em}
+.sub{font-size:11px;color:var(--muted);margin:0 4px 15px;line-height:1.6}
+.map-shell{position:relative;border:1px solid #fff;border-radius:20px;overflow:hidden;background:#dceaf0;box-shadow:0 14px 38px #516c7c18;aspect-ratio:1/1.16}
+.map-shell:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff80;border-radius:20px}
+svg{width:100%;height:100%;display:block}
+.gridline{stroke:#fff;stroke-opacity:.28;stroke-width:.7;stroke-dasharray:2 5}
+.land{fill:var(--land);stroke:#aebcaa;stroke-width:1.2}
+.land2{fill:#e1e4d2;stroke:#b4c0ad;stroke-width:1}
+.water{fill:var(--water);stroke:#73b6d3;stroke-width:1}
+.river{fill:none;stroke:#4cadd4;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.river.minor{stroke:#78c3df;stroke-width:1.5}
+.contour{fill:none;stroke:#9cae9e;stroke-width:.8;opacity:.62}
+.contour.major{stroke:#829b91;stroke-width:1.25;opacity:.78}
+.admin{fill:none;stroke:#9d8290;stroke-width:1.2;stroke-dasharray:4 3}
+.road{fill:none;stroke:#fffdf6;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.road-edge{fill:none;stroke:#d2a98d;stroke-width:5.8;stroke-linecap:round;stroke-linejoin:round}
+.road.minor{stroke:#fffdf6;stroke-width:2.3}
+.rail{fill:none;stroke:#8b9297;stroke-width:1.2;stroke-dasharray:2 2}
+.city{fill:#536b7a;stroke:#fff;stroke-width:1.6}
+.label{font:10px sans-serif;fill:#526a7a;paint-order:stroke;stroke:#f5f7f2;stroke-width:3px;stroke-linejoin:round}
+.small{font:8px sans-serif;fill:#6e8795;paint-order:stroke;stroke:#f5f7f2;stroke-width:2.5px}
+.scale{font:9px sans-serif;fill:#637d8d}
+.map-note{position:absolute;left:12px;top:12px;background:#f7fbf4d9;border:1px solid #fff;border-radius:9px;padding:6px 8px;font-size:9px;color:#587184;backdrop-filter:blur(8px)}
+.compass{position:absolute;right:13px;top:12px;width:28px;height:28px;border-radius:50%;background:#f7fbf4d9;border:1px solid #fff;display:grid;place-items:center;font-size:11px;color:#6b8392}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}
+.layer{display:flex;align-items:center;gap:9px;min-height:42px;padding:9px 11px;background:#f8fbfc;border:1px solid #fff;border-radius:12px;box-shadow:0 3px 12px #526d7a0a;font-size:11px;color:#526a7b}
+.layer input{appearance:none;width:30px;height:17px;border-radius:20px;background:#c7d2d9;position:relative;margin:0;flex:none;transition:.2s}
+.layer input:checked{background:#7fb6cc}
+.layer input:before{content:"";position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;left:2px;top:2px;transition:.2s;box-shadow:0 1px 3px #0002}
+.layer input:checked:before{left:15px}
+.swatch{width:8px;height:8px;border-radius:50%;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:13px 4px 0;color:#7a8f9c;font-size:9px}
+.legend span{display:flex;align-items:center;gap:5px}
+.note{font-size:10px;line-height:1.65;color:#7b8f9b;padding:12px 4px 0}
+footer{margin-top:auto;padding:17px 4px 0;font-size:9px;letter-spacing:.12em;color:#91a2ac}
+.hidden{display:none}
+@media(min-width:520px){.app{padding-top:28px}.map-shell{aspect-ratio:1/1.05}}
+</style></head>
+<body><main class="app">
+<header><div class="brand">LOVE OF HUMANITY</div><div class="tag">MAP LAYER STUDY · 01</div></header>
+<h1>一块地图，多个信息层</h1>
+<p class="sub">手机端单区块效果预览 · 点击下方开关，独立查看各类地理信息。</p>
+<section class="map-shell" aria-label="地图单区块预览">
+<div class="map-note">示意区块 · 山地河谷与城镇</div><div class="compass">N</div>
+<svg viewBox="0 0 360 420" role="img" aria-label="含地形、水体、河流、行政边界、城镇和道路的地图示意">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#cfe5ed"/><stop offset="1" stop-color="#b9d9e5"/></linearGradient><linearGradient id="relief" x2="1" y2="1"><stop stop-color="#f5f2e6"/><stop offset=".55" stop-color="#d9dfcf"/><stop offset="1" stop-color="#b7c8bd"/></linearGradient><filter id="soft"><feGaussianBlur stdDeviation="5"/></filter></defs>
+<rect width="360" height="420" fill="url(#bg)"/>
+<g id="terrain">
+<path d="M-20 30 Q30 10 70 45 T145 55 Q190 25 226 63 T310 45 L380 85 380 330 Q330 360 280 330 T190 350 Q120 390 60 340 T-20 350Z" fill="url(#relief)"/>
+<path d="M-10 80 Q35 48 75 80 T150 88 Q200 45 240 90 T370 78" class="contour major"/>
+<path d="M-10 95 Q35 63 75 95 T150 103 Q200 60 240 105 T370 93" class="contour"/>
+<path d="M-10 112 Q35 80 75 112 T150 120 Q200 77 240 122 T370 110" class="contour"/>
+<path d="M-10 145 Q35 113 75 145 T150 153 Q200 110 240 155 T370 143" class="contour major"/>
+<path d="M-10 160 Q35 128 75 160 T150 168 Q200 125 240 170 T370 158" class="contour"/>
+<path d="M-10 178 Q35 146 75 178 T150 186 Q200 143 240 188 T370 176" class="contour"/>
+<path d="M-10 215 Q45 170 90 215 T170 220 Q220 180 265 220 T370 215" class="contour major"/>
+<path d="M-10 232 Q45 187 90 232 T170 237 Q220 197 265 237 T370 232" class="contour"/>
+<path d="M-10 250 Q45 205 90 250 T170 255 Q220 215 265 255 T370 250" class="contour"/>
+<path d="M-10 285 Q50 245 100 285 T190 280 Q240 245 290 285 T370 275" class="contour"/>
+<path d="M-10 305 Q50 265 100 305 T190 300 Q240 265 290 305 T370 295" class="contour"/>
+<path d="M80 20 Q105 65 130 90 T160 155 Q145 190 165 225 T205 300" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="12" filter="url(#soft)"/>
+</g>
+<g id="water">
+<path class="water" d="M-5 330 Q45 300 78 320 Q108 338 135 330 Q165 320 190 342 Q230 375 265 355 Q310 330 365 350 L365 430 -5 430Z"/>
+<path class="water" d="M238 38 Q260 22 282 37 Q300 54 284 72 Q265 89 246 72 Q229 57 238 38Z"/>
+</g>
+<g id="rivers"><path class="river" d="M110 5 Q125 48 145 82 T165 145 Q177 175 165 205 T190 260 Q205 290 220 320"/><path class="river minor" d="M35 105 Q70 120 92 150 T145 180"/><path class="river minor" d="M290 105 Q260 130 255 165 T230 210"/></g>
+<g id="admin"><path class="admin" d="M180 -5 Q170 65 192 115 T180 205 Q165 270 205 330 T195 425"/><path class="admin" d="M-5 195 Q70 180 130 200 T245 190 Q300 180 365 195"/></g>
+<g id="roads"><path class="road-edge" d="M12 270 Q75 240 120 260 T220 245 Q280 220 350 245"/><path class="road" d="M12 270 Q75 240 120 260 T220 245 Q280 220 350 245"/><path class="road-edge" d="M70 35 Q85 100 120 150 T145 235 Q150 290 185 330"/><path class="road" d="M70 35 Q85 100 120 150 T145 235 Q150 290 185 330"/><path class="road minor" d="M250 75 Q225 120 240 160 T300 215"/></g>
+<g id="rail"><path class="rail" d="M15 155 Q75 145 130 165 T245 155 Q300 145 350 160"/></g>
+<g id="settlements"><circle class="city" cx="120" cy="260" r="5"/><text class="label" x="130" y="257">河湾市</text><circle class="city" cx="245" cy="160" r="4"/><text class="label" x="254" y="157">北岭镇</text><circle class="city" cx="70" cy="145" r="3"/><text class="small" x="78" y="142">青溪</text><circle class="city" cx="285" cy="285" r="3"/><text class="small" x="293" y="282">南关</text></g>
+<g opacity=".7"><path class="gridline" d="M90 0V420 M180 0V420 M270 0V420 M0 105H360 M0 210H360 M0 315H360"/></g>
+<g transform="translate(18 390)"><path d="M0 0H35" stroke="#526d7c" stroke-width="2"/><text class="scale" x="0" y="14">约 10 km</text></g>
+</svg></section>
+<section class="controls" aria-label="图层开关">
+<label class="layer"><input type="checkbox" data-layer="terrain" checked><span class="swatch" style="background:#a8bcae"></span>地形阴影</label>
+<label class="layer"><input type="checkbox" data-layer="contours" checked><span class="swatch" style="background:#829b91"></span>等高线</label>
+<label class="layer"><input type="checkbox" data-layer="water" checked><span class="swatch" style="background:#91c7df"></span>水体填充</label>
+<label class="layer"><input type="checkbox" data-layer="rivers" checked><span class="swatch" style="background:#4cadd4"></span>河流</label>
+<label class="layer"><input type="checkbox" data-layer="admin" checked><span class="swatch" style="background:#9d8290"></span>行政区划</label>
+<label class="layer"><input type="checkbox" data-layer="roads" checked><span class="swatch" style="background:#d2a98d"></span>道路交通</label>
+<label class="layer"><input type="checkbox" data-layer="rail" checked><span class="swatch" style="background:#8b9297"></span>铁路</label>
+<label class="layer"><input type="checkbox" data-layer="settlements" checked><span class="swatch" style="background:#536b7a"></span>城镇标记</label>
+</section>
+<div class="legend"><span><i class="swatch" style="background:#91c7df"></i>水体统一蓝色系</span><span><i class="swatch" style="background:#d2a98d"></i>交通线按等级区分</span></div>
+<p class="note">这是用于确认视觉层级与手机布局的静态示意，不是真实地理数据，也不代表图层已接入主程序。实际版本将由离线 DEM 与矢量数据驱动。</p>
+<footer>LOVE OF HUMANITY · OFFLINE ATLAS CONCEPT</footer>
+</main>
+<script>
+document.querySelectorAll('input[data-layer]').forEach(input=>input.addEventListener('change',()=>{const el=document.getElementById(input.dataset.layer);if(el)el.classList.toggle('hidden',!input.checked);}));
+</script></body></html>

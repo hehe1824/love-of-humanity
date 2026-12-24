@@ -1,20 +1,23 @@
 import * as THREE from "three";
+import { MapLayerRenderer } from "./map-layers";
 
 const vertexShader = `
 varying vec3 vNormal;
 varying vec3 vPosition;
+varying vec3 vSphereCoord;
 varying vec2 vUv;
 uniform float uMapBlend;
 
 void main() {
   vUv = uv;
+  vSphereCoord = normalize(position);
   vec3 spherePosition = position;
-  vec3 mapPosition = vec3((uv.x - 0.5) * 4.9, (0.5 - uv.y) * 2.45, 0.0);
+  vec3 mapPosition = vec3((0.5 - uv.x) * 4.9, (uv.y - 0.5) * 2.45, 0.0);
   vec3 p = mix(spherePosition, mapPosition, uMapBlend);
   vec3 sphereNormal = normalize(normalMatrix * normal);
   vec3 mapNormal = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
   vNormal = normalize(mix(sphereNormal, mapNormal, uMapBlend));
-  vPosition = mix(position, vec3((uv.x - 0.5) * 3.82, (0.5 - uv.y) * 1.91, 0.0), uMapBlend);
+  vPosition = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -22,27 +25,54 @@ const fragmentShader = `
 precision highp float;
 varying vec3 vNormal;
 varying vec3 vPosition;
+varying vec3 vSphereCoord;
 varying vec2 vUv;
 uniform float uTime;
 uniform float uZoom;
+uniform sampler2D uElevation;
+uniform float uHasElevation;
+uniform vec2 uDemTexel;
+uniform float uReliefExaggeration;
 
-float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
 float noise(vec3 p) {
-  vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-  return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x),
+        mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+        mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) {
+  float sum = 0.0, amp = 0.55, freq = 2.8, total = 0.0;
+  for (int i = 0; i < 4; i++) {
+    sum += noise(p * freq) * amp;
+    total += amp;
+    amp *= 0.48;
+    freq *= 2.03;
+  }
+  return sum / total;
+}
+float demMeters(vec2 uv) {
+  // DEM is stored west-to-east, north-to-south in geographic order.
+  return texture2D(uElevation, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).r * 20000.0 - 11000.0;
 }
 void main() {
-  vec3 sphereCoord = normalize(vPosition);
-  vec3 mapCoord = vec3(vUv.x * 5.8, vUv.y * 2.9, 0.0);
-  vec3 coord = mix(sphereCoord * 5.0, mapCoord, smoothstep(0.28, 0.82, uZoom));
-  float broad = noise(coord * vec3(1.0, 1.25, 1.0));
-  float detail = noise(coord * 4.7 + vec3(3.1, 1.7, 0.0));
-  float height = broad * 0.72 + detail * 0.28;
-  float contourA = abs(fract(height * 12.0) - 0.5);
-  float contourB = abs(fract(height * 34.0) - 0.5);
-  float contour = 1.0 - smoothstep(0.025, 0.075, contourA);
-  float fineContour = 1.0 - smoothstep(0.012, 0.035, contourB);
+  vec3 sphereCoord = normalize(vSphereCoord);
+  vec3 proceduralCoord = sphereCoord * 5.0;
+  float procedural = fbm(proceduralCoord) * 0.68 + fbm(proceduralCoord * 2.6 + 7.3) * 0.32;
+  float longitude = atan(-sphereCoord.x, sphereCoord.z);
+  float latitude = asin(clamp(sphereCoord.y, -1.0, 1.0));
+  vec2 demUv = vec2((longitude + 3.14159265359) / 6.28318530718,
+                    (1.57079632679 - latitude) / 3.14159265359);
+  float meters = demMeters(demUv);
+  float hasDem = uHasElevation;
+  float terrain01 = mix(procedural, clamp((meters + 11000.0) / 20000.0, 0.0, 1.0), hasDem);
 
   vec3 snow = vec3(0.965, 0.978, 0.985);
   vec3 ice = vec3(0.790, 0.855, 0.910);
@@ -50,21 +80,51 @@ void main() {
   vec3 slateBlue = vec3(0.365, 0.485, 0.635);
   vec3 deepBlue = vec3(0.235, 0.345, 0.505);
 
-  float elevation = smoothstep(0.24, 0.82, height);
-  vec3 color = mix(deepBlue, paleBlue, elevation);
-  color = mix(color, ice, smoothstep(0.48, 0.88, height));
-  color = mix(color, snow, smoothstep(0.76, 0.98, height));
-  color = mix(color, snow, contour * 0.52);
-  color = mix(color, vec3(0.92, 0.96, 0.985), fineContour * 0.20);
+  float land = smoothstep(-80.0, 180.0, meters);
+  vec3 color = mix(deepBlue, paleBlue, smoothstep(0.0, 0.56, terrain01));
+  color = mix(color, ice, smoothstep(0.48, 0.84, terrain01));
+  color = mix(color, snow, smoothstep(0.76, 0.98, terrain01));
+  color = mix(deepBlue, color, mix(1.0, land, hasDem));
 
-  vec3 normal = normalize(vNormal);
-  float diffuse = 0.78 + 0.22 * max(dot(normal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
-  float sphericalLimb = pow(max(dot(normal, vec3(0.0, 0.0, 1.0)), 0.0), 0.42);
+  float contourHeight = mix(terrain01 * 180.0, meters, hasDem);
+  float interval = mix(0.075, 500.0, hasDem);
+  float contourDist = abs(fract(contourHeight / interval) - 0.5);
+  float contour = 1.0 - smoothstep(0.455, 0.485, contourDist);
+  float fineDist = abs(fract(contourHeight / (interval * 0.25)) - 0.5);
+  float fineContour = 1.0 - smoothstep(0.46, 0.49, fineDist);
+  color = mix(color, snow, contour * 0.34);
+  color = mix(color, vec3(0.90, 0.95, 0.985), fineContour * 0.10);
+
+  // Derive a terrain normal from neighboring real elevation samples.
+  // Equirectangular longitude/latitude spacing is corrected on the sphere.
+  vec3 up = normalize(vPosition);
+  vec3 eastCandidate = vec3(-up.z, 0.0, up.x);
+  vec3 east = length(eastCandidate) < 0.01 ? vec3(1.0, 0.0, 0.0) : normalize(eastCandidate);
+  vec3 north = normalize(cross(up, east));
+  float leftH = demMeters(demUv - vec2(uDemTexel.x, 0.0));
+  float rightH = demMeters(demUv + vec2(uDemTexel.x, 0.0));
+  // DEM V increases southward: north is a smaller V coordinate.
+  float upH = demMeters(demUv - vec2(0.0, uDemTexel.y));
+  float downH = demMeters(demUv + vec2(0.0, uDemTexel.y));
+  float lonAngle = 6.28318530718 * uDemTexel.x * max(cos(asin(clamp(up.y, -1.0, 1.0))), 0.025);
+  float latAngle = 3.14159265359 * uDemTexel.y;
+  float slopeEast = ((rightH - leftH) / 6371000.0) / max(2.0 * lonAngle, 0.000001) * uReliefExaggeration;
+  float slopeNorth = ((upH - downH) / 6371000.0) / max(2.0 * latAngle, 0.000001) * uReliefExaggeration;
+  vec3 terrainNormal = normalize(vNormal - (normalize(normalMatrix * east) * slopeEast + normalize(normalMatrix * north) * slopeNorth) * hasDem);
+
+  // Retain the approved soft, directional relief lighting.
+  float diffuse = 0.32 + 0.68 * max(dot(terrainNormal, normalize(vec3(-0.48, 0.62, 0.78))), 0.0);
+  float sphericalLimb = pow(max(dot(normalize(vNormal), vec3(0.0, 0.0, 1.0)), 0.0), 0.42);
   float light = mix(1.0, diffuse, 1.0 - smoothstep(0.25, 0.85, uZoom));
-  color *= light;
+  color *= mix(1.0, light, hasDem);
+  color *= mix(1.0, diffuse, 1.0 - hasDem);
   color = mix(vec3(0.78, 0.85, 0.92), color, mix(sphericalLimb, 1.0, smoothstep(0.3, 0.8, uZoom)));
   gl_FragColor = vec4(color, 1.0);
 }`;
+
+const DEM_WIDTH = 4320;
+const DEM_HEIGHT = 2160;
+const DEM_URL = "/data/earth-dem-5min.u16";
 
 export class GlobeView {
   private renderer: THREE.WebGLRenderer;
@@ -78,9 +138,13 @@ export class GlobeView {
   private observer: ResizeObserver;
   private lastTime = 0;
   private zoom = 0;
+  private targetZoom = 0;
   private targetRotation = new THREE.Vector2(0, 0);
   private dragging = false;
   private lastPointer = new THREE.Vector2();
+  private elevationTexture: THREE.DataTexture | null = null;
+  private mapLayers: MapLayerRenderer;
+  private disposed = false;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false, powerPreference: "low-power" });
@@ -91,17 +155,61 @@ export class GlobeView {
     this.camera.position.set(0, 0, 4.65);
     this.material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader,
-      uniforms: { uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 } }
+      uniforms: {
+        uTime: { value: 0 }, uZoom: { value: 0 }, uMapBlend: { value: 0 },
+        uElevation: { value: new THREE.DataTexture(new Uint16Array([32768]), 1, 1, THREE.RedFormat, THREE.UnsignedShortType) },
+        uHasElevation: { value: 0 },
+        uDemTexel: { value: new THREE.Vector2(1 / DEM_WIDTH, 1 / DEM_HEIGHT) },
+        uReliefExaggeration: { value: 7.0 }
+      }
     });
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.28, 128, 96), this.material);
+    const fallbackTexture = this.material.uniforms.uElevation.value as THREE.DataTexture;
+    fallbackTexture.needsUpdate = true;
+    fallbackTexture.magFilter = THREE.LinearFilter;
+    fallbackTexture.minFilter = THREE.LinearFilter;
+    fallbackTexture.wrapS = THREE.RepeatWrapping;
+    fallbackTexture.wrapT = THREE.ClampToEdgeWrapping;
+    const sphereGeometry = new THREE.SphereGeometry(1.28, 192, 128);
+    sphereGeometry.rotateY(-Math.PI / 2);
+    const sphere = new THREE.Mesh(sphereGeometry, this.material);
     this.globe.add(sphere);
     this.scene.add(this.globe);
+    this.mapLayers = new MapLayerRenderer(this.globe);
+    void this.mapLayers.load();
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.bindInput();
     this.resize();
     document.addEventListener("visibilitychange", this.onVisibility);
     this.animate(0);
+    void this.loadElevationData();
+  }
+
+  private async loadElevationData() {
+    try {
+      const response = await fetch(DEM_URL);
+      if (!response.ok) throw new Error(`DEM request failed: ${response.status}`);
+      const buffer = await response.arrayBuffer();
+      const expected = DEM_WIDTH * DEM_HEIGHT * 2;
+      if (buffer.byteLength !== expected) throw new Error(`DEM size mismatch: expected ${expected}, received ${buffer.byteLength}`);
+      const values = new Uint16Array(buffer);
+      const texture = new THREE.DataTexture(values, DEM_WIDTH, DEM_HEIGHT, THREE.RedFormat, THREE.UnsignedShortType);
+      texture.magFilter = THREE.LinearFilter;
+      texture.minFilter = THREE.LinearFilter;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.generateMipmaps = false;
+      texture.unpackAlignment = 2;
+      texture.needsUpdate = true;
+      if (this.disposed) { texture.dispose(); return; }
+      const old = this.material.uniforms.uElevation.value as THREE.DataTexture;
+      this.material.uniforms.uElevation.value = texture;
+      this.material.uniforms.uHasElevation.value = 1;
+      old.dispose();
+      this.elevationTexture = texture;
+    } catch (error) {
+      console.info("Real elevation data unavailable; retaining procedural fallback.", error);
+    }
   }
 
   private resize = () => {
@@ -126,21 +234,31 @@ export class GlobeView {
     el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
     el.addEventListener("wheel", e => {
       e.preventDefault();
-      this.zoom=THREE.MathUtils.clamp(this.zoom+Math.sign(e.deltaY)*0.075,0,1);
-      const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
-      this.material.uniforms.uZoom.value=this.zoom;
-      this.material.uniforms.uMapBlend.value=blend;
-      this.camera.position.z=THREE.MathUtils.lerp(4.65,8.3,blend);
-      this.camera.updateProjectionMatrix();
-      this.globe.rotation.y = THREE.MathUtils.lerp(this.globe.rotation.y, 0, blend * 0.12);
+      this.targetZoom=THREE.MathUtils.clamp(this.targetZoom-Math.sign(e.deltaY)*0.075,0,1);
     },{passive:false});
   }
 
   setTarget(latitude:number,longitude:number) {
-    this.targetRotation.x = -THREE.MathUtils.degToRad(longitude);
+    this.targetRotation.x = THREE.MathUtils.degToRad(longitude);
     this.targetRotation.y = THREE.MathUtils.degToRad(latitude);
   }
+
+  focusLocation(latitude:number,longitude:number,zoom=0.56) {
+    this.setTarget(latitude,longitude);
+    this.targetZoom=THREE.MathUtils.clamp(zoom,0.12,0.78);
+  }
+
+  private updateZoom(delta:number) {
+    this.zoom=THREE.MathUtils.lerp(this.zoom,this.targetZoom,Math.min(1,delta*2.2));
+    const blend=THREE.MathUtils.smoothstep(this.zoom,0.34,0.88);
+    this.material.uniforms.uZoom.value=this.zoom;
+    this.material.uniforms.uMapBlend.value=blend;
+    this.mapLayers.setProjectionBlend(blend);
+    this.mapLayers.setZoom(this.zoom);
+    this.globe.scale.setScalar(1+this.zoom*2.5);
+  }
   setRunning(value:boolean) { this.running=value; }
+  setMapLayerVisible(id: import("./map-layers").MapLayerId, visible: boolean) { this.mapLayers.setLayerVisible(id, visible); }
   private onVisibility = () => { if(document.hidden) cancelAnimationFrame(this.frame); else { this.lastTime=0; this.animate(0); } };
 
   private animate = (time:number) => {
@@ -148,20 +266,30 @@ export class GlobeView {
     this.frame=requestAnimationFrame(this.animate);
     const delta=this.lastTime===0?0:Math.min((time-this.lastTime)/1000,0.05);
     this.lastTime=time;
-    if (!this.reduced) {
-      if(this.running && !this.dragging && this.zoom < 0.25) this.globe.rotation.y += delta*0.028;
-      if(this.zoom < 0.72) {
-        this.globe.rotation.y += (this.targetRotation.x-this.globe.rotation.y)*Math.min(1,delta*1.35);
-        this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
-      }
+    this.updateZoom(delta);
+    // User-requested focus and drag targets must still work when the OS asks
+    // for reduced motion; only the decorative idle spin is suppressed.
+    if (!this.reduced && this.running && !this.dragging && this.zoom < 0.25) {
+      this.globe.rotation.y += delta*0.028;
+    }
+    if(!this.dragging) {
+      // Always complete a requested focus animation, including close-up searches.
+      // Use the shortest angular path across the +/-180 degree longitude seam.
+      const yawDelta = Math.atan2(Math.sin(this.targetRotation.x-this.globe.rotation.y), Math.cos(this.targetRotation.x-this.globe.rotation.y));
+      this.globe.rotation.y += yawDelta*Math.min(1,delta*1.35);
+      this.globe.rotation.x += (this.targetRotation.y-this.globe.rotation.x)*Math.min(1,delta*1.35);
     }
     this.renderer.render(this.scene,this.camera);
   };
 
   dispose() {
+    this.disposed = true;
     cancelAnimationFrame(this.frame); this.observer.disconnect();
     document.removeEventListener("visibilitychange",this.onVisibility);
-    this.material.dispose(); this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
+    this.mapLayers.dispose();
+    this.material.dispose();
+    (this.material.uniforms.uElevation.value as THREE.DataTexture).dispose();
+    this.globe.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
     this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

@@ -20,6 +20,12 @@
         <section class="scene">
           <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
           <div id="globe-host" aria-label="Interactive Earth"></div>
+          <div class="place-search" role="search">
+            <input id="place-query" type="search" list="place-suggestions" placeholder="搜索城市、景点、地标（中文 / English）…" autocomplete="off" aria-label="搜索地点" />
+            <datalist id="place-suggestions"></datalist>
+            <button id="place-search-button" type="button">定位</button>
+            <span id="place-search-status" aria-live="polite"></span>
+          </div>
           <div class="scene-caption"><span class="eyebrow">THE WORLD, IN CONTEXT</span><h1 id="scene-title">A world of knowledge</h1><p id="scene-subtitle">Explore the connections between places, nature and human history.</p></div>
           <div class="knowledge-card" id="knowledge-card" aria-live="polite">
             <span class="card-kicker" id="card-subject">DISCOVER</span>
@@ -27,7 +33,17 @@
             <p id="card-body">Let a place become the beginning of an idea.</p>
             <div class="card-meta" id="card-meta">LOVE OF HUMANITY</div>
           </div>
-          <div class="bottom-controls">
+          <details class="layer-panel">
+  <summary>Map layers</summary>
+  <label><input type="checkbox" data-map-layer="water" checked /> Water bodies</label>
+  <label><input type="checkbox" data-map-layer="rivers" checked /> Rivers</label>
+  <label><input type="checkbox" data-map-layer="boundaries" checked /> Administrative boundaries</label>
+  <label><input type="checkbox" data-map-layer="roads" checked /> Roads</label>
+  <label><input type="checkbox" data-map-layer="railways" checked /> Railways</label>
+  <label><input type="checkbox" data-map-layer="settlements" checked /> Settlements</label>
+  <p class="layer-attribution">Data: Natural Earth · NOAA ETOPO 2022</p>
+</details>
+<div class="bottom-controls">
             <button class="quiet-button" id="discover">Discover something</button>
             <button class="quiet-button" id="pause">Pause rotation</button>
             <span class="hint">Drag to explore · Scroll to approach</span>
