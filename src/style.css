@@ -52,3 +52,11 @@ button {font:inherit;cursor:pointer;}
   .topbar,.statusbar {padding:0 15px;}
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after {transition:none!important;} }
+
+.layer-panel { position:absolute; z-index:6; top:70px; left:22px; width:220px; padding:10px 12px; border:1px solid rgba(255,255,255,.76); border-radius:12px; background:rgba(247,250,252,.76); color:#405a78; backdrop-filter:blur(12px); box-shadow:0 8px 24px rgba(44,65,91,.08); font-size:11px; }
+.layer-panel summary { cursor:pointer; list-style:none; font-weight:650; letter-spacing:.04em; }
+.layer-panel summary::-webkit-details-marker { display:none; }
+.layer-panel[open] summary { margin-bottom:9px; }
+.layer-panel label { display:flex; align-items:center; gap:8px; padding:5px 1px; cursor:pointer; color:#526982; }
+.layer-panel input { accent-color:#718aa8; }
+@media (max-width:760px) { .layer-panel { top:62px; left:12px; width:190px; font-size:10px; } }
