@@ -92,6 +92,7 @@ jobs:
         with:
           path: |
             .cache/ETOPO_2022_v1_60s_surface.nc
+            .cache/ETOPO_2022_v1_60s_surface.nc.part
             .cache/geonames
             public/data/earth-dem-5min.u16
             public/data/dem-regions
